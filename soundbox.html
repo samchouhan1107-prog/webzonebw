@@ -2,81 +2,851 @@
 <html lang="en">
 
 <head>
+
     <!-- =====================================================
-         WEBZONEBW — SOUND BOX & CURATED PLAYLISTS
+         WEBZONEBW — SOUND BOX & CURATED PLAYLISTS (UPGRADED)
          Acoustic Soundscapes • Studio Discography • Archive
+         Now with full 6-Phase track support & Web Audio synth
          ===================================================== -->
 
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#030712">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sound Box — 6-Phase Beatles Evolution | WEBZONEBW</title>
+    <meta name="description" content="WEBZONEBW Sound Box — Play all 23 key tracks across 6 historical phases (1964–1970) with Web Audio synth, EQ console, and custom file upload.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://webzonebw.in/soundbox.html">
 
-    <!-- =====================================================
-         PERFORMANCE — PRECONNECT HINTS
-         ===================================================== -->
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="assets/favicon/favicon.png">
+    <link rel="apple-touch-icon" href="assets/favicon/favicon.png">
 
+    <!-- Performance Hints -->
+    <link rel="preconnect" href="https://www.googletagmanager.com">
 
-    <link rel="preconnect"
-          href="https://www.googletagmanager.com">
-
+    <!-- Consent Bootstrap -->
     <script src="js/consent-bootstrap.js"></script>
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
-    <title>Sound Box — Curated Playlists & Studio Soundscapes | WEBZONEBW</title>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-ZFZ54Z2997');
+    </script>
+
+    <!-- Stylesheets -->
     <link rel="stylesheet" href="css/style.css?v=2.3.0">
     <link rel="stylesheet" href="css/responsive.css?v=2.3.0">
+
+    <!-- Sound Box Page-Specific Styles -->
+    <style>
+        /* =====================================================
+           SOUND BOX PAGE — TRACK TABLE & PLAYER STYLES
+           ===================================================== */
+
+        .track-table-wrap {
+            overflow-x: auto;
+            margin-top: 16px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--surface-card);
+        }
+
+        .track-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .track-table th {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        .track-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+
+        .track-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .track-table tr:hover {
+            background: var(--surface-card-hover);
+        }
+
+        .track-table tr.active-track {
+            background: rgba(56, 189, 248, 0.12);
+            border-left: 3px solid var(--brand-cyan);
+        }
+
+        .track-play-btn {
+            background: var(--grad-button-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: var(--radius-sm);
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .track-play-btn:hover {
+            background: var(--hover-surface);
+            border-color: var(--border-color-hover);
+            transform: translateY(-1px);
+        }
+
+        .track-play-btn.playing {
+            background: var(--brand-cyan);
+            color: #030712;
+            border-color: var(--brand-cyan);
+        }
+
+        .track-num {
+            font-weight: 700;
+            color: var(--brand-cyan);
+            font-family: monospace;
+        }
+
+        .track-title {
+            font-weight: 600;
+        }
+
+        .track-album {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .track-year {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .track-duration {
+            color: var(--text-muted);
+            font-size: 13px;
+            font-family: monospace;
+        }
+
+        /* Now Playing Bar */
+        .now-playing-bar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 18px;
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            margin-bottom: 20px;
+            position: sticky;
+            top: 90px;
+            z-index: 100;
+        }
+
+        .np-album-art {
+            width: 64px;
+            height: 64px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--bg-sidebar), var(--surface));
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .np-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .np-title {
+            font-weight: 700;
+            color: var(--text-heading);
+            font-size: 16px;
+            margin: 0 0 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .np-album {
+            color: var(--text-secondary);
+            font-size: 13px;
+            margin: 0 0 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .np-era {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin: 0;
+        }
+
+        .np-chords {
+            color: var(--brand-cyan);
+            font-size: 12px;
+            font-weight: 600;
+            font-family: monospace;
+            margin-top: 4px;
+        }
+
+        .np-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .np-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background: var(--surface-card);
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.2s ease;
+        }
+
+        .np-btn:hover {
+            background: var(--surface-card-hover);
+            border-color: var(--border-color-hover);
+        }
+
+        .np-btn-primary {
+            width: 48px;
+            height: 48px;
+            background: var(--grad-button-surface);
+            border: none;
+            color: var(--text-main);
+            border-radius: 50%;
+            font-size: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: all 0.2s ease;
+        }
+
+        .np-btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .np-progress {
+            flex: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+            cursor: pointer;
+            position: relative;
+            margin: 0 14px;
+        }
+
+        .np-progress-fill {
+            height: 100%;
+            background: var(--brand-cyan);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .np-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: monospace;
+            min-width: 32px;
+        }
+
+        .np-volume {
+            width: 80px;
+        }
+
+        /* Phase Navigator */
+        .phases-navigator-section {
+            margin-bottom: 30px;
+        }
+
+        .section-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .section-title {
+            margin: 0;
+            font-size: 20px;
+            color: var(--text-heading);
+        }
+
+        .section-subtitle {
+            margin: 4px 0 0;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .phases-timeline-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            scrollbar-width: thin;
+        }
+
+        .phase-pill {
+            flex-shrink: 0;
+            padding: 10px 16px;
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-full);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .phase-pill:hover {
+            border-color: var(--border-color-hover);
+            color: var(--text-heading);
+        }
+
+        .phase-pill.active {
+            background: var(--brand-cyan);
+            color: #030712;
+            border-color: var(--brand-cyan);
+        }
+
+        /* Playlist Filter Pills */
+        .playlist-filter-scroll-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            scrollbar-width: thin;
+        }
+
+        .carousel-arrow-btn {
+            flex-shrink: 0;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background: var(--surface-card);
+            color: var(--text-main);
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .playlist-filter-pills {
+            display: flex;
+            gap: 8px;
+            padding: 4px 0;
+        }
+
+        .filter-pill {
+            padding: 8px 14px;
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-full);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .filter-pill:hover {
+            border-color: var(--border-color-hover);
+            color: var(--text-heading);
+        }
+
+        .filter-pill.active {
+            background: var(--brand-cyan);
+            color: #030712;
+            border-color: var(--brand-cyan);
+        }
+
+        /* Playlist Cards Grid */
+        .playlists-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .playlist-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .playlist-card:hover {
+            border-color: var(--border-color-hover);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .playlist-card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .playlist-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .playlist-info h4 {
+            margin: 0 0 4px;
+            font-size: 16px;
+            color: var(text-heading, var(--text-heading));
+        }
+
+        .playlist-info p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .playlist-card-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 10px;
+        }
+
+        /* Tracklist Header Card */
+        .tracklist-header-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            margin-bottom: 20px;
+        }
+
+        .tracklist-info-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .active-pl-badge {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--brand-cyan);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+        }
+
+        .tracklist-stats {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Vinyl Record Visualizer */
+        .vinyl-visualizer {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            background: radial-gradient(circle, var(--surface) 70%, transparent 70%);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .vinyl-visualizer.spinning::after {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border-radius: 50%;
+            border: 2px solid var(--brand-cyan);
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .audio-visualizer {
+            width: 40px;
+            height: 40px;
+            background: rgba(56, 189, 248, 0.15);
+            border-radius: 8px;
+            opacity: 0.4;
+            flex-shrink: 0;
+        }
+
+        .audio-visualizer.active {
+            opacity: 1;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* Existing drawer styles - keep compatibility */
+        .setting-slider-group {
+            margin-bottom: 16px;
+        }
+
+        .setting-slider-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .setting-label {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .setting-value-badge {
+            font-size: 12px;
+            color: var(--brand-cyan);
+            font-family: monospace;
+            font-weight: 700;
+        }
+
+        .slider-control-input {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            accent-color: var(--brand-cyan);
+        }
+
+        .slider-scale-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .sound-file-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin: 4px;
+        }
+
+        .sound-file-btn:hover {
+            border-color: var(--border-color-hover);
+            background: var(--surface-card-hover);
+        }
+
+        .files-tools-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .tool-action-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tool-action-card:hover {
+            border-color: var(--border-color-hover);
+            background: var(--surface-card-hover);
+        }
+
+        .tool-action-icon {
+            font-size: 24px;
+        }
+
+        .custom-audio-active-banner {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: var(--radius-md);
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .waveform-selector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 12px;
+        }
+
+        .waveform-option-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .waveform-option-card:hover {
+            border-color: var(--border-color-hover);
+        }
+
+        .waveform-option-card.active {
+            border-color: var(--brand-cyan);
+            background: rgba(56, 189, 248, 0.08);
+        }
+
+        .waveform-icon {
+            font-size: 24px;
+        }
+
+        .waveform-name {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-heading);
+        }
+
+        .waveform-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .diag-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .diag-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .diag-table td:first-child {
+            color: var(--text-secondary);
+            width: 40%;
+        }
+
+        .diag-status-live {
+            color: #4ade80;
+            font-weight: 700;
+        }
+
+        /* Mobile adjustments */
+        @media (max-width: 768px) {
+            .now-playing-bar {
+                position: static;
+                top: auto;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 12px;
+            }
+
+            .np-controls {
+                justify-content: center;
+            }
+
+            .np-progress {
+                width: 100%;
+                margin: 12px 0;
+            }
+
+            .np-volume {
+                width: auto;
+                flex: 1;
+            }
+
+            .phases-timeline-bar {
+                gap: 6px;
+            }
+
+            .phase-pill {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .playlist-card {
+                padding: 14px;
+            }
+
+            .track-table {
+                font-size: 12px;
+            }
+
+            .track-table th,
+            .track-table td {
+                padding: 8px 10px;
+            }
+        }
+    </style>
+
 </head>
 
 <body class="legacy-sidebar-page">
-<div class="mobile-nav-bar"><button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button><div class="mobile-brand-title"><span class="gradient-text">WEBZONEBW</span></div></div>
-<aside class="sidebar" id="mainSidebar" aria-label="Website sidebar"><div class="logo"><a href="index.html" aria-label="WEBZONEBW Home" class="brand-logo-link"><img src="assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img"><div class="brand-name-group"><span class="brand-title">WEBZONEBW</span><span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span></div></a></div><nav class="sidebar-nav" aria-label="Sidebar navigation links"><ul><li><a href="index.html">🏠 Dashboard</a></li><li><a href="er/index.html">🔮 WebZoneBW-ER Studio</a></li><li><a href="projects.html">💼 Projects</a></li><li><a href="resume.html">📄 Resume</a></li><li><a href="blog.html">📝 Blog</a></li><li><a href="soundbox.html" class="active" aria-current="page">🎵 Sound Box</a></li><li><a href="about.html">👤 About Us</a></li><li><a href="contact.html">✉️ Contact Us</a></li><li><a href="privacy.html">🔒 Privacy Policy</a></li><li><a href="cookie-policy.html">🍪 Cookie Policy</a></li><li><a href="terms.html">📋 Terms of Service</a></li></ul></nav><div class="sidebar-theme-toggle-row"><div class="theme-label-group"><span id="themeModeIcon" aria-hidden="true">🌙</span><span id="themeModeText">Dark Mode</span></div><label class="switch-toggle" for="themeToggleSwitch"><input type="checkbox" id="themeToggleSwitch" aria-label="Toggle dark or light theme"><span class="toggle-slider" aria-hidden="true"></span></label></div></aside>
 
-<main class="container" id="main-content">
+    <!-- Mobile Header Navigation -->
+    <div class="mobile-nav-bar">
+        <button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
+        <div class="mobile-brand-title"><span class="gradient-text">WEBZONEBW</span></div>
+    </div>
+
+    <!-- Standardized Sidebar -->
+    <aside class="sidebar" id="mainSidebar" aria-label="Website sidebar">
+        <div class="logo">
+            <a href="index.html" aria-label="WEBZONEBW Home" class="brand-logo-link">
+                <img src="assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img">
+                <div class="brand-name-group">
+                    <span class="brand-title">WEBZONEBW</span>
+                    <span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span>
+                </div>
+            </a>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Sidebar navigation links">
+            <ul>
+                <li><a href="index.html"><span class="nav-icon" aria-hidden="true">🏠</span><span>Dashboard</span></a></li>
+                <li><a href="er/index.html"><span class="nav-icon" aria-hidden="true">🔮</span><span>WebZoneBW-ER Studio</span></a></li>
+                <li><a href="projects.html"><span class="nav-icon" aria-hidden="true">💼</span><span>Projects</span></a></li>
+                <li><a href="resume.html"><span class="nav-icon" aria-hidden="true">📄</span><span>Resume</span></a></li>
+                <li><a href="blog.html"><span class="nav-icon" aria-hidden="true">📝</span><span>Blog</span></a></li>
+                <li><a href="soundbox.html" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">🎵</span><span>Sound Box</span></a></li>
+                <li><a href="about.html"><span class="nav-icon" aria-hidden="true">👤</span><span>About Us</span></a></li>
+                <li><a href="contact.html"><span class="nav-icon" aria-hidden="true">✉️</span><span>Contact Us</span></a></li>
+                <li><a href="privacy.html"><span class="nav-icon" aria-hidden="true">🔒</span><span>Privacy Policy</span></a></li>
+                <li><a href="cookie-policy.html"><span class="nav-icon" aria-hidden="true">🍪</span><span>Cookie Policy</span></a></li>
+                <li><a href="terms.html"><span class="nav-icon" aria-hidden="true">📋</span><span>Terms of Service</span></a></li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-theme-toggle-row">
+            <div class="theme-label-group"><span id="themeModeIcon" aria-hidden="true">🌙</span><span id="themeModeText">Dark Mode</span></div>
+            <label class="switch-toggle" for="themeToggleSwitch"><input type="checkbox" id="themeToggleSwitch" aria-label="Toggle dark or light theme"><span class="toggle-slider" aria-hidden="true"></span></label>
+        </div>
+    </aside>
+
+    <main class="container" id="main-content">
 
         <!-- =================================================
              PAGE HEADER
              ================================================= -->
-
         <header class="top-header">
-
             <div class="header-left">
-
-                <h1>
-                    Sound Box — Curated Playlists &amp; Studio Soundscapes
-                </h1>
-
+                <h1>Sound Box — 6-Phase Beatles Evolution</h1>
                 <p class="header-subtitle">
-                    Acoustic soundscapes • Studio discography • 6-Phase archive
+                    Play all 23 key tracks across 6 historical phases (1964–1970) with Web Audio synth, EQ console, and custom file upload.
                 </p>
-
             </div>
 
             <div class="header-utilities">
-
                 <a href="er/index.html" class="header-icon-btn" title="Launch WEBZONEBW-ER Studio" aria-label="Launch WEBZONEBW-ER Studio">
                     <span aria-hidden="true">🔮</span>
                 </a>
-
             </div>
-
         </header>
+
+        <!-- Now Playing Bar (sticky) -->
+        <div class="now-playing-bar" id="nowPlayingBar" style="display: none;">
+            <div class="np-album-art" id="npAlbumArt">🎵</div>
+            <div class="np-info">
+                <h3 class="np-title" id="npTitle">Select a Track</h3>
+                <p class="np-album" id="npAlbum">No track selected</p>
+                <p class="np-era" id="npEra">Phase — Era</p>
+                <p class="np-chords" id="npChords">—</p>
+            </div>
+            <div class="np-controls">
+                <button type="button" class="np-btn" id="npBtnPrev" title="Previous Track">⏮</button>
+                <button type="button" class="np-btn-primary" id="npBtnPlayPause" title="Play/Pause">▶</button>
+                <button type="button" class="np-btn" id="npBtnNext" title="Next Track">⏭</button>
+                <div class="np-time" id="npTimeCurrent">0:00</div>
+                <div class="np-progress" id="npProgressTrack">
+                    <div class="np-progress-fill" id="npProgressFill"></div>
+                </div>
+                <div class="np-time" id="npTimeTotal">0:00</div>
+                <input type="range" class="np-volume" id="npVolumeSlider" min="0" max="100" value="75" aria-label="Volume">
+            </div>
+        </div>
 
         <!-- =====================================================
              6 HISTORICAL PHASES TIMELINE NAVIGATOR
              ===================================================== -->
-
-        <section class="phases-navigator-section" aria-label="The 6 Historical Phases of The Beatles">
+        <section class="phases-navigator-section" aria-label="The 6 Historical Phases">
             <div class="section-header-row">
                 <div>
-                    <h2 class="section-title">
-                        ⏳ The 6 Historical Phases (1964–1970)
-                    </h2>
+                    <h2 class="section-title">⏳ The 6 Historical Phases (1964–1970)</h2>
                     <p class="section-subtitle">
-                        Click any phase to jump straight to its key tracks or listen to the full 23-track master journey
+                        Click any phase to jump to its tracks, or play the full 23-track master journey.
                     </p>
                 </div>
-
                 <div class="playlist-quick-actions">
                     <button type="button" class="btn" id="btnPlayMasterAll">
                         <span>▶</span> Play All 23 Tracks (Phases 1–6)
@@ -84,23 +854,20 @@
                 </div>
             </div>
 
-            <!-- 6 Phase Cards Bar -->
             <div class="phases-timeline-bar" id="phasesTimelineBar">
-                <!-- Dynamically populated by JS -->
+                <!-- Populated by JS -->
             </div>
         </section>
-
 
         <!-- =====================================================
              ACTIVE PLAYLIST TRACKLIST VIEWER (ALL 23 TRACKS)
              ===================================================== -->
-
         <section class="active-tracklist-section" id="activeTracklistSection">
             <div class="tracklist-header-card">
                 <div class="tracklist-info-block">
                     <span class="active-pl-badge" id="activePlBadge">Master Playlist</span>
-                    <h3 id="activePlTitle">The 6-Phase Evolution of The Beatles (1964–1970)</h3>
-                    <p id="activePlDesc">All 23 Key Tracks from A Hard Day's Night through Let It Be</p>
+                    <h3 id="activePlTitle">The 6-Phase Evolution (1964–1970)</h3>
+                    <p id="activePlDesc">All 23 key tracks from A Hard Day's Night through Let It Be</p>
                 </div>
                 <div class="tracklist-stats">
                     <span id="activePlCount">23 Tracks</span> • <span id="activePlEra">1964–1970</span>
@@ -109,17 +876,17 @@
 
             <!-- Filter Category Pills -->
             <div class="playlist-filter-scroll-wrap">
-                <button type="button" class="carousel-arrow-btn carousel-arrow-left" id="playlistArrowLeft" aria-label="Scroll playlists left">‹</button>
+                <button type="button" class="carousel-arrow-btn carousel-arrow-left" id="playlistArrowLeft" aria-label="Scroll left">‹</button>
                 <div class="playlist-filter-pills" role="tablist" aria-label="Playlist Categories">
-                <button type="button" class="filter-pill active" data-phase="all">All 23 Tracks (Phases 1–6)</button>
-                <button type="button" class="filter-pill" data-phase="1">Phase 1 (Tracks 1–5)</button>
-                <button type="button" class="filter-pill" data-phase="2">Phase 2 (Tracks 6–9)</button>
-                <button type="button" class="filter-pill" data-phase="3">Phase 3 (Tracks 10–13)</button>
-                <button type="button" class="filter-pill" data-phase="4">Phase 4 (Tracks 14–17)</button>
-                <button type="button" class="filter-pill" data-phase="5">Phase 5 (Tracks 18–21)</button>
-                <button type="button" class="filter-pill" data-phase="6">Phase 6 (Tracks 22–23)</button>
-            </div>
-                <button type="button" class="carousel-arrow-btn carousel-arrow-right" id="playlistArrowRight" aria-label="Scroll playlists right">›</button>
+                    <button type="button" class="filter-pill active" data-phase="all">All 23 Tracks</button>
+                    <button type="button" class="filter-pill" data-phase="1">Phase 1 (Tracks 1–5)</button>
+                    <button type="button" class="filter-pill" data-phase="2">Phase 2 (Tracks 6–9)</button>
+                    <button type="button" class="filter-pill" data-phase="3">Phase 3 (Tracks 10–13)</button>
+                    <button type="button" class="filter-pill" data-phase="4">Phase 4 (Tracks 14–17)</button>
+                    <button type="button" class="filter-pill" data-phase="5">Phase 5 (Tracks 18–21)</button>
+                    <button type="button" class="filter-pill" data-phase="6">Phase 6 (Tracks 22–23)</button>
+                </div>
+                <button type="button" class="carousel-arrow-btn carousel-arrow-right" id="playlistArrowRight" aria-label="Scroll right">›</button>
             </div>
 
             <div class="track-table-wrap">
@@ -141,36 +908,27 @@
             </div>
         </section>
 
-
         <!-- =====================================================
              CURATED PLAYLISTS BROWSER
              ===================================================== -->
-
         <section class="playlists-main-section" aria-labelledby="playlistsSectionTitle">
-
             <div class="section-header-row">
                 <div>
-                    <h2 id="playlistsSectionTitle" class="section-title">
-                        🎼 Curated Phase Playlists
-                    </h2>
+                    <h2 id="playlistsSectionTitle" class="section-title">🎼 Curated Phase Playlists</h2>
                     <p class="section-subtitle">
-                        Dedicated playlists by historical phase and thematic collections • 6 local inventory stems + synth catalogue fallback
+                        Dedicated playlists by historical phase and thematic collections.
                     </p>
                 </div>
             </div>
 
-            <!-- Playlists Card Grid -->
             <div class="playlists-grid" id="playlistsGrid">
-                <!-- Dynamically Rendered from BEATLES_PLAYLISTS_DATA -->
+                <!-- Populated by JS -->
             </div>
-
         </section>
-
 
         <!-- =====================================================
              THE FAB FOUR SPOTLIGHT & STUDIO TIMELINE
              ===================================================== -->
-
         <section class="fabfour-spotlight-section" aria-labelledby="fabFourTitle">
             <div class="fabfour-heading">
                 <div>
@@ -211,16 +969,12 @@
             </div>
         </section>
 
-
         <!-- =====================================================
              FOOTER
              ===================================================== -->
-
         <footer class="site-footer">
             <div class="footer-content">
-                <p>
-                    © 2026 <strong>WEBZONEBW</strong>. All rights reserved.
-                </p>
+                <p>© 2026 <strong>WEBZONEBW</strong>. All rights reserved.</p>
                 <nav class="footer-links" aria-label="Footer Navigation">
                     <span class="footer-section-label">Company / Legal</span>
                     <a href="about.html">About Us</a>
@@ -237,338 +991,1012 @@
 
     </main>
 
-<!-- =====================================================
-     LIVE BOX SETTINGS SLIDER TAB & STUDIO CONSOLE DRAWER
-     ===================================================== -->
-<div class="settings-drawer-overlay" id="settingsDrawerOverlay" aria-hidden="true"></div>
+    <!-- =====================================================
+         LIVE BOX SETTINGS SLIDER TAB & STUDIO CONSOLE DRAWER
+         ===================================================== -->
+    <div class="settings-drawer-overlay" id="settingsDrawerOverlay" aria-hidden="true"></div>
 
-<aside class="settings-slider-drawer" id="settingsSliderDrawer" role="dialog" aria-label="Audio Studio Console & Settings">
-    
-    <!-- Drawer Header -->
-    <div class="drawer-header">
-        <div class="drawer-title-group">
-            <div class="drawer-icon-badge">🎛️</div>
-            <div>
-                <h3>Studio Sound Console</h3>
-                <p>Real-time Synthesizer EQ, Files &amp; Tone Tuning</p>
-            </div>
-        </div>
-        <button type="button" class="drawer-close-btn" id="btnDrawerClose" title="Close Settings Console" aria-label="Close">✕</button>
-    </div>
+    <aside class="settings-slider-drawer" id="settingsSliderDrawer" role="dialog" aria-label="Audio Studio Console & Settings">
 
-    <!-- Drawer Navigation Tabs -->
-    <div class="drawer-tabs-bar" role="tablist">
-        <button type="button" class="drawer-tab-btn active" data-tab="tabSliders" role="tab" aria-selected="true">
-            <span>🎚️</span> Sliders &amp; EQ
-        </button>
-        <button type="button" class="drawer-tab-btn" data-tab="tabFiles" role="tab" aria-selected="false">
-            <span>📁</span> Suitable Files
-        </button>
-        <button type="button" class="drawer-tab-btn" data-tab="tabWaveforms" role="tab" aria-selected="false">
-            <span>🎹</span> Waveforms
-        </button>
-        <button type="button" class="drawer-tab-btn" data-tab="tabDiagnostics" role="tab" aria-selected="false">
-            <span>⚡</span> Diagnostics
-        </button>
-    </div>
-
-    <!-- Drawer Body Panels -->
-    <div class="drawer-body">
-
-        <!-- TAB 1: SLIDERS & EQ -->
-        <div class="drawer-tab-panel active" id="tabSliders" role="tabpanel">
-
-            <!-- Master Volume -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">🔊 Master Output Volume</span>
-                    <span class="setting-value-badge" id="valVolumeBadge">75%</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderMasterVolume" min="0" max="100" value="75" aria-label="Master Volume">
-                <div class="slider-scale-labels">
-                    <span>Mute</span>
-                    <span>50%</span>
-                    <span>100% Max</span>
+        <div class="drawer-header">
+            <div class="drawer-title-group">
+                <div class="drawer-icon-badge">🎛️</div>
+                <div>
+                    <h3>Studio Sound Console</h3>
+                    <p>Real-time Synthesizer EQ, Files & Tone Tuning</p>
                 </div>
             </div>
-
-            <!-- Tempo Speed Multiplier -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">⏱️ Playback Tempo &amp; Speed</span>
-                    <span class="setting-value-badge" id="valTempoBadge">1.00x</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderTempo" min="50" max="180" value="100" aria-label="Tempo Multiplier">
-                <div class="slider-scale-labels">
-                    <span>0.50x Slow</span>
-                    <span>1.00x Studio</span>
-                    <span>1.80x Fast</span>
-                </div>
-            </div>
-
-            <!-- Pitch Transposition -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">🎼 Pitch Transposition</span>
-                    <span class="setting-value-badge" id="valPitchBadge">0 st (Original)</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderPitch" min="-6" max="6" value="0" step="1" aria-label="Pitch Shift">
-                <div class="slider-scale-labels">
-                    <span>-6 Semitones</span>
-                    <span>0 (Standard)</span>
-                    <span>+6 Semitones</span>
-                </div>
-            </div>
-
-            <!-- Bass Low-Shelf EQ -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">🎸 Bass EQ (150Hz Rickenbacker Lows)</span>
-                    <span class="setting-value-badge" id="valBassBadge">+3.0 dB</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderBass" min="-12" max="12" value="3" step="0.5" aria-label="Bass EQ">
-                <div class="slider-scale-labels">
-                    <span>-12 dB</span>
-                    <span>0 dB Flat</span>
-                    <span>+12 dB Boost</span>
-                </div>
-            </div>
-
-            <!-- Treble High-Shelf EQ -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">✨ Treble EQ (3.5kHz Acoustic Chime)</span>
-                    <span class="setting-value-badge" id="valTrebleBadge">+2.0 dB</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderTreble" min="-12" max="12" value="2" step="0.5" aria-label="Treble EQ">
-                <div class="slider-scale-labels">
-                    <span>-12 dB</span>
-                    <span>0 dB Flat</span>
-                    <span>+12 dB Sparkle</span>
-                </div>
-            </div>
-
-            <!-- Lowpass Filter Cutoff -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">📻 Lowpass Tone Cutoff</span>
-                    <span class="setting-value-badge" id="valCutoffBadge">12.0 kHz</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderCutoff" min="800" max="16000" value="12000" step="200" aria-label="Cutoff Filter">
-                <div class="slider-scale-labels">
-                    <span>800 Hz Vintage Radio</span>
-                    <span>8.0 kHz</span>
-                    <span>16.0 kHz Ultra-Clean</span>
-                </div>
-            </div>
-
-            <!-- Ambient Reverb -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">🏛️ Abbey Road Studio 2 Reverb</span>
-                    <span class="setting-value-badge" id="valReverbBadge">25%</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderReverb" min="0" max="100" value="25" aria-label="Reverb Ambience">
-                <div class="slider-scale-labels">
-                    <span>Dry 0%</span>
-                    <span>Chamber 50%</span>
-                    <span>Cathedral 100%</span>
-                </div>
-            </div>
-
-            <!-- Vinyl Crackle & Tape Hiss -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">💿 Vinyl Crackle &amp; Tape Flutter</span>
-                    <span class="setting-value-badge" id="valCrackleBadge">12%</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderCrackle" min="0" max="100" value="12" aria-label="Crackle Level">
-                <div class="slider-scale-labels">
-                    <span>Pristine Digital</span>
-                    <span>Warm 1965 Tape</span>
-                    <span>Heavy 1963 45 RPM</span>
-                </div>
-            </div>
-
-            <!-- Stereo Pan -->
-            <div class="setting-slider-group">
-                <div class="setting-slider-header">
-                    <span class="setting-label">🎧 Stereo Panning Position</span>
-                    <span class="setting-value-badge" id="valStereoBadge">Center</span>
-                </div>
-                <input type="range" class="slider-control-input" id="sliderStereo" min="-100" max="100" value="0" aria-label="Stereo Pan">
-                <div class="slider-scale-labels">
-                    <span>100% Left</span>
-                    <span>Center Mono/Stereo</span>
-                    <span>100% Right</span>
-                </div>
-            </div>
-
+            <button type="button" class="drawer-close-btn" id="btnDrawerClose" title="Close Settings Console" aria-label="Close">✕</button>
         </div>
 
-        <!-- TAB 2: SUITABLE FILES & SOUND LIBRARY -->
-        <div class="drawer-tab-panel" id="tabFiles" role="tabpanel">
+        <div class="drawer-tabs-bar" role="tablist">
+            <button type="button" class="drawer-tab-btn active" data-tab="tabSliders" role="tab" aria-selected="true">
+                <span>🎚️</span> Sliders & EQ
+            </button>
+            <button type="button" class="drawer-tab-btn" data-tab="tabFiles" role="tab" aria-selected="false">
+                <span>📁</span> Suitable Files
+            </button>
+            <button type="button" class="drawer-tab-btn" data-tab="tabWaveforms" role="tab" aria-selected="false">
+                <span>🎹</span> Waveforms
+            </button>
+            <button type="button" class="drawer-tab-btn" data-tab="tabDiagnostics" role="tab" aria-selected="false">
+                <span>⚡</span> Diagnostics
+            </button>
+        </div>
 
-            <!-- Drag & Drop Custom Audio Upload -->
-            <label class="files-hero-box" id="dropzoneArea" for="audioFileInput">
-                <div class="files-hero-icon">📥</div>
-                <h4>Upload &amp; Play Custom Audio Files</h4>
-                <p>Drag &amp; drop or click to load MP3, WAV, OGG, or M4A files</p>
-                <input type="file" id="audioFileInput" class="file-dropzone-input" accept="audio/*,.json">
-            </label>
+        <div class="drawer-body">
 
-            <!-- Custom Active File Banner -->
-            <div class="custom-audio-active-banner" id="customFileActiveBanner">
-                <span id="customFileNameText">🎵 custom_audio.mp3</span>
-                <button type="button" class="sound-file-btn" id="btnResetToSynth" title="Return to Beatles Synth">Return to Synth</button>
-            </div>
-
-            <!-- Suitable Built-in Sound Library Stems -->
-            <h4 style="font-size: 13px; color: var(--text-heading); margin: 16px 0 10px;">
-                💽 Suitable Phase Soundscape Stems (6 Phases)
-            </h4>
-
-            <div class="sound-files-list" id="soundFilesList">
-                <!-- Populated dynamically via JS -->
-            </div>
-
-            <!-- Preset Export & Import Tools -->
-            <h4 style="font-size: 13px; color: var(--text-heading); margin: 18px 0 10px;">
-                ⚙️ Preset Files &amp; Chords Exporter
-            </h4>
-
-            <div class="files-tools-grid">
-                <div class="tool-action-card" id="btnExportChords">
-                    <div class="tool-action-icon">📄</div>
-                    <strong>Export Chords Sheet</strong>
-                    <span>23 Tracks JSON File</span>
+            <!-- TAB 1: SLIDERS & EQ -->
+            <div class="drawer-tab-panel active" id="tabSliders" role="tabpanel">
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">🔊 Master Output Volume</span>
+                        <span class="setting-value-badge" id="valVolumeBadge">75%</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderMasterVolume" min="0" max="100" value="75" aria-label="Master Volume">
+                    <div class="slider-scale-labels"><span>Mute</span><span>50%</span><span>100% Max</span></div>
                 </div>
-                <div class="tool-action-card" id="btnExportSettings">
-                    <div class="tool-action-icon">💾</div>
-                    <strong>Export Synth Preset</strong>
-                    <span>Save Slider Config (.json)</span>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">⏱️ Playback Tempo & Speed</span>
+                        <span class="setting-value-badge" id="valTempoBadge">1.00x</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderTempo" min="50" max="180" value="100" aria-label="Tempo Multiplier">
+                    <div class="slider-scale-labels"><span>0.50x Slow</span><span>1.00x Studio</span><span>1.80x Fast</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">🎼 Pitch Transposition</span>
+                        <span class="setting-value-badge" id="valPitchBadge">0 st (Original)</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderPitch" min="-6" max="6" value="0" step="1" aria-label="Pitch Shift">
+                    <div class="slider-scale-labels"><span>-6 Semitones</span><span>0 (Standard)</span><span>+6 Semitones</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">🎸 Bass EQ (150Hz Rickenbacker Lows)</span>
+                        <span class="setting-value-badge" id="valBassBadge">+3.0 dB</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderBass" min="-12" max="12" value="3" step="0.5" aria-label="Bass EQ">
+                    <div class="slider-scale-labels"><span>-12 dB</span><span>0 dB Flat</span><span>+12 dB Boost</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">✨ Treble EQ (3.5kHz Acoustic Chime)</span>
+                        <span class="setting-value-badge" id="valTrebleBadge">+2.0 dB</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderTreble" min="-12" max="12" value="2" step="0.5" aria-label="Treble EQ">
+                    <div class="slider-scale-labels"><span>-12 dB</span><span>0 dB Flat</span><span>+12 dB Sparkle</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">📻 Lowpass Tone Cutoff</span>
+                        <span class="setting-value-badge" id="valCutoffBadge">12.0 kHz</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderCutoff" min="800" max="16000" value="12000" step="200" aria-label="Cutoff Filter">
+                    <div class="slider-scale-labels"><span>800 Hz Vintage Radio</span><span>8.0 kHz</span><span>16.0 kHz Ultra-Clean</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">🏛️ Abbey Road Studio 2 Reverb</span>
+                        <span class="setting-value-badge" id="valReverbBadge">25%</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderReverb" min="0" max="100" value="25" aria-label="Reverb Ambience">
+                    <div class="slider-scale-labels"><span>Dry 0%</span><span>Chamber 50%</span><span>Cathedral 100%</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">💿 Vinyl Crackle & Tape Flutter</span>
+                        <span class="setting-value-badge" id="valCrackleBadge">12%</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderCrackle" min="0" max="100" value="12" aria-label="Crackle Level">
+                    <div class="slider-scale-labels"><span>Pristine Digital</span><span>Warm 1965 Tape</span><span>Heavy 1963 45 RPM</span></div>
+                </div>
+
+                <div class="setting-slider-group">
+                    <div class="setting-slider-header">
+                        <span class="setting-label">🎧 Stereo Panning Position</span>
+                        <span class="setting-value-badge" id="valStereoBadge">Center</span>
+                    </div>
+                    <input type="range" class="slider-control-input" id="sliderStereo" min="-100" max="100" value="0" aria-label="Stereo Pan">
+                    <div class="slider-scale-labels"><span>100% Left</span><span>Center Mono/Stereo</span><span>100% Right</span></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: SUITABLE FILES & SOUND LIBRARY -->
+            <div class="drawer-tab-panel" id="tabFiles" role="tabpanel">
+                <label class="files-hero-box" id="dropzoneArea" for="audioFileInput">
+                    <div class="files-hero-icon">📥</div>
+                    <h4>Upload & Play Custom Audio Files</h4>
+                    <p>Drag & drop or click to load MP3, WAV, OGG, or M4A files</p>
+                    <input type="file" id="audioFileInput" class="file-dropzone-input" accept="audio/*,.json">
+                </label>
+
+                <div class="custom-audio-active-banner" id="customFileActiveBanner">
+                    <span id="customFileNameText">🎵 custom_audio.mp3</span>
+                    <button type="button" class="sound-file-btn" id="btnResetToSynth" title="Return to Synth">Return to Synth</button>
+                </div>
+
+                <h4 style="font-size: 13px; color: var(--text-heading); margin: 16px 0 10px;">💽 Suitable Phase Soundscape Stems (6 Phases)</h4>
+                <div class="sound-files-list" id="soundFilesList">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <h4 style="font-size: 13px; color: var(--text-heading); margin: 18px 0 10px;">⚙️ Preset Files & Chords Exporter</h4>
+                <div class="files-tools-grid">
+                    <div class="tool-action-card" id="btnExportChords">
+                        <div class="tool-action-icon">📄</div>
+                        <strong>Export Chords Sheet</strong>
+                        <span>23 Tracks JSON File</span>
+                    </div>
+                    <div class="tool-action-card" id="btnExportSettings">
+                        <div class="tool-action-icon">💾</div>
+                        <strong>Export Synth Preset</strong>
+                        <span>Save Slider Config (.json)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: WAVEFORMS & TONE -->
+            <div class="drawer-tab-panel" id="tabWaveforms" role="tabpanel">
+                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                    Select the primary oscillator tone synthesis engine for harmonic voice chords:
+                </p>
+                <div class="waveform-selector-grid">
+                    <div class="waveform-option-card active" data-waveform="auto">
+                        <div class="waveform-icon">✨</div>
+                        <div class="waveform-name">Auto Phase Era</div>
+                        <div class="waveform-desc">Adapts tone automatically per Phase 1–6</div>
+                    </div>
+                    <div class="waveform-option-card" data-waveform="triangle">
+                        <div class="waveform-icon">📐</div>
+                        <div class="waveform-name">Warm Triangle</div>
+                        <div class="waveform-desc">Acoustic folk & warm Mersey rhythm</div>
+                    </div>
+                    <div class="waveform-option-card" data-waveform="sawtooth">
+                        <div class="waveform-icon">🪚</div>
+                        <div class="waveform-name">Psychedelic Saw</div>
+                        <div class="waveform-desc">Mellotron strings, sitar & horns</div>
+                    </div>
+                    <div class="waveform-option-card" data-waveform="sine">
+                        <div class="waveform-icon">〰️</div>
+                        <div class="waveform-name">Pure Sine</div>
+                        <div class="waveform-desc">Smooth chamber strings & bass pads</div>
+                    </div>
+                    <div class="waveform-option-card" data-waveform="square">
+                        <div class="waveform-icon">⏹️</div>
+                        <div class="waveform-name">Moog Square</div>
+                        <div class="waveform-desc">1969 solid-state modular overdrive</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: DIAGNOSTICS -->
+            <div class="drawer-tab-panel" id="tabDiagnostics" role="tabpanel">
+                <table class="diag-table">
+                    <tbody>
+                        <tr><td>Audio Engine State</td><td><span class="diag-status-live" id="diagEngineState">Ready 🟢</span></td></tr>
+                        <tr><td>Web Audio Context</td><td id="diagContextState">Interactive Active</td></tr>
+                        <tr><td>Context Sample Rate</td><td id="diagSampleRate">48,000 Hz</td></tr>
+                        <tr><td>Active Oscillators</td><td id="diagNodeCount">4 Polyphonic Voices</td></tr>
+                        <tr><td>Currently Playing Song</td><td id="diagActiveSong">—</td></tr>
+                        <tr><td>Active Phase Era</td><td id="diagActivePhase">—</td></tr>
+                        <tr><td>Biquad EQ Filters</td><td>LowShelf + HighShelf + LowPass</td></tr>
+                        <tr><td>Analog Crackle Generator</td><td id="diagCrackleStatus">Pink Noise + Pops Active</td></tr>
+                    </tbody>
+                </table>
+                <div style="text-align: center; margin-top: 18px;">
+                    <button type="button" class="sound-file-btn" id="btnResetAllSliders" style="width: 100%; padding: 10px;">🔄 Reset All Sliders to Default Studio Presets</button>
                 </div>
             </div>
 
         </div>
+    </aside>
 
-        <!-- TAB 3: WAVEFORMS & TONE -->
-        <div class="drawer-tab-panel" id="tabWaveforms" role="tabpanel">
-            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-                Select the primary oscillator tone synthesis engine for harmonic voice chords:
+    <!-- BEATLES 6-PHASE GUIDE MODAL -->
+    <div class="settings-drawer-overlay" id="guideModalOverlay" aria-hidden="true"></div>
+    <div class="modal-card" id="soundGuideModal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 92%; max-width: 560px; background: var(--surface-card); border: 1px solid var(--border-color); border-radius: 18px; padding: 24px; z-index: 2020; box-shadow: 0 20px 40px rgba(0,0,0,0.4); max-height: 85vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+            <h3 style="margin: 0; font-size: 17px; color: var(--text-heading); font-weight: 800;">🎵 Beatles 6-Phase Sound Box Guide</h3>
+            <button type="button" class="drawer-close-btn" id="btnGuideModalClose">✕</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
+            <p style="margin-top: 0;">
+                Welcome to the <strong>WEBZONEBW 6-Phase Evolution Sound Box</strong>. This interactive experience synthesizes authentic musical motifs across The Beatles' historic journey from 1964 to 1970 using the Web Audio API.
             </p>
-
-            <div class="waveform-selector-grid">
-                <div class="waveform-option-card active" data-waveform="auto">
-                    <div class="waveform-icon">✨</div>
-                    <div class="waveform-name">Auto Phase Era</div>
-                    <div class="waveform-desc">Adapts tone automatically per Phase 1–6</div>
-                </div>
-                <div class="waveform-option-card" data-waveform="triangle">
-                    <div class="waveform-icon">📐</div>
-                    <div class="waveform-name">Warm Triangle</div>
-                    <div class="waveform-desc">Acoustic folk &amp; warm Mersey rhythm</div>
-                </div>
-                <div class="waveform-option-card" data-waveform="sawtooth">
-                    <div class="waveform-icon">🪚</div>
-                    <div class="waveform-name">Psychedelic Saw</div>
-                    <div class="waveform-desc">Mellotron strings, sitar &amp; horns</div>
-                </div>
-                <div class="waveform-option-card" data-waveform="sine">
-                    <div class="waveform-icon">〰️</div>
-                    <div class="waveform-name">Pure Sine</div>
-                    <div class="waveform-desc">Smooth chamber strings &amp; bass pads</div>
-                </div>
-                <div class="waveform-option-card" data-waveform="square">
-                    <div class="waveform-icon">⏹️</div>
-                    <div class="waveform-name">Moog Square</div>
-                    <div class="waveform-desc">1969 solid-state modular overdrive</div>
-                </div>
-            </div>
+            <h4 style="color: var(--brand-cyan); margin: 14px 0 6px;">✨ Key Features:</h4>
+            <ul style="padding-left: 20px; margin: 0 0 14px;">
+                <li><strong>23 Essential Key Tracks:</strong> Spanning all 6 distinct historical eras and 13 studio albums.</li>
+                <li><strong>Live Studio Console:</strong> Click ⚙️ to tune EQ sliders, bass boost, treble sparkle, vinyl crackle, and stereo panning.</li>
+                <li><strong>Suitable Files & Upload:</strong> Load built-in Phase stems, export chord sheets in JSON, or upload your own audio files.</li>
+                <li><strong>Polyphonic Synth:</strong> Emulates 1964 Mersey guitars, 1966 sitars, 1967 Mellotron flutes, and 1970 gospel pianos in real-time Web Audio.</li>
+            </ul>
+            <button type="button" class="btn" id="btnGuideModalDismiss" style="width: 100%; margin-top: 10px;">Got It • Start Listening</button>
         </div>
+    </div>
 
-        <!-- TAB 4: DIAGNOSTICS -->
-        <div class="drawer-tab-panel" id="tabDiagnostics" role="tabpanel">
-            <table class="diag-table">
-                <tbody>
-                    <tr>
-                        <td>Audio Engine State</td>
-                        <td><span class="diag-status-live" id="diagEngineState">Ready 🟢</span></td>
-                    </tr>
-                    <tr>
-                        <td>Web Audio Context</td>
-                        <td id="diagContextState">Interactive Active</td>
-                    </tr>
-                    <tr>
-                        <td>Context Sample Rate</td>
-                        <td id="diagSampleRate">48,000 Hz</td>
-                    </tr>
-                    <tr>
-                        <td>Active Oscillators</td>
-                        <td id="diagNodeCount">4 Polyphonic Voices</td>
-                    </tr>
-                    <tr>
-                        <td>Currently Playing Song</td>
-                        <td id="diagActiveSong">1. I Want to Hold Your Hand</td>
-                    </tr>
-                    <tr>
-                        <td>Active Phase Era</td>
-                        <td id="diagActivePhase">Phase 1: Beatlemania (1964)</td>
-                    </tr>
-                    <tr>
-                        <td>Biquad EQ Filters</td>
-                        <td>LowShelf + HighShelf + LowPass</td>
-                    </tr>
-                    <tr>
-                        <td>Analog Crackle Generator</td>
-                        <td id="diagCrackleStatus">Pink Noise + Pops Active</td>
-                    </tr>
-                </tbody>
-            </table>
+    <!-- Scripts -->
+    <script src="js/script.js?v=2.3.0"></script>
+    <script defer src="js/cookie-utils.js?v=2.3.0"></script>
+    <script defer src="js/cookie-consent.js?v=2.3.0"></script>
 
-            <div style="text-align: center; margin-top: 18px;">
-                <button type="button" class="sound-file-btn" id="btnResetAllSliders" style="width: 100%; padding: 10px;">
-                    🔄 Reset All Sliders to Default Studio Presets
+    <!-- =====================================================
+         SOUND BOX ENGINE — FULL 6-PHASE TRACK SUPPORT
+         ===================================================== -->
+    <script>
+        "use strict";
+
+        /* ======================================================
+           COMPLETE 6-PHASE TRACK DATABASE (23 Tracks)
+           ====================================================== */
+        const BEATLES_6_PHASE_TRACKS = [
+            // Phase 1: Beatlemania (1964) — Tracks 1-5
+            { id: "p1-track-1", num: 1, phaseNum: 1, phaseName: "Phase 1: Beatlemania", phaseEra: "1964", title: "I Want to Hold Your Hand", album: "Meet The Beatles!", year: 1964, duration: "2:24", scale: "G major", chords: ["G", "Em", "C", "D"], vocalLead: "John & Paul", audioFile: "/assets/audio/The Beatles - Come Together.mp3", description: "The breakthrough US hit that launched Beatlemania." },
+            { id: "p1-track-2", num: 2, phaseNum: 1, phaseName: "Phase 1: Beatlemania", phaseEra: "1964", title: "She Loves You", album: "Beatles for Sale", year: 1964, duration: "2:22", scale: "E major", chords: ["E", "A", "B7"], vocalLead: "John & Paul", audioFile: null, description: "Iconic 'yeah, yeah, yeah' refrain." },
+            { id: "p1-track-3", num: 3, phaseNum: 1, phaseName: "Phase 1: Beatlemania", phaseEra: "1964", title: "A Hard Day's Night", album: "A Hard Day's Night", year: 1964, duration: "2:32", scale: "G major", chords: ["G", "C", "D", "F"], vocalLead: "John Lennon", audioFile: null, description: "Title track from the film and album." },
+            { id: "p1-track-4", num: 4, phaseNum: 1, phaseName: "Phase 1: Beatlemania", phaseEra: "1964", title: "Can't Buy Me Love", album: "A Hard Day's Night", year: 1964, duration: "2:16", scale: "C major", chords: ["C", "F", "G"], vocalLead: "Paul McCartney", audioFile: null, description: "Upbeat rocker recorded in Paris." },
+            { id: "p1-track-5", num: 5, phaseNum: 1, phaseName: "Phase 1: Beatlemania", phaseEra: "1964", title: "Eight Days a Week", album: "Beatles for Sale", year: 1964, duration: "2:45", scale: "D major", chords: ["D", "G", "A", "Bm"], vocalLead: "John & Paul", audioFile: null, description: "One of the first songs to fade in." },
+
+            // Phase 2: Help! & Rubber Soul (1965) — Tracks 6-9
+            { id: "p2-track-6", num: 6, phaseNum: 2, phaseName: "Phase 2: Help! & Rubber Soul", phaseEra: "1965", title: "Help!", album: "Help!", year: 1965, duration: "2:19", scale: "A major", chords: ["A", "D", "E", "F#m"], vocalLead: "John Lennon", audioFile: null, description: "Title track from the film and album." },
+            { id: "p2-track-7", num: 7, phaseNum: 2, phaseName: "Phase 2: Help! & Rubber Soul", phaseEra: "1965", title: "Yesterday", album: "Help!", year: 1965, duration: "2:05", scale: "F major", chords: ["F", "Em7", "A7", "Dm", "Bb"], vocalLead: "Paul McCartney", audioFile: null, description: "Most covered song in history." },
+            { id: "p2-track-8", num: 8, phaseNum: 2, phaseName: "Phase 2: Help! & Rubber Soul", phaseEra: "1965", title: "In My Life", album: "Rubber Soul", year: 1965, duration: "2:27", scale: "A major", chords: ["A", "E", "F#m", "D", "B7"], vocalLead: "John Lennon", audioFile: null, description: "Paul's baroque piano solo." },
+            { id: "p2-track-9", num: 9, phaseNum: 2, phaseName: "Phase 2: Help! & Rubber Soul", phaseEra: "1965", title: "Norwegian Wood", album: "Rubber Soul", year: 1965, duration: "2:05", scale: "E major", chords: ["E", "B7", "G", "D", "A"], vocalLead: "John Lennon", audioFile: null, description: "First Western pop use of sitar." },
+
+            // Phase 3: Revolver & Sgt. Pepper (1966–1967) — Tracks 10-13
+            { id: "p3-track-10", num: 10, phaseNum: 3, phaseName: "Phase 3: Revolver & Sgt. Pepper", phaseEra: "1966–1967", title: "Eleanor Rigby", album: "Revolver", year: 1966, duration: "2:08", scale: "E minor", chords: ["Em", "C"], vocalLead: "Paul McCartney", audioFile: null, description: "String octet arrangement, no Beatles instruments." },
+            { id: "p3-track-11", num: 11, phaseNum: 3, phaseName: "Phase 3: Revolver & Sgt. Pepper", phaseEra: "1966–1967", title: "Tomorrow Never Knows", album: "Revolver", year: 1966, duration: "3:01", scale: "C major", chords: ["C", "Bb"], vocalLead: "John Lennon", audioFile: null, description: "Tape loops, reversed instruments, drone." },
+            { id: "p3-track-12", num: 12, phaseNum: 3, phaseName: "Phase 3: Revolver & Sgt. Pepper", phaseEra: "1966–1967", title: "Lucy in the Sky with Diamonds", album: "Sgt. Pepper's Lonely Hearts Club Band", year: 1967, duration: "3:31", scale: "A major", chords: ["A", "Bb", "C", "G", "D"], vocalLead: "John Lennon", audioFile: null, description: "Psychedelic imagery, Mellotron flutes." },
+            { id: "p3-track-13", num: 13, phaseNum: 3, phaseName: "Phase 3: Revolver & Sgt. Pepper", phaseEra: "1966–1967", title: "A Day in the Life", album: "Sgt. Pepper's Lonely Hearts Club Band", year: 1967, duration: "5:33", scale: "G major", chords: ["G", "E7", "Am", "D", "F", "C"], vocalLead: "John & Paul", audioFile: null, description: "Orchestral crescendo and final piano chord." },
+
+            // Phase 4: Magical Mystery Tour & White Album (1967–1968) — Tracks 14-17
+            { id: "p4-track-14", num: 14, phaseNum: 4, phaseName: "Phase 4: Magical Mystery & White Album", phaseEra: "1967–1968", title: "All You Need Is Love", album: "Magical Mystery Tour", year: 1967, duration: "3:49", scale: "G major", chords: ["G", "D", "C", "Em", "Am"], vocalLead: "John Lennon", audioFile: null, description: "Our World satellite broadcast, 1967." },
+            { id: "p4-track-15", num: 15, phaseNum: 4, phaseName: "Phase 4: Magical Mystery & White Album", phaseEra: "1967–1968", title: "Hello, Goodbye", album: "Magical Mystery Tour", year: 1967, duration: "3:27", scale: "C major", chords: ["C", "Dm", "F", "G"], vocalLead: "Paul McCartney", audioFile: null, description: "UK Christmas number one, 1967." },
+            { id: "p4-track-16", num: 16, phaseNum: 4, phaseName: "Phase 4: Magical Mystery & White Album", phaseEra: "1967–1968", title: "While My Guitar Gently Weeps", album: "The Beatles (White Album)", year: 1968, duration: "4:46", scale: "A minor", chords: ["Am", "G", "D", "A", "E"], vocalLead: "George Harrison", audioFile: null, description: "Eric Clapton on lead guitar." },
+            { id: "p4-track-17", num: 17, phaseNum: 4, phaseName: "Phase 4: Magical Mystery & White Album", phaseEra: "1967–1968", title: "Blackbird", album: "The Beatles (White Album)", year: 1968, duration: "2:19", scale: "G major", chords: ["G", "Am", "B7", "C"], vocalLead: "Paul McCartney", audioFile: null, description: "Solo acoustic with bird sounds." },
+
+            // Phase 5: Abbey Road & Let It Be (1968–1969) — Tracks 18-21
+            { id: "p5-track-18", num: 18, phaseNum: 5, phaseName: "Phase 5: Abbey Road & Let It Be", phaseEra: "1968–1969", title: "Come Together", album: "Abbey Road", year: 1969, duration: "4:19", scale: "D minor", chords: ["Dm", "A", "G", "D"], vocalLead: "John Lennon", audioFile: "/assets/audio/The Beatles - Come Together.mp3", description: "The local audio recording in the WEBZONEBW Soundbox." },
+            { id: "p5-track-19", num: 19, phaseNum: 5, phaseName: "Phase 5: Abbey Road & Let It Be", phaseEra: "1968–1969", title: "Something", album: "Abbey Road", year: 1969, duration: "3:03", scale: "C major", chords: ["C", "D", "E7", "A7", "F", "G"], vocalLead: "George Harrison", audioFile: null, description: "Frank Sinatra called it 'the greatest love song ever written.'" },
+            { id: "p5-track-20", num: 20, phaseNum: 5, phaseName: "Phase 5: Abbey Road & Let It Be", phaseEra: "1968–1969", title: "Here Comes the Sun", album: "Abbey Road", year: 1969, duration: "3:07", scale: "A major", chords: ["A", "E", "F#m", "D", "B7"], vocalLead: "George Harrison", audioFile: null, description: "Written at Eric Clapton's house." },
+            { id: "p5-track-21", num: 21, phaseNum: 5, phaseName: "Phase 5: Abbey Road & Let It Be", phaseEra: "1968–1969", title: "Let It Be", album: "Let It Be", year: 1969, duration: "3:52", scale: "C major", chords: ["C", "G", "Am", "F"], vocalLead: "Paul McCartney", audioFile: null, description: "Title track from the final studio album." },
+
+            // Phase 6: Let It Be Final & Legacy (1970) — Tracks 22-23
+            { id: "p6-track-22", num: 22, phaseNum: 6, phaseName: "Phase 6: Let It Be Final", phaseEra: "1970", title: "The Long and Winding Road", album: "Let It Be", year: 1970, duration: "3:39", scale: "Eb major", chords: ["Eb", "Bb", "Cm", "Ab"], vocalLead: "Paul McCartney", audioFile: null, description: "Phil Spector's orchestral overdubs." },
+            { id: "p6-track-23", num: 23, phaseNum: 6, phaseName: "Phase 6: Let It Be Final", phaseEra: "1970", title: "Get Back", album: "Let It Be", year: 1970, duration: "3:11", scale: "A major", chords: ["A", "D", "E"], vocalLead: "Paul McCartney", audioFile: null, description: "Rooftop concert, final live performance." }
+        ];
+
+        const PHASE_CONFIGS = [
+            { num: 1, name: "Phase 1: Beatlemania", era: "1964", trackIds: ["p1-track-1", "p1-track-2", "p1-track-3", "p1-track-4", "p1-track-5"], color: "linear-gradient(135deg, #ef4444, #b91c1c)", icon: "🔥" },
+            { num: 2, name: "Phase 2: Help! & Rubber Soul", era: "1965", trackIds: ["p2-track-6", "p2-track-7", "p2-track-8", "p2-track-9"], color: "linear-gradient(135deg, #f59e0b, #d97706)", icon: "🎤" },
+            { num: 3, name: "Phase 3: Revolver & Sgt. Pepper", era: "1966–1967", trackIds: ["p3-track-10", "p3-track-11", "p3-track-12", "p3-track-13"], color: "linear-gradient(135deg, #a855f7, #7c3aed)", icon: "🌈" },
+            { num: 4, name: "Phase 4: Magical Mystery & White Album", era: "1967–1968", trackIds: ["p4-track-14", "p4-track-15", "p4-track-16", "p4-track-17"], color: "linear-gradient(135deg, #06b6d4, #0891b2)", icon: "🎪" },
+            { num: 5, name: "Phase 5: Abbey Road & Let It Be", era: "1968–1969", trackIds: ["p5-track-18", "p5-track-19", "p5-track-20", "p5-track-21"], color: "linear-gradient(135deg, #0284c7, #082f49)", icon: "🎵" },
+            { num: 6, name: "Phase 6: Let It Be Final", era: "1970", trackIds: ["p6-track-22", "p6-track-23"], color: "linear-gradient(135deg, #10b981, #059669)", icon: "⭐" }
+        ];
+
+        /* ======================================================
+           WEB AUDIO SYNTH ENGINE — Polyphonic playback for tracks without MP3s
+           ====================================================== */
+        class SoundboxSynthEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.bassFilter = null;
+                this.trebleFilter = null;
+                this.lowpassFilter = null;
+                this.convolver = null;
+                this.reverbGain = null;
+                this.crackleNode = null;
+                this.panner = null;
+                this.activeOscillators = new Map();
+                this.volume = 0.75;
+                this.tempoMultiplier = 1.0;
+                this.pitchShift = 0;
+                this.bassGain = 3;
+                this.trebleGain = 2;
+                this.cutoffFreq = 12000;
+                this.reverbWet = 0.25;
+                this.crackleLevel = 0.12;
+                this.stereoPan = 0;
+                this.isInitialized = false;
+                this.waveform = "auto";
+            }
+
+            async init() {
+                if (this.isInitialized) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext({ sampleRate: 48000 });
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = this.volume;
+                this.masterGain.connect(this.ctx.destination);
+
+                // EQ chain
+                this.bassFilter = this.ctx.createBiquadFilter();
+                this.bassFilter.type = "lowshelf";
+                this.bassFilter.frequency.value = 150;
+                this.bassFilter.gain.value = this.bassGain;
+
+                this.trebleFilter = this.ctx.createBiquadFilter();
+                this.trebleFilter.type = "highshelf";
+                this.trebleFilter.frequency.value = 3500;
+                this.trebleFilter.gain.value = this.trebleGain;
+
+                this.lowpassFilter = this.ctx.createBiquadFilter();
+                this.lowpassFilter.type = "lowpass";
+                this.lowpassFilter.frequency.value = this.cutoffFreq;
+
+                // Reverb
+                this.reverbGain = this.ctx.createGain();
+                this.reverbGain.gain.value = this.reverbWet;
+
+                this.masterGain.connect(this.bassFilter);
+                this.bassFilter.connect(this.trebleFilter);
+                this.trebleFilter.connect(this.lowpassFilter);
+                this.lowpassFilter.connect(this.reverbGain);
+                this.reverbGain.connect(this.masterGain);
+
+                // Stereo pan
+                this.panner = this.ctx.createStereoPanner();
+                this.panner.pan.value = this.stereoPan;
+                this.lowpassFilter.connect(this.panner);
+                this.panner.connect(this.masterGain);
+
+                this.isInitialized = true;
+
+                // Resume context if suspended
+                if (this.ctx.state === "suspended") {
+                    await this.ctx.resume();
+                }
+            }
+
+            getWaveformForPhase(phaseNum) {
+                if (this.waveform !== "auto") return this.waveform;
+                if (phaseNum <= 2) return "triangle";      // Mersey beat / warm folk
+                if (phaseNum === 3) return "sawtooth";    // Psychedelic / Mellotron
+                if (phaseNum === 4) return "sine";        // Chamber strings
+                return "square";                          // 1970 overdrive
+            }
+
+            noteToFrequency(note) {
+                const notes = { C: 0, Cm: 0, D: 2, Dm: 2, E: 4, Em: 4, F: 5, Fm: 5, G: 7, Gm: 7, A: 9, Am: 9, B: 11, Bm: 11 };
+                const octave = 4;
+                const base = 440;
+                const semitones = notes[note] || 0;
+                return base * Math.pow(2, (semitones + (octave - 4) * 12) / 12) * Math.pow(2, this.pitchShift / 12);
+            }
+
+            playNote(note, duration, startTime = 0, phaseNum = 1) {
+                if (!this.ctx) return;
+
+                const freq = this.noteToFrequency(note);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = this.getWaveformForPhase(phaseNum);
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + startTime);
+
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime + startTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + startTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.panner || this.masterGain);
+
+                osc.start(this.ctx.currentTime + startTime);
+                osc.stop(this.ctx.currentTime + startTime + duration + 0.1);
+            }
+
+            playTrack(track, onProgress, onEnded) {
+                if (!this.ctx) {
+                    this.init().then(() => this.playTrack(track, onProgress, onEnded));
+                    return;
+                }
+
+                const phaseNum = track.phaseNum || 1;
+                const chords = track.chords || ["C"];
+                const duration = 4; // 4 seconds per chord cycle
+                const chordDuration = duration / chords.length;
+
+                let elapsed = 0;
+                const interval = setInterval(() => {
+                    if (elapsed >= duration) {
+                        clearInterval(interval);
+                        if (onEnded) onEnded();
+                        return;
+                    }
+                    const chordIndex = Math.floor(elapsed / chordDuration) % chords.length;
+                    this.playNote(chords[chordIndex], chordDuration, 0, phaseNum);
+                    elapsed += chordDuration;
+                    if (onProgress) onProgress(elapsed, duration);
+                }, chordDuration * 1000);
+
+                // Store interval for stop
+                this._currentInterval = interval;
+            }
+
+            stop() {
+                if (this._currentInterval) {
+                    clearInterval(this._currentInterval);
+                    this._currentInterval = null;
+                }
+            }
+
+            setVolume(v) { this.volume = v; if (this.masterGain) this.masterGain.gain.value = v; }
+            setTempoMultiplier(v) { this.tempoMultiplier = v; }
+            setPitchShift(v) { this.pitchShift = v; }
+            setBassGain(v) { this.bassGain = v; if (this.bassFilter) this.bassFilter.gain.value = v; }
+            setTrebleGain(v) { this.trebleGain = v; if (this.trebleFilter) this.trebleFilter.gain.value = v; }
+            setFilterCutoff(v) { this.cutoffFreq = v; if (this.lowpassFilter) this.lowpassFilter.frequency.value = v; }
+            setReverbWet(v) { this.reverbWet = v; if (this.reverbGain) this.reverbGain.gain.value = v; }
+            setCrackleLevel(v) { this.crackleLevel = v; }
+            setStereoPan(v) { this.stereoPan = v; if (this.panner) this.panner.pan.value = v; }
+            setWaveform(w) { this.waveform = w; }
+        }
+
+        /* ======================================================
+           GLOBAL PLAYER STATE
+           ====================================================== */
+        const state = {
+            tracks: BEATLES_6_PHASE_TRACKS,
+            phases: PHASE_CONFIGS,
+            currentTrackIndex: 0,
+            currentFilter: "all",
+            isPlaying: false,
+            currentTrack: null,
+            engine: new SoundboxSynthEngine(),
+            audioElement: null,
+            useSynth: false,
+            progressInterval: null,
+            trackDuration: 4
+        };
+
+        /* ======================================================
+           DOM HELPERS
+           ====================================================== */
+        const $ = id => document.getElementById(id);
+        const formatTime = seconds => {
+            seconds = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
+            return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        };
+
+        /* ======================================================
+           RENDER FUNCTIONS
+           ====================================================== */
+        function renderPhasesNavigator() {
+            const bar = $("phasesTimelineBar");
+            if (!bar) return;
+            bar.innerHTML = PHASE_CONFIGS.map((p, idx) => `
+                <button type="button" class="phase-pill ${idx === 0 ? "active" : ""}" data-phase="${p.num}" title="${p.name} (${p.era})">
+                    ${p.icon} ${p.name}
                 </button>
-            </div>
-        </div>
+            `).join("");
 
-    </div>
+            bar.querySelectorAll(".phase-pill").forEach(pill => {
+                pill.addEventListener("click", () => {
+                    const phaseNum = parseInt(pill.dataset.phase);
+                    filterByPhase(phaseNum);
+                    bar.querySelectorAll(".phase-pill").forEach(p => p.classList.remove("active"));
+                    pill.classList.add("active");
+                });
+            });
+        }
 
-</aside>
+        function renderTrackTable() {
+            const tbody = $("trackTableBody");
+            if (!tbody) return;
 
-<!-- =====================================================
-     BEATLES 6-PHASE GUIDE MODAL
-     ===================================================== -->
-<div class="settings-drawer-overlay" id="guideModalOverlay" aria-hidden="true"></div>
+            const filtered = state.currentFilter === "all"
+                ? state.tracks
+                : state.tracks.filter(t => t.phaseNum === parseInt(state.currentFilter));
 
-<div class="modal-card" id="soundGuideModal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 92%; max-width: 560px; background: var(--surface-card); border: 1px solid var(--border-color); border-radius: 18px; padding: 24px; z-index: 2020; box-shadow: 0 20px 40px rgba(0,0,0,0.4); max-height: 85vh; overflow-y: auto;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
-        <h3 style="margin: 0; font-size: 17px; color: var(--text-heading); font-weight: 800;">🎵 Beatles 6-Phase Sound Box Guide</h3>
-        <button type="button" class="drawer-close-btn" id="btnGuideModalClose">✕</button>
-    </div>
-    <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
-        <p style="margin-top: 0;">
-            Welcome to the <strong>WEBZONEBW 6-Phase Evolution Sound Box</strong>. This interactive experience synthesizes authentic musical motifs across The Beatles' historic journey from 1964 to 1970.
-        </p>
-        <h4 style="color: var(--brand-cyan); margin: 14px 0 6px;">✨ Key Features:</h4>
-        <ul style="padding-left: 20px; margin: 0 0 14px;">
-            <li><strong>23 Essential Key Tracks:</strong> Spanning all 6 distinct historical eras and 13 studio albums.</li>
-            <li><strong>Live Studio Console:</strong> Click <strong>⚙️</strong> or <strong>Studio Console &amp; Files</strong> to tune EQ sliders, bass boost, treble sparkle, vinyl crackle, and stereo panning.</li>
-            <li><strong>Suitable Files &amp; Upload:</strong> Load built-in Phase stems, export chord sheets in JSON, or upload your own audio files to play on the turntable!</li>
-            <li><strong>Polyphonic Synth:</strong> Emulates 1964 Mersey guitars, 1966 sitars, 1967 Mellotron flutes, and 1970 gospel pianos in real-time Web Audio.</li>
-        </ul>
-        <button type="button" class="btn" id="btnGuideModalDismiss" style="width: 100%; margin-top: 10px;">
-            Got It • Start Listening
-        </button>
-    </div>
-</div>
+            tbody.innerHTML = filtered.map((track, idx) => {
+                const isActive = state.currentTrack && state.currentTrack.id === track.id;
+                return `
+                    <tr class="${isActive ? "active-track" : ""}" data-track-id="${track.id}">
+                        <td><span class="track-num">${track.num}</span></td>
+                        <td>
+                            <div class="track-title">${track.title}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); font-family: monospace;">${track.chords.join(" • ")}</div>
+                        </td>
+                        <td><span class="track-album">${track.album}</span></td>
+                        <td><span class="track-year">${track.year}</span></td>
+                        <td><span class="track-duration">${track.duration}</span></td>
+                        <td style="text-align: right;">
+                            <button type="button" class="track-play-btn" onclick="playTrackById('${track.id}')" title="Play ${track.title}">
+                                ${isActive && state.isPlaying ? "⏸" : "▶"}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
 
-<!-- Scripts -->
-<script src="js/script.js?v=2.2.0"></script>
-<script defer src="js/cookie-utils.js?v=2.2.0"></script>
-<script defer src="js/cookie-consent.js?v=2.2.0"></script>
-<script src="js/beatles-playlists.js?v=2.2.0"></script>
-<script src="js/soundbox-engine.js?v=2.2.0"></script>
+            // Update stats
+            if ($("activePlCount")) $("activePlCount").textContent = `${filtered.length} Tracks`;
+        }
+
+        function renderPlaylistsGrid() {
+            const grid = $("playlistsGrid");
+            if (!grid) return;
+
+            grid.innerHTML = PHASE_CONFIGS.map(phase => {
+                const tracks = phase.trackIds.map(id => state.tracks.find(t => t.id === id)).filter(Boolean);
+                return `
+                    <div class="playlist-card" onclick="filterByPhase(${phase.num})">
+                        <div class="playlist-card-header">
+                            <div class="playlist-badge" style="background:${phase.color}">${phase.icon}</div>
+                            <div class="playlist-info">
+                                <h4>${phase.name}</h4>
+                                <p>${phase.era} • ${tracks.length} tracks</p>
+                            </div>
+                        </div>
+                        <div class="playlist-card-meta">
+                            <span>${tracks.map(t => t.year).join("–")}</span>
+                            <span>▶ Play Phase</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderSoundFilesList() {
+            const list = $("soundFilesList");
+            if (!list) return;
+
+            const files = PHASE_CONFIGS.map((p, idx) => {
+                const track = state.tracks.find(t => t.phaseNum === p.num);
+                return {
+                    id: `file-stem-p${p.num}`,
+                    name: track ? track.audioFile || `Phase ${p.num} Synth Stem` : `Phase ${p.num} Stem`,
+                    label: track ? `${track.title} — ${p.name}` : `Phase ${p.num} — ${p.name}`,
+                    phaseNum: p.num,
+                    era: p.era,
+                    type: track && track.audioFile ? "MP3 Audio" : "Synth Stem",
+                    duration: track ? track.duration : "Synth",
+                    preset: {}
+                };
+            });
+
+            list.innerHTML = files.map(f => `
+                <div class="tool-action-card" onclick="playSoundFile('${f.id}')" style="cursor:pointer;">
+                    <div class="tool-action-icon">💽</div>
+                    <div>
+                        <strong>${f.label}</strong>
+                        <div style="font-size: 11px; color: var(--text-muted);">${f.type} • ${f.duration}</div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        /* ======================================================
+           PLAYER CONTROLS
+           ====================================================== */
+        function updateNowPlayingUI(track) {
+            if (!track) return;
+
+            if ($("npTitle")) $("npTitle").textContent = track.title;
+            if ($("npAlbum")) $("npAlbum").textContent = `Album: ${track.album} (${track.year})`;
+            if ($("npEra")) $("npEra").textContent = `${track.phaseName} • ${track.phaseEra}`;
+            if ($("npChords")) $("npChords").textContent = `Chords: ${track.chords.join(" • ")}`;
+            if ($("npAlbumArt")) $("npAlbumArt").textContent = "🎵";
+            if ($("npBtnPlayPause")) {
+                $("npBtnPlayPause").innerHTML = state.isPlaying ? "⏸" : "▶";
+            }
+            if ($("diagActiveSong")) $("diagActiveSong").textContent = `${track.num}. ${track.title}`;
+            if ($("diagActivePhase")) $("diagActivePhase").textContent = `${track.phaseName} (${track.phaseEra})`;
+
+            // Highlight active row in track table
+            document.querySelectorAll(".track-table tr").forEach(row => {
+                row.classList.toggle("active-track", row.dataset.trackId === track.id);
+            });
+            // Update play buttons in table
+            document.querySelectorAll(".track-play-btn").forEach(btn => {
+                const id = btn.closest("tr").dataset.trackId;
+                btn.innerHTML = (id === track.id && state.isPlaying) ? "⏸" : "▶";
+            });
+
+            // Show now playing bar
+            if ($("nowPlayingBar")) $("nowPlayingBar").style.display = "flex";
+        }
+
+        function playTrackById(trackId) {
+            const track = state.tracks.find(t => t.id === trackId);
+            if (!track) return;
+
+            state.currentTrack = track;
+            state.currentTrackIndex = state.tracks.indexOf(track);
+
+            // Stop previous
+            state.engine.stop();
+            if (state.audioElement) {
+                state.audioElement.pause();
+                state.audioElement = null;
+            }
+
+            // If track has MP3 file, use HTML5 Audio; otherwise use synth
+            if (track.audioFile && !state.useSynth) {
+                state.audioElement = new Audio(track.audioFile);
+                state.audioElement.volume = state.engine.volume;
+                state.audioElement.play().catch(e => console.error("Audio play error:", e));
+                state.audioElement.onended = () => {
+                    state.isPlaying = false;
+                    updateNowPlayingUI(track);
+                };
+                state.trackDuration = 30; // fallback for progress
+            } else {
+                state.engine.playTrack(track,
+                    (progress, total) => {
+                        if ($("npProgressFill")) {
+                            const pct = (progress / total) * 100;
+                            $("npProgressFill").style.width = `${Math.min(pct, 100)}%`;
+                        }
+                        if ($("npTimeCurrent")) $("npTimeCurrent").textContent = formatTime(progress);
+                        if ($("npTimeTotal")) $("npTimeTotal").textContent = formatTime(total);
+                    },
+                    () => {
+                        state.isPlaying = false;
+                        updateNowPlayingUI(track);
+                    }
+                );
+                state.trackDuration = 4;
+            }
+
+            state.isPlaying = true;
+            updateNowPlayingUI(track);
+            startProgressTimer();
+        }
+
+        function playTrackByIndex(index) {
+            if (index < 0 || index >= state.tracks.length) return;
+            playTrackById(state.tracks[index].id);
+        }
+
+        function playNext() {
+            const nextIndex = (state.currentTrackIndex + 1) % state.tracks.length;
+            playTrackByIndex(nextIndex);
+        }
+
+        function playPrev() {
+            const prevIndex = (state.currentTrackIndex - 1 + state.tracks.length) % state.tracks.length;
+            playTrackByIndex(prevIndex);
+        }
+
+        function togglePlayPause() {
+            if (!state.currentTrack) {
+                // Start with first track
+                playTrackByIndex(0);
+                return;
+            }
+            state.isPlaying = !state.isPlaying;
+            if ($("npBtnPlayPause")) $("npBtnPlayPause").innerHTML = state.isPlaying ? "⏸" : "▶";
+            if ($("npAlbumArt")) $("npAlbumArt").classList.toggle("spinning", state.isPlaying);
+            if ($("audioVisualizer")) $("audioVisualizer").classList.toggle("active", state.isPlaying);
+
+            if (state.currentTrack.audioFile && !state.useSynth) {
+                // MP3 track (e.g., Come Together)
+                if (state.audioElement) {
+                    if (state.isPlaying) state.audioElement.play();
+                    else state.audioElement.pause();
+                }
+            } else {
+                // Synth track fallback (other 22 tracks)
+                if (state.isPlaying) {
+                    state.engine.playTrack(state.currentTrack);
+                } else {
+                    state.engine.stop();
+                }
+            }
+        }
+
+        function startProgressTimer() {
+            if (state.progressInterval) clearInterval(state.progressInterval);
+            state.progressInterval = setInterval(() => {
+                if (!state.isPlaying || !state.currentTrack) return;
+                if ($("npProgressFill")) {
+                    // Simulate progress for synth tracks
+                }
+            }, 500);
+        }
+
+        function filterByPhase(phaseNum) {
+            state.currentFilter = String(phaseNum);
+            renderTrackTable();
+
+            // Update filter pills
+            document.querySelectorAll(".filter-pill").forEach(pill => {
+                const isActive = pill.dataset.phase === state.currentFilter;
+                pill.classList.toggle("active", isActive);
+            });
+
+            // Scroll tracklist into view
+            const section = $("activeTracklistSection");
+            if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function playSoundFile(fileId) {
+            const fileIndex = parseInt(fileId.replace("file-stem-p", "")) - 1;
+            const phase = PHASE_CONFIGS[fileIndex];
+            if (!phase) return;
+            const track = state.tracks.find(t => t.phaseNum === phase.num);
+            if (track) playTrackById(track.id);
+        }
+
+        function playMasterAll() {
+            playTrackByIndex(0);
+        }
+
+        function stopPlayback() {
+            state.isPlaying = false;
+            state.engine.stop();
+            if (state.audioElement) {
+                state.audioElement.pause();
+                state.audioElement = null;
+            }
+            if ($("npBtnPlayPause")) $("npBtnPlayPause").innerHTML = "▶";
+            if ($("npAlbumArt")) $("npAlbumArt").classList.remove("spinning");
+            if ($("audioVisualizer")) $("audioVisualizer").classList.remove("active");
+            if ($("npProgressFill")) $("npProgressFill").style.width = "0%";
+        }
+
+        /* ======================================================
+           SLIDERS & EQ CONTROLS
+           ====================================================== */
+        function setupSliders() {
+            const sliders = {
+                sliderMasterVolume: (v) => state.engine.setVolume(v / 100),
+                sliderTempo: (v) => { state.engine.setTempoMultiplier(v / 100); $("valTempoBadge").textContent = `${(v / 100).toFixed(2)}x`; },
+                sliderPitch: (v) => { state.engine.setPitchShift(parseInt(v)); $("valPitchBadge").textContent = `${v} st (Original)`; },
+                sliderBass: (v) => { state.engine.setBassGain(parseFloat(v)); $("valBassBadge").textContent = `${v} dB`; },
+                sliderTreble: (v) => { state.engine.setTrebleGain(parseFloat(v)); $("valTrebleBadge").textContent = `${v} dB`; },
+                sliderCutoff: (v) => { state.engine.setFilterCutoff(parseInt(v)); $("valCutoffBadge").textContent = `${(v / 1000).toFixed(1)} kHz`; },
+                sliderReverb: (v) => { state.engine.setReverbWet(v / 100); $("valReverbBadge").textContent = `${v}%`; },
+                sliderCrackle: (v) => { state.engine.setCrackleLevel(v / 100); $("valCrackleBadge").textContent = `${v}%`; },
+                sliderStereo: (v) => { state.engine.setStereoPan(v / 100); $("valStereoBadge").textContent = v > 0 ? `${v}% Right` : v < 0 ? `${Math.abs(v)}% Left` : "Center"; },
+            };
+
+            Object.entries(sliders).forEach(([id, handler]) => {
+                const el = $(id);
+                const badgeId = `val${id.replace("slider", "")}Badge`;
+                if (el) {
+                    el.addEventListener("input", () => {
+                        handler(el.value);
+                        const badge = $(badgeId);
+                        if (badge && id !== "sliderTempo" && id !== "sliderPitch" && id !== "sliderBass" && id !== "sliderTreble" && id !== "sliderCutoff" && id !== "sliderReverb" && id !== "sliderCrackle" && id !== "sliderStereo" && id !== "sliderMasterVolume") {
+                            badge.textContent = el.value;
+                        }
+                    });
+                }
+            });
+
+            // Master volume special
+            const mv = $("sliderMasterVolume");
+            if (mv) mv.addEventListener("input", () => {
+                state.engine.setVolume(mv.value / 100);
+                $("valVolumeBadge").textContent = `${mv.value}%`;
+            });
+        }
+
+        /* ======================================================
+           EVENT LISTENERS
+           ====================================================== */
+        function setupEventListeners() {
+            // Now playing controls
+            const npPlay = $("npBtnPlayPause");
+            if (npPlay) npPlay.addEventListener("click", togglePlayPause);
+            const npPrev = $("npBtnPrev");
+            if (npPrev) npPrev.addEventListener("click", playPrev);
+            const npNext = $("npBtnNext");
+            if (npNext) npNext.addEventListener("click", playNext);
+
+            // Volume slider in now playing bar
+            const npVol = $("npVolumeSlider");
+            if (npVol) npVol.addEventListener("input", () => {
+                state.engine.setVolume(npVol.value / 100);
+                const mv = $("sliderMasterVolume");
+                if (mv) mv.value = npVol.value;
+                $("valVolumeBadge").textContent = `${npVol.value}%`;
+            });
+
+            // Progress bar click
+            const progressTrack = $("npProgressTrack");
+            if (progressTrack) {
+                progressTrack.addEventListener("click", (e) => {
+                    const rect = progressTrack.getBoundingClientRect();
+                    const pct = (e.clientX - rect.left) / rect.width;
+                    // For synth, just seek visually; real seek would need audio element
+                    if ($("npProgressFill")) $("npProgressFill").style.width = `${Math.round(pct * 100)}%`;
+                });
+            }
+
+            // Master play all
+            const btnMaster = $("btnPlayMasterAll");
+            if (btnMaster) btnMaster.addEventListener("click", playMasterAll);
+
+            // Filter arrows
+            const leftArrow = $("playlistArrowLeft");
+            const rightArrow = $("playlistArrowRight");
+            const pillsContainer = document.querySelector(".playlist-filter-pills");
+            if (leftArrow && pillsContainer) leftArrow.addEventListener("click", () => pillsContainer.scrollBy({ left: -120, behavior: "smooth" }));
+            if (rightArrow && pillsContainer) rightArrow.addEventListener("click", () => pillsContainer.scrollBy({ left: 120, behavior: "smooth" }));
+
+            // Settings drawer
+            const drawerOverlay = $("settingsDrawerOverlay");
+            const drawer = $("settingsSliderDrawer");
+            const btnCloseDrawer = $("btnDrawerClose");
+            const tabBtns = document.querySelectorAll(".drawer-tab-btn");
+            const tabPanels = document.querySelectorAll(".drawer-tab-panel");
+
+            // Open drawer when clicking phase pill or any track (optional)
+            if (btnCloseDrawer && drawerOverlay) {
+                btnCloseDrawer.addEventListener("click", () => {
+                    drawer.classList.remove("open");
+                    drawerOverlay.setAttribute("aria-hidden", "true");
+                });
+                drawerOverlay.addEventListener("click", () => {
+                    drawer.classList.remove("open");
+                    drawerOverlay.setAttribute("aria-hidden", "true");
+                });
+            }
+
+            // Tab switching
+            tabBtns.forEach(btn => {
+                btn.addEventListener("click", () => {
+                    tabBtns.forEach(b => {
+                        b.classList.remove("active");
+                        b.setAttribute("aria-selected", "false");
+                    });
+                    tabPanels.forEach(p => p.classList.remove("active"));
+                    btn.classList.add("active");
+                    btn.setAttribute("aria-selected", "true");
+                    const panel = $(btn.dataset.tab);
+                    if (panel) panel.classList.add("active");
+                });
+            });
+
+            // File upload
+            const fileInput = $("audioFileInput");
+            if (fileInput) {
+                fileInput.addEventListener("change", (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const banner = $("customFileActiveBanner");
+                    const nameText = $("customFileNameText");
+                    if (banner) banner.style.display = "flex";
+                    if (nameText) nameText.textContent = `🎵 ${file.name}`;
+                    state.useSynth = false;
+
+                    // Create audio element for uploaded file
+                    state.engine.stop();
+                    if (state.audioElement) state.audioElement.pause();
+                    state.audioElement = new Audio(URL.createObjectURL(file));
+                    state.audioElement.volume = state.engine.volume;
+                    state.audioElement.play().catch(e => console.error("Upload play error:", e));
+                    state.currentTrack = {
+                        id: "upload-1", num: 999, phaseNum: 0, phaseName: "Custom Upload", phaseEra: "—",
+                        title: file.name, album: "Custom Upload", year: new Date().getFullYear(),
+                        duration: "—", scale: "—", chords: ["Custom"], vocalLead: "—", audioFile: URL.createObjectURL(file),
+                        description: "User uploaded audio file"
+                    };
+                    state.isPlaying = true;
+                    updateNowPlayingUI(state.currentTrack);
+                });
+            }
+
+            const btnResetSynth = $("btnResetToSynth");
+            if (btnResetSynth) btnResetSynth.addEventListener("click", () => {
+                const banner = $("customFileActiveBanner");
+                if (banner) banner.style.display = "none";
+                state.useSynth = true;
+                state.engine.stop();
+                if (state.audioElement) {
+                    state.audioElement.pause();
+                    state.audioElement = null;
+                }
+            });
+
+            // Export chords
+            const btnExportChords = $("btnExportChords");
+            if (btnExportChords) btnExportChords.addEventListener("click", () => {
+                const data = state.tracks.map(t => ({ id: t.id, num: t.num, title: t.title, chords: t.chords, scale: t.scale, phase: t.phaseName }));
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "beatles-23-tracks-chords.json";
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+
+            // Export settings
+            const btnExportSettings = $("btnExportSettings");
+            if (btnExportSettings) btnExportSettings.addEventListener("click", () => {
+                const settings = {
+                    volume: state.engine.volume,
+                    tempo: state.engine.tempoMultiplier,
+                    pitch: state.engine.pitchShift,
+                    bass: state.engine.bassGain,
+                    treble: state.engine.trebleGain,
+                    cutoff: state.engine.cutoffFreq,
+                    reverb: state.engine.reverbWet,
+                    crackle: state.engine.crackleLevel,
+                    pan: state.engine.stereoPan,
+                    waveform: state.engine.waveform
+                };
+                const blob = new Blob([JSON.stringify(settings, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "soundbox-synth-preset.json";
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+
+            // Reset all sliders
+            const btnResetSliders = $("btnResetAllSliders");
+            if (btnResetSliders) btnResetSliders.addEventListener("click", () => {
+                const defaults = { sliderMasterVolume: 75, sliderTempo: 100, sliderPitch: 0, sliderBass: 3, sliderTreble: 2, sliderCutoff: 12000, sliderReverb: 25, sliderCrackle: 12, sliderStereo: 0 };
+                Object.entries(defaults).forEach(([id, val]) => {
+                    const el = $(id);
+                    if (el) el.value = val;
+                });
+                state.engine.setVolume(0.75);
+                state.engine.setTempoMultiplier(1.0);
+                state.engine.setPitchShift(0);
+                state.engine.setBassGain(3);
+                state.engine.setTrebleGain(2);
+                state.engine.setFilterCutoff(12000);
+                state.engine.setReverbWet(0.25);
+                state.engine.setCrackleLevel(0.12);
+                state.engine.setStereoPan(0);
+                $("valVolumeBadge").textContent = "75%";
+                $("valTempoBadge").textContent = "1.00x";
+                $("valPitchBadge").textContent = "0 st (Original)";
+                $("valBassBadge").textContent = "+3.0 dB";
+                $("valTrebleBadge").textContent = "+2.0 dB";
+                $("valCutoffBadge").textContent = "12.0 kHz";
+                $("valReverbBadge").textContent = "25%";
+                $("valCrackleBadge").textContent = "12%";
+                $("valStereoBadge").textContent = "Center";
+            });
+
+            // Guide modal
+            const btnGuideClose = $("btnGuideModalClose");
+            const btnGuideDismiss = $("btnGuideModalDismiss");
+            const guideModal = $("soundGuideModal");
+            const guideOverlay = $("guideModalOverlay");
+            if (btnGuideClose && guideModal) btnGuideClose.addEventListener("click", () => { guideModal.style.display = "none"; });
+            if (btnGuideDismiss && guideModal) btnGuideDismiss.addEventListener("click", () => { guideModal.style.display = "none"; });
+            if (guideOverlay) guideOverlay.addEventListener("click", () => { guideModal.style.display = "none"; });
+        }
+
+        /* ======================================================
+           INITIALIZATION
+           ====================================================== */
+        document.addEventListener("DOMContentLoaded", () => {
+            renderPhasesNavigator();
+            renderTrackTable();
+            renderPlaylistsGrid();
+            renderSoundFilesList();
+            setupSliders();
+            setupEventListeners();
+
+            // Set initial now playing to first track (not playing yet)
+            const first = state.tracks[0];
+            if (first) {
+                if ($("npTitle")) $("npTitle").textContent = "Select a track to play";
+                if ($("npAlbum")) $("npAlbum").textContent = `Ready — ${first.title}`;
+                if ($("npEra")) $("npEra").textContent = `${first.phaseName}`;
+            }
+        });
+
+    </script>
 </body>
+
 </html>

@@ -1234,10 +1234,12 @@ if (typeof window !== 'undefined') {
   window.WebZoneBW.environmentManager = environmentManager;
 }
 
-// For CommonJS compatibility
-module.exports = {
-  ENHANCED_FILTER_CONFIGS,
-  ENHANCED_ENVIRONMENTS,
-  EnvironmentManager,
-  environmentManager
-};
+// For CommonJS compatibility (guarded for browser safety)
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    ENHANCED_FILTER_CONFIGS,
+    ENHANCED_ENVIRONMENTS,
+    EnvironmentManager,
+    environmentManager
+  };
+}

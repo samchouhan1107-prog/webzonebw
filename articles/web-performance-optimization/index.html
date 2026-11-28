@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <!-- =====================================================
+         WEBZONEBW — WEB PERFORMANCE OPTIMIZATION GUIDE
+         Core Web Vitals • Speed • Loading • Rendering
+         ===================================================== -->
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#030712">
+
+    <title>Web Performance Optimization: Core Web Vitals & Speed Guide | WEBZONEBW</title>
+    <meta name="description" content="Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, rendering optimization, and production deployment strategies.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://webzonebw.in/articles/web-performance-optimization/">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="../../assets/favicon/favicon.png">
+    <link rel="apple-touch-icon" href="../../assets/favicon/favicon.png">
+
+    <!-- Performance Hints -->
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Web Performance Optimization: Core Web Vitals & Speed Guide | WEBZONEBW">
+    <meta property="og:description" content="Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, and rendering strategies.">
+    <meta property="og:url" content="https://webzonebw.in/articles/web-performance-optimization/">
+    <meta property="og:site_name" content="WEBZONEBW">
+    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+
+    <!-- Twitter Card -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="Web Performance Optimization: Core Web Vitals & Speed Guide | WEBZONEBW">
+    <meta property="twitter:description" content="Master web performance optimization with WEBZONEBW.">
+    <meta property="twitter:image" content="https://webzonebw.in/assets/logo.png">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="../../css/style.css?v=2.3.0">
+    <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "@id": "https://webzonebw.in/articles/web-performance-optimization/#article",
+        "headline": "Web Performance Optimization: Core Web Vitals & Speed Guide",
+        "description": "Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, rendering optimization, and production deployment strategies.",
+        "url": "https://webzonebw.in/articles/web-performance-optimization/",
+        "datePublished": "2026-09-20",
+        "dateModified": "2026-09-20",
+        "author": {
+            "@type": "Person",
+            "name": "Sameer Chouhan",
+            "url": "https://webzonebw.in/about.html"
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": "WEBZONEBW",
+            "url": "https://webzonebw.in/"
+        },
+        "keywords": ["web performance", "core web vitals", "page speed", "web optimization", "rendering"]
+    }
+    </script>
+
+</head>
+
+<body class="legacy-sidebar-page">
+
+    <div class="container">
+
+        <!-- Mobile Header Navigation -->
+        <div class="mobile-nav-bar">
+            <button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false">
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+            </button>
+            <div class="mobile-brand-title"><span class="gradient-text">WEBZONEBW</span></div>
+        </div>
+
+        <!-- Standardized Sidebar -->
+        <aside class="sidebar" id="mainSidebar" aria-label="Website sidebar">
+            <div class="logo">
+                <a href="../../index.html" aria-label="WEBZONEBW Home" class="brand-logo-link">
+                    <img src="../../assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img">
+                    <div class="brand-name-group">
+                        <span class="brand-title">WEBZONEBW</span>
+                        <span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span>
+                    </div>
+                </a>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Sidebar navigation links">
+                <ul>
+                    <li><a href="../../index.html"><span class="nav-icon" aria-hidden="true">🏠</span><span>Dashboard</span></a></li>
+                    <li><a href="../../er/index.html"><span class="nav-icon" aria-hidden="true">🔮</span><span>WebZoneBW-ER Studio</span></a></li>
+                    <li><a href="../../projects.html"><span class="nav-icon" aria-hidden="true">💼</span><span>Projects</span></a></li>
+                    <li><a href="../../resume.html"><span class="nav-icon" aria-hidden="true">📄</span><span>Resume</span></a></li>
+                    <li><a href="../../blog.html"><span class="nav-icon" aria-hidden="true">📝</span><span>Blog</span></a></li>
+                    <li><a href="../../soundbox.html"><span class="nav-icon" aria-hidden="true">🎵</span><span>Sound Box</span></a></li>
+                    <li><a href="../../about.html"><span class="nav-icon" aria-hidden="true">👤</span><span>About Us</span></a></li>
+                    <li><a href="../../contact.html"><span class="nav-icon" aria-hidden="true">✉️</span><span>Contact Us</span></a></li>
+                    <li><a href="../../privacy.html"><span class="nav-icon" aria-hidden="true">🔒</span><span>Privacy Policy</span></a></li>
+                    <li><a href="../../cookie-policy.html"><span class="nav-icon" aria-hidden="true">🍪</span><span>Cookie Policy</span></a></li>
+                    <li><a href="../../terms.html"><span class="nav-icon" aria-hidden="true">📋</span><span>Terms of Service</span></a></li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-theme-toggle-row">
+                <div class="theme-label-group"><span id="themeModeIcon" aria-hidden="true">🌙</span><span id="themeModeText">Dark Mode</span></div>
+                <label class="switch-toggle" for="themeToggleSwitch"><input type="checkbox" id="themeToggleSwitch" aria-label="Toggle dark or light theme"><span class="toggle-slider" aria-hidden="true"></span></label>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="container" id="main-content">
+
+            <header class="top-header">
+                <div class="header-left">
+                    <h1>Web Performance Optimization</h1>
+                    <p class="header-subtitle">Core Web Vitals, page speed, and rendering strategies for production websites.</p>
+                </div>
+            </header>
+
+            <article class="article-content">
+                <section>
+                    <h2>1. Introduction to Web Performance</h2>
+                    <p>Web performance optimization is the practice of improving the speed and efficiency of website delivery and rendering. Fast websites improve user experience, SEO rankings, and conversion rates.</p>
+                </section>
+
+                <section>
+                    <h2>2. Core Web Vitals</h2>
+                    <p>Google's Core Web Vitals measure real-world user experience across three key metrics:</p>
+                    <ul>
+                        <li><strong>LCP (Largest Contentful Paint)</strong> — Loading performance. Target: &lt; 2.5 seconds.</li>
+                        <li><strong>INP (Interaction to Next Paint)</strong> — Interactivity. Target: &lt; 200 milliseconds.</li>
+                        <li><strong>CLS (Cumulative Layout Shift)</strong> — Visual stability. Target: &lt; 0.1.</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>3. Optimization Techniques</h2>
+                    <ul>
+                        <li>Minify and compress CSS, JavaScript, and HTML</li>
+                        <li>Use modern image formats (WebP, AVIF) with responsive images</li>
+                        <li>Implement lazy loading for below-the-fold content</li>
+                        <li>Enable HTTP/2 and server-side compression (gzip, brotli)</li>
+                        <li>Use CDN edge caching for global content delivery</li>
+                        <li>Optimize critical rendering path</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>4. Monitoring & Tools</h2>
+                    <p>Recommended tools for performance auditing:</p>
+                    <ul>
+                        <li>Google PageSpeed Insights</li>
+                        <li>Lighthouse (Chrome DevTools)</li>
+                        <li>WebPageTest</li>
+                        <li>GTmetrix</li>
+                        <li>Chrome User Experience Report (CrUX)</li>
+                    </ul>
+                </section>
+            </article>
+
+        </main>
+
+    </div>
+
+</body>
+
+</html>

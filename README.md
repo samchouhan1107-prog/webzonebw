@@ -130,7 +130,12 @@ WebZoneBW/
 │   │   ├── network-infrastructure-fundamentals/
 │   │   ├── systems-integration-guide/
 │   │   ├── cybersecurity-incident-response/
-│   │   └── powershell-it-automation/
+│   │   ├── powershell-it-automation/
+│   │   ├── web-performance-optimization/
+│   │   ├── server-security-hardening/
+│   │   └── modern-css-layout-techniques/
+│   │   └── code-snippets/
+│   │       └── standard-lens-filter-code.js
 │
 ├── 🎨 Styling & Assets
 │   ├── css/
@@ -245,6 +250,21 @@ The transition to a unified Studio+ experience ensures that premium content, upd
 * **Touch Gestures**: Mobile-optimized gesture controls
 * **Smart Filter System**: Environment-aware filters with intelligent categorization
 
+### CSS Styling & Sidebar Audit
+
+* **CSS Version Standardization**: All 24 HTML pages now use consistent `?v=2.3.0` cache-busting parameters for `style.css` and `responsive.css`
+* **Dark Black Sidebar**: Unified `--bg-sidebar: #090B0D` applied across entire project; ER Studio mobile sidebar now uses `var(--bg-sidebar)` instead of hardcoded `rgba(3, 7, 18, 0.98)`
+* **Button Backgrounds**: All buttons use consistent CSS variables (`--grad-button-surface`, `--hover-surface`) with dark theme values
+* **Movie Launch Special Popup Removed**: HERSHEY Movie Launch Special promotional banner and effect cards removed from ER Studio page
+* **Lens Filter CommonJS Fixes**: `halloween-enhanced.js` and `enhanced-filter-environment.js` now use browser-safe `require()`/`module.exports` guards
+
+### New Technical Articles
+
+* **Web Performance Optimization**: Core Web Vitals, page speed, and rendering strategies
+* **Server Security Hardening**: Firewall, SSH hardening, SSL/TLS, and infrastructure protection
+* **Modern CSS Layout Techniques**: Flexbox, CSS Grid, container queries, and responsive design
+* **Standard Lens Filter Code**: Reusable code template for ER Studio face filter registration
+
 ---
 
 # 📬 Contact & Professional Links
@@ -286,6 +306,17 @@ https://github.com/samchouhan1107-prog
 - **Problem**: Lack of real-time performance feedback
 - **Solution**: Implemented performance indicators and quality assessment
 - **Result**: Users can monitor system performance in real-time
+
+### CSS Styling & Sidebar Audit
+- **Problem**: Inconsistent CSS cache-busting versions across pages; ER Studio mobile sidebar used hardcoded color instead of CSS variable
+- **Solution**: Standardized all pages to `?v=2.3.0`; changed ER Studio mobile sidebar to `var(--bg-sidebar)`; removed Movie Launch Special popup; fixed CommonJS `require()`/`module.exports` in lens filter files
+- **Result**: Consistent styling across all URLs; dark black sidebar throughout project; browser-safe lens filter modules
+
+### New Articles Published
+- **Web Performance Optimization**: `articles/web-performance-optimization/`
+- **Server Security Hardening**: `articles/server-security-hardening/`
+- **Modern CSS Layout Techniques**: `articles/modern-css-layout-techniques/`
+- **Standard Lens Filter Code**: `articles/code-snippets/standard-lens-filter-code.js`
 
 # 📜 License
 

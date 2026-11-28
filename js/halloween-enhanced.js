@@ -7,12 +7,20 @@
 
 "use strict";
 
-// Import enhanced environment system (CommonJS)
-const { 
-  ENHANCED_FILTER_CONFIGS, 
-  ENHANCED_ENVIRONMENTS, 
-  environmentManager 
-} = require('./enhanced-filter-environment.js');
+// Import enhanced environment system (browser-safe via window.WebZoneBW globals
+// set by enhanced-filter-environment.js)
+// For CommonJS/bundler environments, fallback to require if available
+let ENHANCED_FILTER_CONFIGS, ENHANCED_ENVIRONMENTS, environmentManager;
+if (typeof window !== 'undefined' && window.WebZoneBW) {
+  ENHANCED_FILTER_CONFIGS = window.WebZoneBW.EnhancedFilterConfigs;
+  ENHANCED_ENVIRONMENTS = window.WebZoneBW.EnhancedEnvironments;
+  environmentManager = window.WebZoneBW.environmentManager;
+} else if (typeof module !== 'undefined' && module.exports) {
+  const enhancedFilterEnv = require('./enhanced-filter-environment.js');
+  ENHANCED_FILTER_CONFIGS = enhancedFilterEnv.ENHANCED_FILTER_CONFIGS;
+  ENHANCED_ENVIRONMENTS = enhancedFilterEnv.ENHANCED_ENVIRONMENTS;
+  environmentManager = enhancedFilterEnv.environmentManager;
+}
 
 document.addEventListener("DOMContentLoaded", () => {
   initWebZoneERStudio();
@@ -934,8 +942,15 @@ function initWebZoneERStudio() {
 }
 
 // Export functions for external use
-// For CommonJS compatibility
-module.exports = {
-  initWebZoneERStudio,
-  environmentManager
-};
+// Browser-safe: expose via window.WebZoneBW; CommonJS: module.exports
+if (typeof window !== 'undefined') {
+  window.WebZoneBW = window.WebZoneBW || {};
+  window.WebZoneBW.initWebZoneERStudio = initWebZoneERStudio;
+  window.WebZoneBW.environmentManager = environmentManager;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    initWebZoneERStudio,
+    environmentManager
+  };
+}

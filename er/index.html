@@ -16,9 +16,7 @@
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
-    <link rel="stylesheet" href="../css/er-hershey-banner.css?v=1.0.0">
-
-
+    
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
@@ -591,24 +589,7 @@
                             <span class="effect-target-tag face-tag">Face ER</span>
                         </button>
                         
-                        <!-- HERSHEY MOVIE LAUNCH — promotional lenses -->
-                        <button type="button" class="effect-card hershey-effect-card" data-filter="hershey" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="HERSHEY - Face ER Filter, Movie Launch Special">
-                            <div class="effect-icon-box hershey-box" aria-hidden="true">🍫</div>
-                            <span class="effect-name">HERSHEY</span>
-                            <span class="effect-target-tag face-tag">Face ER</span>
-                        </button>
                         
-                        <button type="button" class="effect-card hershey-effect-card" data-filter="hershey-dark" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="HERSHEY DARK - Face ER Filter, deep cocoa cinematic finish">
-                            <div class="effect-icon-box hershey-box" aria-hidden="true">🍫</div>
-                            <span class="effect-name">HERSHEY DARK</span>
-                            <span class="effect-target-tag face-tag">Face ER</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card hershey-effect-card" data-filter="hershey-caramel" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="HERSHEY CARAMEL - Face ER Filter, golden caramel glow">
-                            <div class="effect-icon-box hershey-box" aria-hidden="true">🍯</div>
-                            <span class="effect-name">HERSHEY CARAMEL</span>
-                            <span class="effect-target-tag face-tag">Face ER</span>
-                        </button>
                         
                         
                         <!-- SCENE SHADERS Premium Effects -->
@@ -801,8 +782,19 @@
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
     <script defer src="../js/er-studio-controls.js?v=3.0.0"></script>
 
-    <!-- HERSHEY Movie Launch promotional banner controller -->
-    <script defer src="../js/er-hershey-banner.js?v=1.0.0"></script>
     
+<!-- =====================================================
+         ENHANCED LENS FILTER SYSTEM — Section D Fix
+         Browser-safe CommonJS modules, loaded in dependency order.
+         enhanced-filter-environment.js sets window.WebZoneBW globals
+         that halloween-enhanced.js and other modules consume.
+         ===================================================== -->
+    <script defer src="../js/enhanced-filter-environment.js?v=3.0.0"></script>
+    <script defer src="../js/filter-environment-upgrade.js?v=3.0.0"></script>
+    <script defer src="../js/facefilter-enhanced.js?v=3.0.0"></script>
+    <script defer src="../js/enhanced-filter-integration.js?v=3.0.0"></script>
+    <script defer src="../js/unified-lens-integration.js?v=3.0.0"></script>
+    <script defer src="../js/unified-lens-scaling.js?v=3.0.0"></script>
+    <script defer src="../js/halloween-enhanced.js?v=3.0.0"></script>
 </body>
 </html>

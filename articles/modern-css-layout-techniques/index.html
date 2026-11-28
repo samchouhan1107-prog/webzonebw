@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <!-- =====================================================
+         WEBZONEBW — MODERN CSS LAYOUT TECHNIQUES
+         Flexbox • Grid • Responsive Design
+         ===================================================== -->
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#030712">
+
+    <title>Modern CSS Layout Techniques: Flexbox & Grid Guide | WEBZONEBW</title>
+    <meta name="description" content="Comprehensive guide to modern CSS layout techniques including Flexbox, CSS Grid, responsive design, and container queries for professional web development.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <link rel="canonical" href="https://webzonebw.in/articles/modern-css-layout-techniques/">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="../../assets/favicon/favicon.png">
+    <link rel="apple-touch-icon" href="../../assets/favicon/favicon.png">
+
+    <!-- Performance Hints -->
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Modern CSS Layout Techniques: Flexbox & Grid Guide | WEBZONEBW">
+    <meta property="og:description" content="Comprehensive guide to modern CSS layout techniques including Flexbox, CSS Grid, and responsive design.">
+    <meta property="og:url" content="https://webzonebw.in/articles/modern-css-layout-techniques/">
+    <meta property="og:site_name" content="WEBZONEBW">
+    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+
+    <!-- Twitter Card -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="Modern CSS Layout Techniques: Flexbox & Grid Guide | WEBZONEBW">
+    <meta property="twitter:description" content="Master modern CSS layouts with WEBZONEBW.">
+    <meta property="twitter:image" content="https://webzonebw.in/assets/logo.png">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="../../css/style.css?v=2.3.0">
+    <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "@id": "https://webzonebw.in/articles/modern-css-layout-techniques/#article",
+        "headline": "Modern CSS Layout Techniques: Flexbox & Grid Guide",
+        "description": "Comprehensive guide to modern CSS layout techniques including Flexbox, CSS Grid, responsive design, and container queries for professional web development.",
+        "url": "https://webzonebw.in/articles/modern-css-layout-techniques/",
+        "datePublished": "2026-09-22",
+        "dateModified": "2026-09-22",
+        "author": {
+            "@type": "Person",
+            "name": "Sameer Chouhan",
+            "url": "https://webzonebw.in/about.html"
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": "WEBZONEBW",
+            "url": "https://webzonebw.in/"
+        },
+        "keywords": ["CSS layout", "Flexbox", "CSS Grid", "responsive design", "container queries", "web development"]
+    }
+    </script>
+
+</head>
+
+<body class="legacy-sidebar-page">
+
+    <div class="container">
+
+        <!-- Mobile Header Navigation -->
+        <div class="mobile-nav-bar">
+            <button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false">
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+            </button>
+            <div class="mobile-brand-title"><span class="gradient-text">WEBZONEBW</span></div>
+        </div>
+
+        <!-- Standardized Sidebar -->
+        <aside class="sidebar" id="mainSidebar" aria-label="Website sidebar">
+            <div class="logo">
+                <a href="../../index.html" aria-label="WEBZONEBW Home" class="brand-logo-link">
+                    <img src="../../assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img">
+                    <div class="brand-name-group">
+                        <span class="brand-title">WEBZONEBW</span>
+                        <span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span>
+                    </div>
+                </a>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Sidebar navigation links">
+                <ul>
+                    <li><a href="../../index.html"><span class="nav-icon" aria-hidden="true">🏠</span><span>Dashboard</span></a></li>
+                    <li><a href="../../er/index.html"><span class="nav-icon" aria-hidden="true">🔮</span><span>WebZoneBW-ER Studio</span></a></li>
+                    <li><a href="../../projects.html"><span class="nav-icon" aria-hidden="true">💼</span><span>Projects</span></a></li>
+                    <li><a href="../../resume.html"><span class="nav-icon" aria-hidden="true">📄</span><span>Resume</span></a></li>
+                    <li><a href="../../blog.html"><span class="nav-icon" aria-hidden="true">📝</span><span>Blog</span></a></li>
+                    <li><a href="../../soundbox.html"><span class="nav-icon" aria-hidden="true">🎵</span><span>Sound Box</span></a></li>
+                    <li><a href="../../about.html"><span class="nav-icon" aria-hidden="true">👤</span><span>About Us</span></a></li>
+                    <li><a href="../../contact.html"><span class="nav-icon" aria-hidden="true">✉️</span><span>Contact Us</span></a></li>
+                    <li><a href="../../privacy.html"><span class="nav-icon" aria-hidden="true">🔒</span><span>Privacy Policy</span></a></li>
+                    <li><a href="../../cookie-policy.html"><span class="nav-icon" aria-hidden="true">🍪</span><span>Cookie Policy</span></a></li>
+                    <li><a href="../../terms.html"><span class="nav-icon" aria-hidden="true">📋</span><span>Terms of Service</span></a></li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-theme-toggle-row">
+                <div class="theme-label-group"><span id="themeModeIcon" aria-hidden="true">🌙</span><span id="themeModeText">Dark Mode</span></div>
+                <label class="switch-toggle" for="themeToggleSwitch"><input type="checkbox" id="themeToggleSwitch" aria-label="Toggle dark or light theme"><span class="toggle-slider" aria-hidden="true"></span></label>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="container" id="main-content">
+
+            <header class="top-header">
+                <div class="header-left">
+                    <h1>Modern CSS Layout Techniques</h1>
+                    <p class="header-subtitle">Flexbox, CSS Grid, responsive design, and container queries for professional web development.</p>
+                </div>
+            </header>
+
+            <article class="article-content">
+                <section>
+                    <h2>1. Introduction to Modern CSS Layouts</h2>
+                    <p>Modern CSS provides powerful layout tools that eliminate the need for floats and positioning hacks. Flexbox and CSS Grid are the foundation of contemporary web layouts.</p>
+                </section>
+
+                <section>
+                    <h2>2. Flexbox (Flexible Box Layout)</h2>
+                    <p>Flexbox is ideal for one-dimensional layouts (rows or columns). Key properties include:</p>
+                    <ul>
+                        <li><code>display: flex</code> — Establishes a flex container</li>
+                        <li><code>flex-direction</code> — Controls main axis direction</li>
+                        <li><code>justify-content</code> — Aligns items along main axis</li>
+                        <li><code>align-items</code> — Aligns items along cross axis</li>
+                        <li><code>flex-wrap</code> — Controls wrapping behavior</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>3. CSS Grid Layout</h2>
+                    <p>CSS Grid is a two-dimensional layout system for rows and columns. Essential properties:</p>
+                    <ul>
+                        <li><code>display: grid</code> — Establishes a grid container</li>
+                        <li><code>grid-template-columns</code> — Defines column tracks</li>
+                        <li><code>grid-template-rows</code> — Defines row tracks</li>
+                        <li><code>grid-gap</code> / <code>gap</code> — Spacing between grid items</li>
+                        <li><code>grid-area</code> — Places items in named grid areas</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>4. Responsive Design & Container Queries</h2>
+                    <ul>
+                        <li>Use <code>@media</code> queries for viewport-based breakpoints</li>
+                        <li>Use <code>@container</code> queries for element-based breakpoints</li>
+                        <li>Use relative units (rem, em, %, vw, vh) instead of fixed pixels</li>
+                        <li>Implement mobile-first design approach</li>
+                        <li>Test across multiple device sizes and orientations</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>5. Best Practices</h2>
+                    <ul>
+                        <li>Prefer Grid for page-level layouts, Flexbox for component-level</li>
+                        <li>Use logical properties (margin-inline, padding-block) for RTL support</li>
+                        <li>Ensure keyboard accessibility and focus management</li>
+                        <li>Validate layouts with browser DevTools</li>
+                        <li>Test with reduced motion and high contrast modes</li>
+                    </ul>
+                </section>
+            </article>
+
+        </main>
+
+    </div>
+
+</body>
+
+</html>
