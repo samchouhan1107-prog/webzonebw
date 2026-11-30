@@ -208,6 +208,30 @@
         <priority>0.8</priority>
     </url>
 
+    <!-- Web Performance Optimization -->
+    <url>
+        <loc>https://webzonebw.in/articles/web-performance-optimization/</loc>
+        <lastmod>2026-11-01</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+    <!-- Server Security Hardening -->
+    <url>
+        <loc>https://webzonebw.in/articles/server-security-hardening/</loc>
+        <lastmod>2026-11-01</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+    <!-- Modern CSS Layout Techniques -->
+    <url>
+        <loc>https://webzonebw.in/articles/modern-css-layout-techniques/</loc>
+        <lastmod>2026-11-01</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
 
     <!-- ========================================================
          RSS FEED

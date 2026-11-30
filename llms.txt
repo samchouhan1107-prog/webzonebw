@@ -83,6 +83,21 @@ These are discussion areas documented by the site. They are not a claim that eve
 - URL: https://webzonebw.in/articles/webzonebw-studio-lenses-creative-experience/
 - Focus: browser-based creative interaction and the WEBZONEBW-ER Studio concept
 
+### Web Performance Optimization
+
+- URL: https://webzonebw.in/articles/web-performance-optimization/
+- Focus: Core Web Vitals, page speed optimization, image handling, critical rendering path, and rendering performance strategies
+
+### Server Security Hardening
+
+- URL: https://webzonebw.in/articles/server-security-hardening/
+- Focus: production server protection, system hardening, access control, firewall and service configuration, and security monitoring
+
+### Modern CSS Layout Techniques
+
+- URL: https://webzonebw.in/articles/modern-css-layout-techniques/
+- Focus: Flexbox, CSS Grid, responsive layout patterns, container queries, and modern layout best practices
+
 ## Projects and technical demonstrations
 
 - Portfolio and project overview: https://webzonebw.in/projects.html

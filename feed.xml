@@ -59,6 +59,54 @@
         </image>
 
         <!-- ====================================================
+              WEB PERFORMANCE OPTIMIZATION ARTICLE
+              ==================================================== -->
+
+        <item>
+            <title>Web Performance Optimization: Core Web Vitals &amp; Speed Guide</title>
+            <link>https://webzonebw.in/articles/web-performance-optimization/</link>
+            <description>Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, rendering optimization, and production deployment strategies.</description>
+            <pubDate>Sat, 01 Nov 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/articles/web-performance-optimization/</guid>
+            <category>Web Performance</category>
+            <category>Core Web Vitals</category>
+            <category>Optimization</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
+
+        <!-- ====================================================
+              SERVER SECURITY HARDENING ARTICLE
+              ==================================================== -->
+
+        <item>
+            <title>Server Security Hardening: Infrastructure Protection Guide</title>
+            <link>https://webzonebw.in/articles/server-security-hardening/</link>
+            <description>Comprehensive server security hardening guide covering firewall configuration, SSH hardening, SSL/TLS, and production infrastructure protection.</description>
+            <pubDate>Sat, 01 Nov 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/articles/server-security-hardening/</guid>
+            <category>Security</category>
+            <category>Infrastructure</category>
+            <category>Hardening</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
+
+        <!-- ====================================================
+              MODERN CSS LAYOUT TECHNIQUES ARTICLE
+              ==================================================== -->
+
+        <item>
+            <title>Modern CSS Layout Techniques: Flexbox &amp; Grid Guide</title>
+            <link>https://webzonebw.in/articles/modern-css-layout-techniques/</link>
+            <description>Comprehensive guide to modern CSS layout techniques including Flexbox, CSS Grid, responsive design, and container queries for professional web development.</description>
+            <pubDate>Sat, 01 Nov 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/articles/modern-css-layout-techniques/</guid>
+            <category>CSS</category>
+            <category>Frontend</category>
+            <category>Responsive Design</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
+
+        <!-- ====================================================
               WEBZONEBW STUDIO GUIDE ARTICLE
               ==================================================== -->
 
