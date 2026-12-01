@@ -1,26 +1,37 @@
 {
-  "name": "webzonebw-er-studio",
+  "name": "webzonebw",
   "version": "2.4.0",
-  "description": "WEBZONEBW ER Studio - Extended Reality Camera Experience",
+  "description": "WEBZONEBW personal portfolio and technology platform with an Express server and ER Studio PWA",
   "main": "server.js",
   "type": "commonjs",
+  "private": true,
+  "homepage": "https://webzonebw.in",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samchouhan1107-prog/webzonebw.git"
+  },
+  "bugs": {
+    "url": "https://github.com/samchouhan1107-prog/webzonebw/issues"
+  },
   "scripts": {
     "start": "node server.js",
-    "start:enhanced": "node scripts/start-server.js",
     "dev": "node server.js",
+    "start:enhanced": "node scripts/start-server.js",
     "dev:enhanced": "node scripts/start-server.js",
-    "build": "echo 'Build complete'",
     "lint": "node scripts/lint.js",
     "security:audit": "npm audit",
     "security:check": "npm audit --audit-level moderate"
   },
   "keywords": [
     "webzonebw",
+    "portfolio",
+    "express",
+    "web-application",
     "er-studio",
+    "pwa",
     "extended-reality",
     "ar",
     "camera",
-    "halloween",
     "filters"
   ],
   "author": "Sameer Chouhan",
