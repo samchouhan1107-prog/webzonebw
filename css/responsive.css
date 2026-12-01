@@ -321,6 +321,47 @@
     }
 }
 
+/* ==========================================================
+   MOBILE — BLOG FEATURED CARD OVERRIDES
+   Override inline styles used in blog.html featured cards
+   ========================================================= */
+@media (max-width: 480px) {
+    .featured-card[style*="margin-bottom: 25px"] {
+        margin-bottom: 16px !important;
+    }
+
+    .featured-card > div[style*="display: flex"] {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 8px !important;
+        margin-bottom: 8px !important;
+    }
+
+    .featured-card > div[style*="display: flex"] > span {
+        display: block !important;
+        width: fit-content !important;
+        margin-bottom: 4px !important;
+    }
+
+    .featured-card h2[style*="margin-top: 0"] {
+        margin-top: 8px !important;
+        font-size: 18px !important;
+    }
+
+    .hero h1,
+    .hero h2 {
+        font-size: 24px !important;
+    }
+
+    .hero h3 {
+        font-size: 16px !important;
+    }
+
+    .hero p {
+        font-size: 15px !important;
+    }
+}
+
 
 /* ==========================================================
    SMALL PHONES (max-width: 360px)
@@ -476,20 +517,9 @@
         z-index: 1190;
     }
 
-    /* Hide mobile navigation on desktop */
-    .mobile-nav-bar,
-    .er-mobile-nav-bar {
-        display: none;
-    }
-
     .er-layout-container {
         display: flex;
         flex-direction: column;
-    }
-
-    .mobile-nav-bar,
-    .er-mobile-nav-bar {
-        display: flex;
     }
 
     .main-content,
@@ -520,6 +550,29 @@
 
     .how-to-steps-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* --- Tablet — Blog Featured Card Overrides --- */
+    .featured-card[style*="margin-bottom: 25px"] {
+        margin-bottom: 20px !important;
+    }
+
+    .featured-card > div[style*="display: flex"] {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 8px !important;
+        margin-bottom: 8px !important;
+    }
+
+    .featured-card > div[style*="display: flex"] > span {
+        display: block !important;
+        width: fit-content !important;
+        margin-bottom: 4px !important;
+    }
+
+    .featured-card h2[style*="margin-top: 0"] {
+        margin-top: 8px !important;
+        font-size: 22px !important;
     }
 }
 

@@ -158,6 +158,10 @@
             z-index: 100;
         }
 
+        .now-playing-bar[hidden] {
+            display: none !important;
+        }
+
         .np-album-art {
             width: 64px;
             height: 64px;
@@ -710,6 +714,11 @@
                 gap: 12px;
             }
 
+            .np-progress {
+                min-width: 0;
+                margin: 0 6px;
+            }
+
             .np-controls {
                 justify-content: center;
             }
@@ -815,7 +824,7 @@
         </header>
 
         <!-- Now Playing Bar (sticky) -->
-        <div class="now-playing-bar" id="nowPlayingBar" style="display: none;">
+        <div class="now-playing-bar" id="nowPlayingBar" hidden>
             <div class="np-album-art" id="npAlbumArt">🎵</div>
             <div class="np-info">
                 <h3 class="np-title" id="npTitle">Select a Track</h3>
@@ -1230,7 +1239,7 @@
     <!-- =====================================================
          SOUND BOX ENGINE — FULL 6-PHASE TRACK SUPPORT
          ===================================================== -->
-    <script>
+    <script defer src="js/soundbox-app.js?v=2.3.0"></script>
         "use strict";
 
         /* ======================================================
@@ -1510,7 +1519,7 @@
                         <td><span class="track-year">${track.year}</span></td>
                         <td><span class="track-duration">${track.duration}</span></td>
                         <td style="text-align: right;">
-                            <button type="button" class="track-play-btn" onclick="playTrackById('${track.id}')" title="Play ${track.title}">
+                            <button type="button" class="track-play-btn" data-action="play-track" data-track-id="${track.id}" title="Play ${track.title}">
                                 ${isActive && state.isPlaying ? "⏸" : "▶"}
                             </button>
                         </td>
@@ -1529,7 +1538,7 @@
             grid.innerHTML = PHASE_CONFIGS.map(phase => {
                 const tracks = phase.trackIds.map(id => state.tracks.find(t => t.id === id)).filter(Boolean);
                 return `
-                    <div class="playlist-card" onclick="filterByPhase(${phase.num})">
+                    <div class="playlist-card" data-action="filter-phase" data-phase-num="${phase.num}">
                         <div class="playlist-card-header">
                             <div class="playlist-badge" style="background:${phase.color}">${phase.icon}</div>
                             <div class="playlist-info">
@@ -1565,7 +1574,7 @@
             });
 
             list.innerHTML = files.map(f => `
-                <div class="tool-action-card" onclick="playSoundFile('${f.id}')" style="cursor:pointer;">
+                <div class="tool-action-card" data-action="play-sound" data-file-id="${f.id}" style="cursor:pointer;">
                     <div class="tool-action-icon">💽</div>
                     <div>
                         <strong>${f.label}</strong>
@@ -1603,7 +1612,7 @@
             });
 
             // Show now playing bar
-            if ($("nowPlayingBar")) $("nowPlayingBar").style.display = "flex";
+            if ($("nowPlayingBar")) $("nowPlayingBar").hidden = false;
         }
 
         function playTrackById(trackId) {
@@ -1743,6 +1752,9 @@
             if ($("npAlbumArt")) $("npAlbumArt").classList.remove("spinning");
             if ($("audioVisualizer")) $("audioVisualizer").classList.remove("active");
             if ($("npProgressFill")) $("npProgressFill").style.width = "0%";
+            if ($("npTimeCurrent")) $("npTimeCurrent").textContent = "0:00";
+            // Hide now playing bar when playback stops
+            if ($("nowPlayingBar")) $("nowPlayingBar").hidden = true;
         }
 
         /* ======================================================
@@ -1750,7 +1762,7 @@
            ====================================================== */
         function setupSliders() {
             const sliders = {
-                sliderMasterVolume: (v) => state.engine.setVolume(v / 100),
+                sliderMasterVolume: (v) => setPlaybackVolume(v / 100),
                 sliderTempo: (v) => { state.engine.setTempoMultiplier(v / 100); $("valTempoBadge").textContent = `${(v / 100).toFixed(2)}x`; },
                 sliderPitch: (v) => { state.engine.setPitchShift(parseInt(v)); $("valPitchBadge").textContent = `${v} st (Original)`; },
                 sliderBass: (v) => { state.engine.setBassGain(parseFloat(v)); $("valBassBadge").textContent = `${v} dB`; },
@@ -1778,9 +1790,15 @@
             // Master volume special
             const mv = $("sliderMasterVolume");
             if (mv) mv.addEventListener("input", () => {
-                state.engine.setVolume(mv.value / 100);
+                setPlaybackVolume(mv.value / 100);
                 $("valVolumeBadge").textContent = `${mv.value}%`;
             });
+        }
+
+        function setPlaybackVolume(volume) {
+            const normalizedVolume = Math.max(0, Math.min(1, Number(volume) || 0));
+            state.engine.setVolume(normalizedVolume);
+            if (state.audioElement) state.audioElement.volume = normalizedVolume;
         }
 
         /* ======================================================
@@ -1798,7 +1816,9 @@
             // Volume slider in now playing bar
             const npVol = $("npVolumeSlider");
             if (npVol) npVol.addEventListener("input", () => {
-                state.engine.setVolume(npVol.value / 100);
+                const vol = npVol.value / 100;
+                state.engine.setVolume(vol);
+                if (state.audioElement) state.audioElement.volume = vol;
                 const mv = $("sliderMasterVolume");
                 if (mv) mv.value = npVol.value;
                 $("valVolumeBadge").textContent = `${npVol.value}%`;
@@ -1986,6 +2006,32 @@
             renderSoundFilesList();
             setupSliders();
             setupEventListeners();
+
+            // Keep the initially hidden player bar and its controls in sync.
+            if ($("nowPlayingBar")) $("nowPlayingBar").hidden = !state.isPlaying;
+            if ($("npBtnPlayPause")) $("npBtnPlayPause").textContent = state.isPlaying ? "⏸" : "▶";
+
+            // Data-action event delegation (replaces inline onclick handlers)
+            document.addEventListener("click", (event) => {
+                const target = event.target.closest("[data-action]");
+                if (!target) return;
+                const action = target.getAttribute("data-action");
+
+                if (action === "play-track") {
+                    const trackId = target.getAttribute("data-track-id");
+                    if (trackId) playTrackById(trackId);
+                }
+
+                if (action === "filter-phase") {
+                    const phaseNum = target.getAttribute("data-phase-num");
+                    if (phaseNum) filterByPhase(parseInt(phaseNum, 10));
+                }
+
+                if (action === "play-sound") {
+                    const fileId = target.getAttribute("data-file-id");
+                    if (fileId) playSoundFile(fileId);
+                }
+            });
 
             // Set initial now playing to first track (not playing yet)
             const first = state.tracks[0];

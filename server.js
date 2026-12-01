@@ -2,7 +2,7 @@
  * WEBZONEBW - WEB SERVER
  * WEBZONE ER - STATIC SITE ENGINE
  * ------------------------------------------------------------
- * Version: 2.3.0
+ * Version: 2.4.0
  * Port: 3000
  * Runtime: Node.js + Express
  * ------------------------------------------------------------
@@ -21,6 +21,7 @@ console.log(`[env] Environment: ${process.env.NODE_ENV || 'development'}`);
 
 const fs = require("fs");
 const path = require("path");
+const https = require("https");
 const express = require("express");
 const crypto = require("crypto");
 const helmet = require("helmet");
@@ -175,7 +176,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://www.paypal.com", "https://www.google-analytics.com", "https://*.googletagmanager.com", "https://*.google.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://www.paypal.com", "https://www.google-analytics.com", "https://*.googletagmanager.com", "https://*.google.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
       imgSrc: ["'self'", "data:", "https:", "blob:"],
@@ -194,7 +195,9 @@ app.use(helmet({
   frameguard: false,
   crossOriginEmbedderPolicy: false,
   crossOriginResourcePolicy: false,
-  hsts: false
+  hsts: IS_PRODUCTION
+    ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+    : false
 }));
 
 // Enhanced Security Headers
@@ -468,6 +471,33 @@ app.use((req, res, next) => {
 // Enhanced in-memory user session store with cleanup
 const userSessions = new Map();
 const SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
+const SESSION_STORE_PATH = path.join(__dirname, "data", "sessions.json");
+
+function loadSessionStore() {
+    try {
+        if (fs.existsSync(SESSION_STORE_PATH)) {
+            const raw = JSON.parse(fs.readFileSync(SESSION_STORE_PATH, "utf-8"));
+            (raw.sessions || []).forEach((s) => userSessions.set(s.sessionId, s));
+        }
+    } catch (error) {
+        console.error("[WEBZONEBW SESSION] Failed to load session store:", error.message);
+    }
+}
+
+function saveSessionStore() {
+    try {
+        fs.mkdirSync(path.dirname(SESSION_STORE_PATH), { recursive: true });
+        fs.writeFileSync(
+            SESSION_STORE_PATH,
+            JSON.stringify({
+                sessions: [...userSessions.values()]
+            }, null, 2),
+            "utf-8"
+        );
+    } catch (error) {
+        console.error("[WEBZONEBW SESSION] Failed to save session store:", error.message);
+    }
+}
 
 function parseCookies(header) {
     if (!header) return {};
@@ -521,6 +551,7 @@ function createUserSession(userEmail) {
     };
     
     userSessions.set(sessionId, session);
+        saveSessionStore();
     
     // Log session creation
     console.log(`[WEBZONEBW SESSION] Session created for ${userEmail}`);
@@ -569,6 +600,7 @@ function cleanupExpiredSessions() {
     
     if (cleanedCount > 0) {
         console.log(`[WEBZONEBW SESSION] Cleaned up ${cleanedCount} expired sessions`);
+        saveSessionStore();
     }
 }
 
@@ -666,6 +698,7 @@ app.post("/api/logout", (req, res) => {
     const session = getUserSession(req);
     if (session) {
         userSessions.delete(session.sessionId);
+        saveSessionStore();
     }
     clearSessionCookie(res);
     res.json({
@@ -827,6 +860,7 @@ app.use("/api", (req, res, next) => {
  * ============================================================ */
 
 // Halloween promotional access configuration
+// TODO: Review and update promoStart/promoEnd dates annually before each Halloween season
 const HALLOWEEN_PROMO_CONFIG = {
     // Halloween promotion period (server-side time)
     promoStart: new Date('2026-10-01T00:00:00.000Z'), // October 1, 2026
@@ -961,6 +995,7 @@ function saveLicenseStore() {
 }
 
 loadLicenseStore();
+loadSessionStore();
 
 /* ============================================================
  * PAYPAL / LICENSE / FACEFILTER ROUTER (extracted module)
@@ -986,16 +1021,6 @@ const { getPayPalToken, verifyPayPalWebhook, isLicenseValid } = paypalModule.hel
  * ============================================================ */
 
 // Health check (used by deployment platforms + readiness tests)
-app.get("/api/health", (req, res) => {
-    res.status(200).json({
-        success: true,
-        status: "ok",
-        server: PROJECT_NAME,
-        version: SERVER_VERSION,
-        environment: NODE_ENV,
-        timestamp: new Date().toISOString()
-    });
-});
 
 // Security audit endpoint
 app.get("/api/security-audit", (req, res) => {
@@ -1455,7 +1480,7 @@ if (fs.existsSync(pfxPath)) {
         httpsServer = https.createServer(
             {
                 pfx: fs.readFileSync(pfxPath),
-                passphrase: "webzonebw",
+                passphrase: process.env.HTTPS_PASSPHRASE || "webzonebw",
                 // Additional HTTPS security options
                 minVersion: 'TLSv1.2',
                 ciphers: [

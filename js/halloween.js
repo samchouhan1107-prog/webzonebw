@@ -5290,6 +5290,27 @@ function initWebZoneERStudio() {
   }
 
   // ==========================================================
+  // BACKDROP CLICK HANDLERS (data-action, no inline JS)
+  // ==========================================================
+
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+
+    const action = target.getAttribute("data-action");
+
+    if (action === "close-permission-alert") {
+      closePermissionAlert();
+    }
+
+    if (action === "close-snapshot") {
+      if (snapshotModal) {
+        snapshotModal.style.display = "none";
+      }
+    }
+  });
+
+  // ==========================================================
   // TEST MODE / EXPLORE SAMPLE IMAGES
   // (button + listener registered near the top of the file)
   // ==========================================================

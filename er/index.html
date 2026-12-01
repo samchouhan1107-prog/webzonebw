@@ -192,7 +192,7 @@
                         
                         <!-- Elite Permission Modal -->
                         <div id="permissionAlertModal" class="permission-alert-modal" style="display:none;" role="alertdialog" aria-modal="true" aria-labelledby="permAlertTitle">
-                            <div class="permission-alert-backdrop" onclick="window.closePermissionAlert && window.closePermissionAlert()"></div>
+                            <div class="permission-alert-backdrop" data-action="close-permission-alert"></div>
                             <div class="permission-alert-card">
                                 <div class="perm-alert-header">
                                     <div class="perm-alert-icon-wrap" id="permAlertIconWrap">
@@ -710,7 +710,7 @@
     
     <!-- Elite Snapshot Modal -->
     <div id="snapshotModal" class="snapshot-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="snapshotTitle">
-        <div class="snapshot-backdrop" onclick="window.closeSnapshot && window.closeSnapshot()"></div>
+        <div class="snapshot-backdrop" data-action="close-snapshot"></div>
         <div class="snapshot-card">
             <div class="snapshot-header">
                 <h2 id="snapshotTitle">📸 Your Premium Snapshot</h2>
