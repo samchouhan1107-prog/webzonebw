@@ -2,7 +2,7 @@
    WEBZONEBW — SITE-WIDE SOUND BOX PLAYER
    ==========================================================
    File:
-       js/webzonebw-player.js
+       js/beatles-playlists.js
 
    Purpose:
        • Persistent WEBZONEBW music player

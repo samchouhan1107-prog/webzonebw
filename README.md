@@ -142,6 +142,9 @@ WebZoneBW/
 │   │   ├── style.css (Main Styles)
 │   │   ├── responsive.css (Mobile Optimization)
 │   │   ├── er-studio.css (Studio Interface)
+│   │   ├── er-studio-responsive.css (Studio Responsive Layout)
+│   │   ├── er-studio-effects.css (Studio Effects)
+│   │   ├── er-studio-enhancements.css (Studio Enhancements)
 │   │   └── er-premium-checkout.css (Premium Checkout)
 │   ├── assets/
 │   │   ├── logo.png (Brand Identity)
@@ -153,16 +156,16 @@ WebZoneBW/
 │   ├── js/
 │   │   ├── er-license-premium.js (Premium Licensing System)
 │   │   ├── er-studio.js (Studio Controller)
+│   │   ├── er-studio-pipeline.js (Lens Registry and Entitlements)
 │   │   ├── halloween.js (Halloween Effects)
 │   │   ├── script.js (Core Application)
-│   │   ├── webzonebw-player.js (Audio Player)
+│   │   ├── beatles-playlists.js (Shared Audio Player)
+│   │   ├── soundbox-app.js (Sound Box Page)
 │   │   └── ...
 │
 ├── 🔧 Configuration & Deployment
 │   ├── package.json (Node.js Dependencies)
 │   ├── package-lock.json (Dependency Lock)
-│   ├── pnpm-lock.yaml (PNPM Lock)
-│   ├── bun.lock (Bun Runtime)
 │   ├── Dockerfile (Container Deployment)
 │   ├── render.yaml (Cloud Deployment)
 │   ├── CNAME (Custom Domain)
@@ -170,11 +173,9 @@ WebZoneBW/
 │   └── sitemap.xml (SEO Sitemap)
 │
 └── 📊 Additional Resources
-    ├── data/ (Data Storage)
     ├── scripts/ (Deployment Scripts)
     ├── seo/ (SEO Templates)
-    ├── root/ (Root Configuration)
-    ├── .env (Environment Variables)
+    ├── .env.example (Environment Variable Template)
     ├── llms.txt (LLM Configuration)
     ├── metadata.json (Site Metadata)
     ├── feed.xml (RSS Feed)
@@ -256,7 +257,7 @@ The transition to a unified Studio+ experience ensures that premium content, upd
 * **Dark Black Sidebar**: Unified `--bg-sidebar: #090B0D` applied across entire project; ER Studio mobile sidebar now uses `var(--bg-sidebar)` instead of hardcoded `rgba(3, 7, 18, 0.98)`
 * **Button Backgrounds**: All buttons use consistent CSS variables (`--grad-button-surface`, `--hover-surface`) with dark theme values
 * **Movie Launch Special Popup Removed**: HERSHEY Movie Launch Special promotional banner and effect cards removed from ER Studio page
-* **Lens Filter CommonJS Fixes**: `halloween-enhanced.js` and `enhanced-filter-environment.js` now use browser-safe `require()`/`module.exports` guards
+* **ER Studio Runtime**: `halloween.js` is the active camera, face tracking, lens, and canvas renderer; module ownership and load order are documented in `js/ER_STUDIO_MODULES.md`.
 
 ### New Technical Articles
 
