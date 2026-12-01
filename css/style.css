@@ -989,7 +989,6 @@ body.light-mode .brand-sub {
     background: transparent;
     font: inherit;
     text-align: left;
-    border: 0;
     border: 1px solid transparent;
     border-radius: 999px;
     cursor: pointer;
@@ -9039,8 +9038,8 @@ body {
     }
 
     .permission-alert-card {
-        max-height: 90dvh;
         max-height: 90vh;
+        max-height: 90dvh;
         overflow-y: auto;
     }
 
