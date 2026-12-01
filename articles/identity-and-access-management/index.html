@@ -47,32 +47,37 @@
 
     <!-- Structured Data -->
     <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "@id": "https://webzonebw.in/articles/identity-and-access-management/#article",
-        "headline": "Identity & Access Management: Practical IAM Strategy",
-        "description": "A practical guide to identity and access management, Active Directory integration, and RBAC implementation for modern IT infrastructures.",
-        "url": "https://webzonebw.in/articles/identity-and-access-management/",
-        "datePublished": "2026-09-15",
-        "dateModified": "2026-09-15",
-        "author": {
-            "@type": "Person",
-            "@id": "https://webzonebw.in/#sameer-chouhan",
-            "url": "https://webzonebw.in/about.html"
-        },
-        "publisher": {
-            "@type": "Organization",
-            "@id": "https://webzonebw.in/#organization",
-            "name": "WEBZONEBW",
-            "url": "https://webzonebw.in/",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://webzonebw.in/assets/logo.png"
-            }
-        },
-        "inLanguage": "en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://webzonebw.in/articles/identity-and-access-management/#article",
+    "headline": "Identity & Access Management: Practical IAM Strategy",
+    "description": "A practical guide to identity and access management, Active Directory integration, and RBAC implementation for modern IT infrastructures.",
+    "url": "https://webzonebw.in/articles/identity-and-access-management/",
+    "datePublished": "2026-09-15",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "@id": "https://webzonebw.in/#organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/identity-and-access-management/"
     }
+}
     </script>
 
     <script type="application/ld+json">
@@ -104,6 +109,7 @@
 
 
     <!-- Google tag (gtag.js) -->
+    <script src="../../js/consent-bootstrap.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -112,6 +118,10 @@
 
       gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <meta property="article:published_time" content="2026-09-15">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="identity and access management">
 </head>
 
 <body>
@@ -242,14 +252,16 @@
                 <p class="header-subtitle">
                     Centralized Identity • Role-Based Access Control • Hybrid Infrastructure Security
                 </p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
             </div>
         </header>
 
         <!-- Article Container -->
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to identity and access management, Active Directory integration, RBAC implementation, and securing modern hybrid IT infrastructures.</p></div>
 
             <!-- Meta Banner -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted);">
                     <div>
                         <span>📅 Published: <time datetime="2026-09-15">September 15, 2026</time></span> ·
@@ -264,7 +276,7 @@
             </section>
 
             <!-- Section 1: The Modern Identity Challenge -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>1. When Perimeters Disappear: The Identity Revolution</h2>
                 <p>
                     Picture a modern organization: employees working from home, contractors accessing cloud applications, partners collaborating on shared platforms, and IoT devices connecting to network resources. Traditional security approaches that relied on physical office walls and network perimeters simply don't work in this environment.
@@ -289,7 +301,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
 
 
             <!-- Section 2: Identity Foundation -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>2. Centralized Identity: The Single Source of Truth</h2>
                 <p>
                     At the heart of every IAM strategy lies a centralized identity store. This isn't just about convenience—it's about security, consistency, and manageability. When identity information is scattered across multiple systems, you create security gaps, management overhead, and inconsistent access policies.
@@ -299,7 +311,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
                     Active Directory has long been the foundation of identity management in Windows environments. But as organizations move to hybrid models, the need for cloud-native solutions like Microsoft Entra ID (formerly Azure AD) becomes increasingly important.
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(139, 92, 246, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-purple);">Identity Store</th>
@@ -324,7 +336,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
                                 <td style="padding: 12px 16px;">Seamless sync, hybrid authentication, phased migration</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> What's the primary advantage of having a centralized identity store rather than managing identities in multiple systems?
@@ -335,7 +347,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
             </section>
 
             <!-- Section 3: Access Control Models -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>3. From Permissions to Principles: Modern Access Control</h2>
                 <p>
                     Traditional access control models often focused on individual permissions—giving users specific rights to specific resources. This approach becomes unmanageable as organizations grow. Modern IAM relies on principle-based models that scale much more effectively.
@@ -363,7 +375,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
             </section>
 
             <!-- Section 4: Integration Strategies -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>4. Connecting the Dots: Hybrid Identity Integration</h2>
                 <p>
                     Modern organizations rarely operate with a single identity provider. You typically have Active Directory for on-premises resources, Entra ID for cloud services, and potentially other identity systems for specialized applications. The challenge is making these systems work together seamlessly.
@@ -373,7 +385,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
                     Azure AD Connect is the bridge between on-premises Active Directory and cloud services. It synchronizes user identities, groups, and contact information, enabling a hybrid identity model that leverages the strengths of both environments.
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(139, 92, 246, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-purple);">Integration Method</th>
@@ -398,7 +410,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
                                 <td style="padding: 12px 16px;">Automated user lifecycle management</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> Why is it important to synchronize passwords between on-premises AD and cloud services rather than forcing users to manage separate passwords?
@@ -409,7 +421,7 @@ Identity Foundation → Access Control Models → Integration Strategies → Aut
             </section>
 
             <!-- Section 5: Automation and Lifecycle Management -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>5. Automating Identity: From Hire to Retire</h2>
                 <p>
                     Manual identity management is one of the biggest sources of security risks in organizations. When employees leave, access isn't always revoked promptly. When roles change, permissions aren't always updated. When new hires start, access isn't always provisioned correctly.
@@ -432,7 +444,7 @@ Onboarding → Role Assignment → Access Review → Offboarding → Cleanup
             </section>
 
             <!-- Section 6: Security Posture and Compliance -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>6. Measuring Success: IAM Security Posture</h2>
                 <p>
                     Identity and access management isn't just about implementation—it's about continuous improvement. You need to regularly assess your IAM posture to identify gaps, ensure compliance, and maintain security as your organization evolves.
@@ -442,7 +454,7 @@ Onboarding → Role Assignment → Access Review → Offboarding → Cleanup
                     Monitor these critical indicators to evaluate your IAM effectiveness:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(139, 92, 246, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-purple);">Metric</th>
@@ -472,7 +484,7 @@ Onboarding → Role Assignment → Access Review → Offboarding → Cleanup
                                 <td style="padding: 12px 16px;">Identity lifecycle analysis</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> Why is regular access review more important than simply implementing strong access controls in the first place?
@@ -483,7 +495,7 @@ Onboarding → Role Assignment → Access Review → Offboarding → Cleanup
             </section>
 
             <!-- Section 7: Putting It All Together -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>7. The Complete IAM Strategy Framework</h2>
                 <p>
                     We've covered the entire IAM journey: from understanding the modern identity challenge, to establishing centralized identity foundations, implementing proper access control models, integrating hybrid systems, automating lifecycle management, and measuring security posture.
@@ -500,21 +512,14 @@ Centralized Identity → Role-Based Access → Hybrid Integration → Automated 
                 </p>
             </section>
 
-            <!-- Author Bio Section -->
-            <section class="featured-card" style="margin-top: 40px; border-top: 2px solid var(--brand-purple);">
-                <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
-                    <div style="font-size: 3rem;">👤</div>
-                    <div>
-                        <h3 style="margin: 0; color: var(--text-heading);">About the Author</h3>
-                        <p style="margin: 5px 0 10px 0; color: var(--text-muted);">
-                            Independently rewritten and technically reviewed identity and access management guide.
-                        </p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <a href="../../about.html" class="btn">View Profile</a>
-                            <a href="../../projects.html" class="btn">Explore Projects</a>
-                            <a href="../../blog.html" class="btn">Browse All Articles</a>
-                        </div>
-                    </div>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
                 </div>
             </section>
 
@@ -541,5 +546,7 @@ Centralized Identity → Role-Based Access → Hybrid Integration → Automated 
 <script src="../../js/script.js?v=2.3.0"></script>
 <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
 
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 </html>

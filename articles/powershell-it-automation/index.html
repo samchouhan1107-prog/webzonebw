@@ -47,32 +47,37 @@
 
     <!-- Structured Data -->
     <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "@id": "https://webzonebw.in/articles/powershell-it-automation/#article",
-        "headline": "PowerShell IT Automation: Practical Scripts for Everyday Administration",
-        "description": "A practical guide to PowerShell scripting for IT administrators covering user management, service monitoring, automated reporting, and Active Directory tasks with production-ready examples.",
-        "url": "https://webzonebw.in/articles/powershell-it-automation/",
-        "datePublished": "2026-09-15",
-        "dateModified": "2026-09-15",
-        "author": {
-            "@type": "Person",
-            "@id": "https://webzonebw.in/#sameer-chouhan",
-            "url": "https://webzonebw.in/about.html"
-        },
-        "publisher": {
-            "@type": "Organization",
-            "@id": "https://webzonebw.in/#organization",
-            "name": "WEBZONEBW",
-            "url": "https://webzonebw.in/",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://webzonebw.in/assets/logo.png"
-            }
-        },
-        "inLanguage": "en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://webzonebw.in/articles/powershell-it-automation/#article",
+    "headline": "PowerShell IT Automation: Practical Scripts for Everyday Administration",
+    "description": "A practical guide to PowerShell scripting for IT administrators covering user management, service monitoring, automated reporting, and Active Directory tasks with production-ready examples.",
+    "url": "https://webzonebw.in/articles/powershell-it-automation/",
+    "datePublished": "2026-09-15",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "@id": "https://webzonebw.in/#organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/powershell-it-automation/"
     }
+}
     </script>
 
     <script type="application/ld+json">
@@ -104,6 +109,7 @@
 
 
     <!-- Google tag (gtag.js) -->
+    <script src="../../js/consent-bootstrap.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -112,6 +118,10 @@
 
       gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <meta property="article:published_time" content="2026-09-15">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="powershell it automation">
 </head>
 
 <body>
@@ -242,14 +252,16 @@
                 <p class="header-subtitle">
                     User Management • Service Monitoring • Active Directory • Automated Reporting
                 </p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
             </div>
         </header>
 
         <!-- Article Container -->
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to PowerShell scripting for IT administrators covering user management, service monitoring, automated reporting, and Active Directory tasks with production-ready examples.</p></div>
 
             <!-- Meta Banner -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted);">
                     <div>
                         <span>📅 Published: <time datetime="2026-09-15">September 15, 2026</time></span> ·
@@ -264,7 +276,7 @@
             </section>
 
             <!-- Section 1: The Automation Opportunity -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>1. Beyond the Command Line: The Power of PowerShell</h2>
                 <p>
                     Picture this: It's Monday morning, and you have 50 new employee accounts to create across different departments. Each account needs specific group memberships, folder permissions, email setup, and software installations. Doing this manually would take hours—if not days—and is prone to errors.
@@ -289,7 +301,7 @@ Foundation → Core Concepts → Active Directory → User Management → Servic
 
 
             <!-- Section 2: PowerShell Foundation -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>2. Understanding the PowerShell Ecosystem</h2>
                 <p>
                     Before you can automate effectively, you need to understand PowerShell's core concepts and how they work together. PowerShell isn't just a scripting language—it's an automation framework with several key components.
@@ -312,7 +324,7 @@ Foundation → Core Concepts → Active Directory → User Management → Servic
                     Master these core commands to work effectively with PowerShell:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(34, 197, 94, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Command</th>
@@ -342,7 +354,7 @@ Foundation → Core Concepts → Active Directory → User Management → Servic
                                 <td style="padding: 12px 16px;">Get-Service | Where-Object {$_.Status -eq 'Running'}</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> What's the key difference between traditional command-line tools and PowerShell that makes it better for automation?
@@ -353,7 +365,7 @@ Foundation → Core Concepts → Active Directory → User Management → Servic
             </section>
 
             <!-- Section 3: Active Directory Management -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>3. Automating Active Directory Administration</h2>
                 <p>
                     Active Directory is one of the most common targets for PowerShell automation. Managing users, groups, computers, and organizational units manually is time-consuming and error-prone. PowerShell's Active Directory module transforms AD administration from a chore to an efficient process.
@@ -375,7 +387,7 @@ Import-Csv users.csv | ForEach-Object {<br>
                     PowerShell excels at bulk operations that would be impractical to perform manually:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(34, 197, 94, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Task</th>
@@ -405,7 +417,7 @@ Import-Csv users.csv | ForEach-Object {<br>
                                 <td style="padding: 12px 16px;">Compliance and audit reports</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Pause here:</strong> You now understand the foundation of PowerShell and Active Directory automation. But how do you handle system-wide monitoring and management across multiple servers? That's where service monitoring comes in.
@@ -413,7 +425,7 @@ Import-Csv users.csv | ForEach-Object {<br>
             </section>
 
             <!-- Section 4: Service Monitoring and Health Checks -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>4. System Health Monitoring and Alerting</h2>
                 <p>
                     In enterprise environments, you need to monitor services, processes, and system health across multiple servers. Manual checks are impractical, and outages can occur between monitoring intervals. PowerShell enables proactive monitoring that can detect and respond to issues before they impact users.
@@ -439,7 +451,7 @@ foreach ($service in $CriticalServices) {<br>
                     Monitor system performance metrics and generate alerts:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(34, 197, 94, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Metric</th>
@@ -469,7 +481,7 @@ foreach ($service in $CriticalServices) {<br>
                                 <td style="padding: 12px 16px;">> 100 errors/hour</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> Why is it better to use PowerShell for monitoring rather than traditional log files or basic scripts?
@@ -480,7 +492,7 @@ foreach ($service in $CriticalServices) {<br>
             </section>
 
             <!-- Section 5: Automated Reporting -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>5. Generating Automated Reports and Documentation</h2>
                 <p>
                     Documentation and reporting are often the most time-consuming aspects of IT administration. PowerShell can generate comprehensive reports on system status, user accounts, security configurations, and compliance requirements—all on a schedule that you define.
@@ -503,7 +515,7 @@ foreach ($service in $CriticalServices) {<br>
                     These reports provide valuable insights for IT management and compliance:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(34, 197, 94, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Report Type</th>
@@ -533,7 +545,7 @@ foreach ($service in $CriticalServices) {<br>
                                 <td style="padding: 12px 16px;">Quarterly</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     With automated reporting in place, you've solved the documentation challenge. But how do you ensure that all your automation scripts are working correctly and maintainable over time? That's where best practices and script management become important.
@@ -541,7 +553,7 @@ foreach ($service in $CriticalServices) {<br>
             </section>
 
             <!-- Section 6: Best Practices and Script Management -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>6. PowerShell Best Practices and Script Management</h2>
                 <p>
                     As your automation portfolio grows, you need to ensure your scripts are maintainable, secure, and reliable. Following best practices from the beginning prevents technical debt and makes your automation efforts more successful in the long run.
@@ -551,7 +563,7 @@ foreach ($service in $CriticalServices) {<br>
                     Implement these standards for professional PowerShell development:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(34, 197, 94, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Practice</th>
@@ -581,7 +593,7 @@ foreach ($service in $CriticalServices) {<br>
                                 <td style="padding: 12px 16px;">Functions, modules, DSC</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <h3 style="color: var(--brand-green); margin-top: 15px;">Security Considerations</h3>
                 <p>
@@ -602,7 +614,7 @@ foreach ($service in $CriticalServices) {<br>
             </section>
 
             <!-- Section 7: Putting It All Together -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>7: The Complete PowerShell Automation Framework</h2>
                 <p>
                     We've covered the entire PowerShell automation journey: from understanding the PowerShell ecosystem, to Active Directory management, service monitoring, automated reporting, and implementing best practices.
@@ -619,21 +631,14 @@ Foundation → Active Directory → Monitoring → Reporting → Security → Co
                 </p>
             </section>
 
-            <!-- Author Bio Section -->
-            <section class="featured-card" style="margin-top: 40px; border-top: 2px solid var(--brand-green);">
-                <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
-                    <div style="font-size: 3rem;">💻</div>
-                    <div>
-                        <h3 style="margin: 0; color: var(--text-heading);">About the Author</h3>
-                        <p style="margin: 5px 0 10px 0; color: var(--text-muted);">
-                            Independently rewritten and technically reviewed PowerShell automation guide.
-                        </p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <a href="../../about.html" class="btn">View Profile</a>
-                            <a href="../../projects.html" class="btn">Explore Projects</a>
-                            <a href="../../blog.html" class="btn">Browse All Articles</a>
-                        </div>
-                    </div>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
                 </div>
             </section>
 
@@ -660,5 +665,7 @@ Foundation → Active Directory → Monitoring → Reporting → Security → Co
 <script src="../../js/script.js?v=2.3.0"></script>
 <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
 
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 </html>

@@ -47,32 +47,37 @@
 
     <!-- Structured Data -->
     <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "@id": "https://webzonebw.in/articles/network-infrastructure-fundamentals/#article",
-        "headline": "Enterprise Network Infrastructure & Subnetting: Practical IT Guide",
-        "description": "A practical guide to designing, implementing and troubleshooting enterprise networks with proper subnetting, VLAN segmentation, and network services.",
-        "url": "https://webzonebw.in/articles/network-infrastructure-fundamentals/",
-        "datePublished": "2026-09-20",
-        "dateModified": "2026-09-20",
-        "author": {
-            "@type": "Person",
-            "@id": "https://webzonebw.in/#sameer-chouhan",
-            "url": "https://webzonebw.in/about.html"
-        },
-        "publisher": {
-            "@type": "Organization",
-            "@id": "https://webzonebw.in/#organization",
-            "name": "WEBZONEBW",
-            "url": "https://webzonebw.in/",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://webzonebw.in/assets/logo.png"
-            }
-        },
-        "inLanguage": "en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://webzonebw.in/articles/network-infrastructure-fundamentals/#article",
+    "headline": "Enterprise Network Infrastructure & Subnetting: Practical IT Guide",
+    "description": "A practical guide to designing, implementing and troubleshooting enterprise networks with proper subnetting, VLAN segmentation, and network services.",
+    "url": "https://webzonebw.in/articles/network-infrastructure-fundamentals/",
+    "datePublished": "2026-09-20",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "@id": "https://webzonebw.in/#organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/network-infrastructure-fundamentals/"
     }
+}
     </script>
 
     <script type="application/ld+json">
@@ -104,6 +109,7 @@
 
 
     <!-- Google tag (gtag.js) -->
+    <script src="../../js/consent-bootstrap.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -112,6 +118,10 @@
 
       gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <meta property="article:published_time" content="2026-09-20">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="network infrastructure fundamentals">
 </head>
 
 <body>
@@ -242,14 +252,16 @@
                 <p class="header-subtitle">
                     One company • Five subnets • A network built step by step
                 </p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
             </div>
         </header>
 
         <!-- Article Container -->
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to designing, implementing and troubleshooting enterprise networks with proper subnetting, VLAN segmentation, and network services.</p></div>
 
             <!-- Meta Banner -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted);">
                     <div>
                         <span>📅 Published: <time datetime="2026-09-20">September 20, 2026</time></span> ·
@@ -264,7 +276,7 @@
             </section>
 
             <!-- Section 1: The Organization and Its Connectivity Needs -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>1. Meet TechCorp: A Network in the Making</h2>
                 <p>
                     Imagine TechCorp, a growing technology company with 250 employees spread across three floors. The sales team works from the ground floor, engineering occupies the second, and management sits on the third. There are 50 company laptops, 20 desktop workstations, 10 IP phones, 5 network printers, 8 servers in the data center, and a guest Wi-Fi network that visitors use daily.
@@ -293,7 +305,7 @@ Guest Network     → 192.168.50.0/24
 
 
             <!-- Section 2: Device Identity and IP Addressing -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>2. Every Device Needs an Identity: IPv4 Addressing</h2>
                 <p>
                     Before any device can join our network, it needs a unique address. In the IPv4 world, that address is a 32-bit number typically written as four decimal numbers separated by dots (like 192.168.1.10). But the real question is: how do we determine which part of this address identifies the network itself, and which part identifies the specific device (host) on that network?
@@ -322,7 +334,7 @@ Guest Network     → 192.168.50.0/24
                     Instead of memorizing every possible subnet size, engineers typically remember the common ones and calculate anything else as needed:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(16, 185, 129, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">CIDR Prefix</th>
@@ -362,7 +374,7 @@ Guest Network     → 192.168.50.0/24
                                 <td style="padding: 12px 16px;">Large office spaces, campus Wi-Fi</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> Why does a <code>/30</code> subnet only provide two usable addresses instead of four?
@@ -373,7 +385,7 @@ Guest Network     → 192.168.50.0/24
             </section>
 
             <!-- Section 3: Network Size and Segmentation -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>3. One Big Network Creates Big Problems</h2>
                 <p>
                     Imagine putting all 250+ devices from TechCorp onto a single <code>/22</code> network (1,022 usable addresses). Technically, it would work. But practically, it would be a disaster waiting to happen.
@@ -402,7 +414,7 @@ Guest Network     → 192.168.50.0/24
             </section>
 
             <!-- Section 4: Subnet Planning for Real Requirements -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>4. Planning Subnets for Real Device Counts</h2>
                 <p>
                     Let's design our subnets based on actual requirements. We'll use a private address space (192.168.0.0/16) and allocate specific subnets for each department and function.
@@ -424,7 +436,7 @@ Broadcast: 192.168.10.63
                     Let's plan all our subnets systematically:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(16, 185, 129, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">Department</th>
@@ -471,7 +483,7 @@ Broadcast: 192.168.10.63
                                 <td style="padding: 12px 16px;">192.168.50.1 - 192.168.50.30</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     Notice how we've sized each subnet appropriately for its actual device count, rather than using arbitrary sizes. The employee network uses a <code>/26</code> because we need space for 70 devices, while the management network uses a <code>/29</code> since we only need addresses for 5 devices.
@@ -479,7 +491,7 @@ Broadcast: 192.168.10.63
             </section>
 
             <!-- Section 5: VLANs and Network Segmentation -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>5. Creating Logical Boundaries with VLANs</h2>
                 <p>
                     Our IP addressing plan draws lines on paper, but switches don't enforce those boundaries automatically. That's the job of VLANs (Virtual Local Area Networks). Each VLAN creates a separate broadcast domain, ensuring that broadcast traffic from one VLAN never reaches devices in another VLAN.
@@ -488,7 +500,7 @@ Broadcast: 192.168.10.63
                     In practice, we map one VLAN to one subnet from our plan above. This alignment makes the network much easier to understand and troubleshoot:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(16, 185, 129, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">VLAN ID</th>
@@ -529,7 +541,7 @@ Broadcast: 192.168.10.63
                                 <td style="padding: 12px 16px;">Visitor devices with internet-only access</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> A laptop in VLAN 10 needs to reach a server in VLAN 20. Both are connected to the same physical switch. Can the communication happen directly?
@@ -540,7 +552,7 @@ Broadcast: 192.168.10.63
             </section>
 
             <!-- Section 6: Inter-VLAN Routing and Gateways -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>6. Connecting the Segments: Gateways and Routing</h2>
                 <p>
                     Once we have our VLANs and subnets defined, we need a way for traffic to flow between them. This is where routers (or layer 3 switches) come into play as the default gateways for each subnet.
@@ -578,7 +590,7 @@ interface Vlan30<br>
             </section>
 
             <!-- Section 7: Network Services - DHCP and DNS -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>7. Making the Network Usable: DHCP and DNS</h2>
                 <p>
                     Even with perfect addressing and routing, our network wouldn't be practical without two essential services: DHCP (Dynamic Host Configuration Protocol) and DNS (Domain Name System).
@@ -615,7 +627,7 @@ interface Vlan30<br>
             </section>
 
             <!-- Section 8: Network Security and Firewall Rules -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>8. The Network Needs Rules: Security Boundaries</h2>
                 <p>
                     Routing creates the roads between our network segments, but firewalls decide who's allowed to drive on them. Instead of treating security as an afterthought, we build it into our network architecture from the beginning.
@@ -624,7 +636,7 @@ interface Vlan30<br>
                     Here's our security policy for TechCorp:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(16, 185, 129, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-green);">From</th>
@@ -654,7 +666,7 @@ interface Vlan30<br>
                                 <td style="padding: 12px 16px;">Allow to PBX and call-control server only; QoS tagged</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     A key principle: every "allow" rule must be justified, and everything else should be denied. Networks configured this way fail loudly and predictably, making them much easier to troubleshoot than networks held together by undocumented exceptions.
@@ -662,7 +674,7 @@ interface Vlan30<br>
             </section>
 
             <!-- Section 9: Network Troubleshooting Routine -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>9. When Something Goes Wrong: Systematic Troubleshooting</h2>
                 <p>
                     Every network fails eventually. What separates manageable outages from chaotic ones is having a systematic troubleshooting routine that narrows down the problem layer by layer.
@@ -701,7 +713,7 @@ interface Vlan30<br>
             </section>
 
             <!-- Section 10: The Complete Network Picture -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>10. Putting It All Together: The Complete Network</h2>
                 <p>
                     Let's review what we've built. Starting from the users and working through the technology, we've created a network that's:
@@ -724,21 +736,14 @@ interface Vlan30<br>
                 </p>
             </section>
 
-            <!-- Author Bio Section -->
-            <section class="featured-card" style="margin-top: 40px; border-top: 2px solid var(--brand-green);">
-                <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
-                    <div style="font-size: 3rem;">🌐</div>
-                    <div>
-                        <h3 style="margin: 0; color: var(--text-heading);">About the Author</h3>
-                        <p style="margin: 5px 0 10px 0; color: var(--text-muted);">
-                            This guide represents practical enterprise networking knowledge distilled from real-world infrastructure projects and troubleshooting experiences.
-                        </p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <a href="../../about.html" class="btn">View Profile</a>
-                            <a href="../../projects.html" class="btn">Explore Projects</a>
-                            <a href="../../blog.html" class="btn">Browse All Articles</a>
-                        </div>
-                    </div>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
                 </div>
             </section>
 
@@ -765,6 +770,8 @@ interface Vlan30<br>
 <script src="../../js/script.js?v=2.3.0"></script>
 <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
 
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 
 </html>

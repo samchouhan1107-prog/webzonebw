@@ -22,30 +22,35 @@
     <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
 
     <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": "Network Monitoring and Observability: A Practical Guide",
-        "description": "A practical guide to network monitoring and observability covering metrics, logs, traces, alert design, baselines, dashboards, and incident response.",
-        "url": "https://webzonebw.in/articles/network-monitoring-observability/",
-        "datePublished": "2026-11-01",
-        "dateModified": "2026-11-01",
-        "author": {
-            "@type": "Person",
-            "@id": "https://webzonebw.in/#sameer-chouhan",
-            "url": "https://webzonebw.in/about.html"
-        },
-        "publisher": {
-            "@type": "Organization",
-            "name": "WEBZONEBW",
-            "url": "https://webzonebw.in/",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://webzonebw.in/assets/logo.png"
-            }
-        },
-        "inLanguage": "en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Network Monitoring and Observability: A Practical Guide",
+    "description": "A practical guide to network monitoring and observability covering metrics, logs, traces, alert design, baselines, dashboards, and incident response.",
+    "url": "https://webzonebw.in/articles/network-monitoring-observability/",
+    "datePublished": "2026-11-01",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/network-monitoring-observability/"
     }
+}
     </script>
 
     <script type="application/ld+json">
@@ -61,6 +66,7 @@
     </script>
 
     <!-- Google tag (gtag.js) -->
+    <script src="../../js/consent-bootstrap.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -69,6 +75,10 @@
 
       gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <meta property="article:published_time" content="2026-11-01">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="network monitoring observability">
 </head>
 
 <body>
@@ -126,11 +136,13 @@
                     </nav>
                     <h1>Network Monitoring and Observability</h1>
                     <p class="header-subtitle">Turn network signals into faster, calmer incident response</p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
                 </div>
             </header>
 
-            <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
-                <section class="featured-card" style="margin-bottom: 30px;">
+            <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to network monitoring and observability covering metrics, logs, traces, alert design, baselines, dashboards, and incident response.</p></div>
+                <section class="featured-card article-section" style="margin-bottom: 30px;">
                     <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; color: var(--text-muted);">
                         <span>📅 Published: <time datetime="2026-11-01">November 1, 2026</time></span>
                         <span>⏱️ Read time: 8 min</span>
@@ -138,13 +150,13 @@
                     </div>
                 </section>
 
-                <section class="quick-info" style="margin-bottom: 30px;">
+                <section class="quick-info article-section" style="margin-bottom: 30px;">
                     <h2>Why monitoring is more than uptime</h2>
                     <p>Monitoring tells you that a device or service is responding. Observability helps you understand why a user experience is degrading and where the failure is occurring. A useful practice connects both views: device health, traffic behaviour, application symptoms, and the timeline of an incident.</p>
                     <p>The goal is not to collect every possible metric. The goal is to collect the right signals, establish a normal baseline, and make the next operational decision obvious.</p>
                 </section>
 
-                <section class="featured-card" style="margin-bottom: 30px;">
+                <section class="featured-card article-section" style="margin-bottom: 30px;">
                     <h2>1. Build the telemetry foundation</h2>
                     <p>Start with a consistent inventory of routers, switches, firewalls, wireless controllers, links, servers, and critical services. Assign ownership and record which dependencies matter to each business service.</p>
                     <ul>
@@ -155,13 +167,13 @@
                     </ul>
                 </section>
 
-                <section class="quick-info" style="margin-bottom: 30px;">
+                <section class="quick-info article-section" style="margin-bottom: 30px;">
                     <h2>2. Establish baselines before writing alerts</h2>
                     <p>Measure normal behaviour across business hours, overnight periods, backups, patch windows, and seasonal peaks. A baseline turns a raw threshold into useful context: 80% link utilization may be normal for a core uplink but abnormal for a small branch circuit.</p>
                     <p>Track latency, loss, jitter, utilization, error rates, authentication failures, and service response time. Keep enough history to compare the current incident with previous healthy periods.</p>
                 </section>
 
-                <section class="featured-card" style="margin-bottom: 30px;">
+                <section class="featured-card article-section" style="margin-bottom: 30px;">
                     <h2>3. Design alerts people can act on</h2>
                     <p>An alert should identify the affected service, explain the observed symptom, show when it started, and point to the first diagnostic step. Group related device alerts so one failed uplink does not create hundreds of duplicate pages.</p>
                     <ul>
@@ -171,18 +183,18 @@
                     </ul>
                 </section>
 
-                <section class="quick-info" style="margin-bottom: 30px;">
+                <section class="quick-info article-section" style="margin-bottom: 30px;">
                     <h2>4. Use dashboards for decisions</h2>
                     <p>Create separate views for executives, service owners, and responders. A service dashboard should show user impact and dependencies. A network dashboard should show path health, interface capacity, errors, routing state, and recent changes. Avoid dashboards that are visually impressive but do not answer a question.</p>
                 </section>
 
-                <section class="featured-card" style="margin-bottom: 30px;">
+                <section class="featured-card article-section" style="margin-bottom: 30px;">
                     <h2>5. Connect observability to incident response</h2>
                     <p>When an alert fires, verify scope, identify the first failing dependency, check recent changes, and communicate the current impact. After recovery, record the timeline, contributing factors, detection quality, and follow-up actions.</p>
                     <p>Protect monitoring systems with least-privilege access, encrypted transport, retained audit logs, and tested backup and recovery procedures. Observability data can contain sensitive topology and identity information.</p>
                 </section>
 
-                <section class="quick-info" style="margin-bottom: 30px;">
+                <section class="quick-info article-section" style="margin-bottom: 30px;">
                     <h2>Practical starting checklist</h2>
                     <ol>
                         <li>Inventory critical network paths and their owners.</li>
@@ -194,12 +206,22 @@
                     </ol>
                 </section>
 
-                <section class="featured-card">
+                <section class="featured-card article-section">
                     <h2>Conclusion</h2>
                     <p>Effective network observability is an operational discipline, not just a monitoring product. Start with the services users depend on, collect the signals that explain their health, and continuously improve the path from detection to resolution.</p>
                     <a href="../../blog.html" class="btn">← Browse all articles</a>
                 </section>
-            </article>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
+                </div>
+            </section>
+        </article>
 
             <footer class="site-footer">
                 <div class="footer-content">
@@ -216,6 +238,8 @@
 
     <script src="../../js/script.js?v=2.3.0"></script>
     <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 
 </html>

@@ -47,32 +47,37 @@
 
     <!-- Structured Data -->
     <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "@id": "https://webzonebw.in/articles/hardware-troubleshooting/#article",
-        "headline": "Hardware Troubleshooting: Systematic Diagnostics & Recovery",
-        "description": "A practical guide to systematic hardware troubleshooting, component diagnostics, and system recovery for IT professionals.",
-        "url": "https://webzonebw.in/articles/hardware-troubleshooting/",
-        "datePublished": "2026-09-15",
-        "dateModified": "2026-09-15",
-        "author": {
-            "@type": "Person",
-            "@id": "https://webzonebw.in/#sameer-chouhan",
-            "url": "https://webzonebw.in/about.html"
-        },
-        "publisher": {
-            "@type": "Organization",
-            "@id": "https://webzonebw.in/#organization",
-            "name": "WEBZONEBW",
-            "url": "https://webzonebw.in/",
-            "logo": {
-                "@type": "ImageObject",
-                "url": "https://webzonebw.in/assets/logo.png"
-            }
-        },
-        "inLanguage": "en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://webzonebw.in/articles/hardware-troubleshooting/#article",
+    "headline": "Hardware Troubleshooting: Systematic Diagnostics & Recovery",
+    "description": "A practical guide to systematic hardware troubleshooting, component diagnostics, and system recovery for IT professionals.",
+    "url": "https://webzonebw.in/articles/hardware-troubleshooting/",
+    "datePublished": "2026-09-15",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "@id": "https://webzonebw.in/#organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/hardware-troubleshooting/"
     }
+}
     </script>
 
     <script type="application/ld+json">
@@ -104,6 +109,7 @@
 
 
     <!-- Google tag (gtag.js) -->
+    <script src="../../js/consent-bootstrap.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -112,6 +118,10 @@
 
       gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <meta property="article:published_time" content="2026-09-15">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="hardware troubleshooting">
 </head>
 
 <body>
@@ -242,14 +252,16 @@
                 <p class="header-subtitle">
                     A systematic approach to diagnosing and resolving hardware failures in enterprise environments
                 </p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
             </div>
         </header>
 
         <!-- Article Container -->
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to systematic hardware troubleshooting, component diagnostics, and system recovery for IT professionals and support technicians.</p></div>
 
             <!-- Meta Banner -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted);">
                     <div>
                         <span>📅 Published: <time datetime="2026-09-15">September 15, 2026</time></span> ·
@@ -264,7 +276,7 @@
             </section>
 
             <!-- Section 1: The Real-World Problem -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>1. When Systems Fail: The IT Professional's Reality</h2>
                 <p>
                     Picture this: a critical workstation in the finance department keeps crashing every afternoon. The user reports "blue screens" and "random shutdowns." Helpdesk tickets pile up, productivity drops, and everyone's frustrated. The pressure mounts to fix it quickly, but random component replacement is expensive and often wrong.
@@ -289,7 +301,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
 
 
             <!-- Section 2: Understanding the Problem -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>2. Reading the Symptoms: What Your Hardware Telling You</h2>
                 <p>
                     Hardware failures rarely announce themselves clearly. More often, they manifest as subtle symptoms that can be mistaken for software issues. The first step in effective troubleshooting is learning to read these symptoms correctly and understand what they're trying to tell you.
@@ -299,7 +311,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                     Different symptoms point to different types of hardware failures. Learning to categorize them dramatically improves your diagnostic accuracy:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(56, 189, 248, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-cyan);">Symptom</th>
@@ -329,7 +341,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                                 <td style="padding: 12px 16px;">Test with different USB ports</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> A user reports their computer "runs fine in the morning but crashes every afternoon after lunch." What's the most likely hardware culprit?
@@ -340,7 +352,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 3: The Isolation Process -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>3. Creating a Clean Test Environment</h2>
                 <p>
                     Once you've identified the symptoms, the next step is to isolate the problem. Hardware troubleshooting is like detective work—you need to eliminate variables until only the culprit remains. This process prevents you from replacing good parts and ensures your diagnosis is accurate.
@@ -370,7 +382,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 4: Power and Physical Components -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>4. Power Delivery and Physical Component Inspection</h2>
                 <p>
                     Over 40% of reported hardware issues originate from power problems rather than actual component failure. Before suspecting expensive parts like motherboards or CPUs, always verify the power delivery system is functioning correctly.
@@ -390,7 +402,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                     The PSU is often overlooked but is critical for system stability. Use a multimeter or PSU tester to verify voltage rails are within specifications:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(56, 189, 248, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-cyan);">Voltage Rail</th>
@@ -415,7 +427,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                                 <td style="padding: 12px 16px;">RAM, chipset, PCIe slots</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Checkpoint:</strong> If the +12V rail is reading 11.2V under load, what symptoms would you expect to see?
@@ -426,13 +438,13 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 5: Thermal Management -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>5. Heat, Throttling, and System Stability</h2>
                 <p>
                     Modern processors and GPUs employ sophisticated thermal management. When temperatures exceed safe thresholds, components automatically throttle performance to prevent damage. This protection mechanism often causes the exact symptoms users report as "hardware failure."
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(56, 189, 248, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-cyan);">Component</th>
@@ -461,7 +473,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                                 <td style="padding: 12px 16px; color: var(--brand-red); font-weight: bold;">&gt; 75°C (Performance Loss)</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Preventive Maintenance:</strong> Clean dust from heatsinks and fans every 3-6 months. Reapply thermal paste every 2-3 years. Ensure proper cable management for optimal airflow.
@@ -472,7 +484,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 6: Component-Specific Testing -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>6. Testing Memory and Storage Components</h2>
                 <p>
                     Once you've isolated the problem to specific components, you need targeted testing tools. Memory and storage failures are among the most common hardware issues, and they have distinct diagnostic procedures.
@@ -508,7 +520,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 7: Remote Diagnostics -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>7. Remote Hardware Diagnostics for Enterprise Support</h2>
                 <p>
                     In today's distributed work environments, many hardware diagnostics can be performed remotely before dispatching technicians. This saves time and resources while providing valuable information about the problem.
@@ -536,7 +548,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 8: Resolution and Prevention -->
-            <section class="featured-card" style="margin-bottom: 30px;">
+            <section class="featured-card article-section" style="margin-bottom: 30px;">
                 <h2>8. From Diagnosis to Resolution: The Final Steps</h2>
                 <p>
                     Once you've identified the root cause, the resolution phase begins. This isn't just about fixing the immediate problem—it's about implementing solutions that prevent future occurrences and build organizational knowledge.
@@ -557,7 +569,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                     The best troubleshooting is prevention. Implement these proactive measures:
                 </p>
                 <div style="margin: 20px 0; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
+                    <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden;">
                         <thead>
                             <tr style="background: rgba(56, 189, 248, 0.15); text-align: left;">
                                 <th style="padding: 12px 16px; color: var(--brand-cyan);">Component</th>
@@ -587,7 +599,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
                                 <td style="padding: 12px 16px;">Failure prediction</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
                 <p>
                     <strong>Final Check:</strong> After resolving a hardware issue, what documentation should you create to help prevent similar problems in the future?
@@ -598,7 +610,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Prevention
             </section>
 
             <!-- Section 9: Putting It All Together -->
-            <section class="quick-info" style="margin-bottom: 30px;">
+            <section class="quick-info article-section" style="margin-bottom: 30px;">
                 <h2>9. The Complete Hardware Troubleshooting Journey</h2>
                 <p>
                     We've walked through the entire hardware troubleshooting process: from initial symptom recognition through isolation, testing, resolution, and prevention. This systematic approach transforms hardware troubleshooting from frustrating guesswork into a predictable, repeatable process.
@@ -618,21 +630,14 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Documentati
                 </p>
             </section>
 
-            <!-- Author Bio Section -->
-            <section class="featured-card" style="margin-top: 40px; border-top: 2px solid var(--brand-cyan);">
-                <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
-                    <div style="font-size: 3rem;">👨‍💻</div>
-                    <div>
-                        <h3 style="margin: 0; color: var(--text-heading);">About the Author</h3>
-                        <p style="margin: 5px 0 10px 0; color: var(--text-muted);">
-                            Independently rewritten and technically reviewed hardware troubleshooting guide.
-                        </p>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <a href="../../about.html" class="btn">View Profile</a>
-                            <a href="../../projects.html" class="btn">Explore Projects</a>
-                            <a href="../../blog.html" class="btn">Browse All Articles</a>
-                        </div>
-                    </div>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
                 </div>
             </section>
 
@@ -659,5 +664,7 @@ Symptoms → Isolation → Hypothesis → Testing → Resolution → Documentati
 <script src="../../js/script.js?v=2.3.0"></script>
 <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
 
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 </html>

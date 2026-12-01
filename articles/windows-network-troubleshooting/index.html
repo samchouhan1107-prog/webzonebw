@@ -23,19 +23,37 @@
     <meta name="twitter:description" content="A practical, safe workflow for troubleshooting Windows network connectivity.">
     <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
     <script type="application/ld+json">
-    {
-      "@context":"https://schema.org",
-      "@type":"TechArticle",
-      "@id":"https://webzonebw.in/articles/windows-network-troubleshooting/#article",
-      "headline":"Windows Network Troubleshooting: A Practical Field Guide",
-      "description":"A safe, layer-by-layer Windows network troubleshooting guide with built-in commands for Wi-Fi, DHCP, DNS, routing, ports, and clear escalation notes.",
-      "url":"https://webzonebw.in/articles/windows-network-troubleshooting/",
-      "datePublished":"2026-12-01",
-      "dateModified":"2026-12-01",
-      "author":{"@type":"Person","@id":"https://webzonebw.in/#sameer-chouhan","name":"Sameer Chouhan","url":"https://webzonebw.in/about.html"},
-      "publisher":{"@type":"Organization","@id":"https://webzonebw.in/#organization","name":"WEBZONEBW","url":"https://webzonebw.in/","logo":{"@type":"ImageObject","url":"https://webzonebw.in/assets/logo.png"}},
-      "inLanguage":"en"
+{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": "https://webzonebw.in/articles/windows-network-troubleshooting/#article",
+    "headline": "Windows Network Troubleshooting: A Practical Field Guide",
+    "description": "A safe, layer-by-layer Windows network troubleshooting guide with built-in commands for Wi-Fi, DHCP, DNS, routing, ports, and clear escalation notes.",
+    "url": "https://webzonebw.in/articles/windows-network-troubleshooting/",
+    "datePublished": "2026-12-01",
+    "dateModified": "2026-12-01",
+    "author": {
+        "@type": "Person",
+        "name": "Sameer Chouhan",
+        "url": "https://webzonebw.in/about.html",
+        "@id": "https://webzonebw.in/#sameer-chouhan"
+    },
+    "publisher": {
+        "@type": "Organization",
+        "@id": "https://webzonebw.in/#organization",
+        "name": "WEBZONEBW",
+        "url": "https://webzonebw.in/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://webzonebw.in/assets/logo.png"
+        }
+    },
+    "inLanguage": "en",
+    "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://webzonebw.in/articles/windows-network-troubleshooting/"
     }
+}
     </script>
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
@@ -43,6 +61,18 @@
       {"@type":"ListItem","position":2,"name":"Blog","item":"https://webzonebw.in/blog.html"},
       {"@type":"ListItem","position":3,"name":"Windows Network Troubleshooting","item":"https://webzonebw.in/articles/windows-network-troubleshooting/"}
     ]}
+    </script>
+    <meta property="article:published_time" content="2026-12-01">
+    <meta property="article:modified_time" content="2026-12-01">
+    <meta property="article:author" content="Sameer Chouhan">
+    <meta property="article:section" content="windows network troubleshooting">
+<script src="../../js/consent-bootstrap.js"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-ZFZ54Z2997');
     </script>
 </head>
 <body>
@@ -75,10 +105,12 @@
                 <nav aria-label="Breadcrumb" style="font-size:.85rem;margin-bottom:8px;color:var(--text-muted)"><a href="../../index.html" style="color:var(--brand-cyan);text-decoration:none">Home</a> / <a href="../../blog.html" style="color:var(--brand-cyan);text-decoration:none">Blog</a> / <span style="color:var(--text-secondary)">Windows Network Troubleshooting</span></nav>
                 <h1>Windows Network Troubleshooting: A Practical Field Guide</h1>
                 <p class="header-subtitle">A repeatable workflow for finding where connectivity breaks, using tools already in Windows.</p>
+                <p class="article-byline"><span>By <a href="../../about.html" rel="author">Sameer Chouhan</a></span><span>Updated <time datetime="2026-12-01">December 1, 2026</time></span></p>
             </div>
         </header>
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width:900px;margin:0 auto;padding:20px 0">
-            <section class="featured-card" style="margin-bottom:24px">
+        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width:900px;margin:0 auto;padding:20px 0">
+            <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A safe, layer-by-layer Windows network troubleshooting guide with built-in commands for Wi-Fi, DHCP, DNS, routing, ports, and clear escalation notes.</p></div>
+            <section class="featured-card article-section" style="margin-bottom:24px">
                 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:var(--text-muted);font-size:.9rem">
                     <span>📅 Published <time datetime="2026-12-01">December 1, 2026</time> · ⏱️ 9 min read</span>
                     <span style="background:rgba(14,165,233,.15);color:var(--brand-cyan);padding:4px 10px;border-radius:9999px;font-weight:600">Windows · IT Support · Networking</span>
@@ -86,7 +118,7 @@
                 <p style="margin-bottom:0">Use this guide when a Windows computer cannot reach a local service or the internet. It helps separate Wi-Fi association, IP configuration, gateway, DNS, route, and application-port problems. Run checks in order, record the output, and change one thing at a time.</p>
             </section>
 
-            <section class="quick-info" style="margin-bottom:24px">
+            <section class="quick-info article-section" style="margin-bottom:24px">
                 <h2>Start with scope and impact</h2>
                 <p>Before changing settings, write down the exact symptom, when it began, the affected device and user, the destination that fails, and any recent change such as a move, VPN connection, update, or network maintenance. Check whether the issue affects one application, one device, one network segment, or everyone.</p>
                 <ul>
@@ -98,7 +130,7 @@
                 <p><strong>Safety:</strong> collect evidence before using reset commands. Do not disable endpoint protection or a firewall as a diagnostic shortcut. Avoid publishing command output that contains usernames, internal hostnames, public IPs, or Wi-Fi details.</p>
             </section>
 
-            <section class="featured-card" style="margin-bottom:24px">
+            <section class="featured-card article-section" style="margin-bottom:24px">
                 <h2>1. Check the link and wireless association</h2>
                 <p>Confirm the network adapter is enabled and connected. For Wi-Fi, verify the expected SSID and signal; for Ethernet, check link lights and reseat the cable if appropriate. A connected icon alone does not prove the device has a usable address or route.</p>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>Get-NetAdapter | Format-Table Name, Status, LinkSpeed
@@ -106,7 +138,7 @@ netsh wlan show interfaces</code></pre>
                 <p>Run the PowerShell command in PowerShell. The `netsh` command reports the current wireless interface and connection; it does not reveal the saved Wi-Fi password. If the adapter is disconnected, address that layer before debugging DNS or an application.</p>
             </section>
 
-            <section class="quick-info" style="margin-bottom:24px">
+            <section class="quick-info article-section" style="margin-bottom:24px">
                 <h2>2. Validate the IP address, gateway, and DHCP lease</h2>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>ipconfig /all
 Get-NetIPConfiguration</code></pre>
@@ -117,7 +149,7 @@ ipconfig /renew</code></pre>
                 <p>If the device uses a static address, do not use DHCP release/renew. Validate the address against the network plan and check for a duplicate before changing it.</p>
             </section>
 
-            <section class="featured-card" style="margin-bottom:24px">
+            <section class="featured-card article-section" style="margin-bottom:24px">
                 <h2>3. Test the path in small steps</h2>
                 <p>Test the local TCP/IP stack, then the default gateway, then a known external IP. A failed ping is evidence, not proof of a broken path: firewalls and services can block ICMP.</p>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>ping 127.0.0.1
@@ -127,7 +159,7 @@ tracert 1.1.1.1</code></pre>
                 <p>Replace the gateway placeholder with the value from <code>ipconfig</code>. If the gateway test fails, investigate local Wi-Fi/Ethernet, subnet, VLAN, and gateway availability. If the gateway responds but external access fails, check routing, VPN policy, firewall, and upstream connectivity. A trace that stops at a hop may simply reflect routers that do not answer probes.</p>
             </section>
 
-            <section class="quick-info" style="margin-bottom:24px">
+            <section class="quick-info article-section" style="margin-bottom:24px">
                 <h2>4. Separate DNS from connectivity</h2>
                 <p>When an IP destination works but a hostname does not, test name resolution and compare the result with the expected internal or public record.</p>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>Resolve-DnsName example.com
@@ -136,7 +168,7 @@ ipconfig /displaydns</code></pre>
                 <p>Use a real affected hostname in place of <code>example.com</code>. Internal resources may require corporate DNS or an active VPN; testing them against a public resolver can give the wrong answer. If only one name fails, check the record and suffix search behavior before clearing caches. If a stale local cache is confirmed, <code>ipconfig /flushdns</code> clears it but does not repair a wrong DNS server or missing record.</p>
             </section>
 
-            <section class="featured-card" style="margin-bottom:24px">
+            <section class="featured-card article-section" style="margin-bottom:24px">
                 <h2>5. Test the service and port, not just the host</h2>
                 <p>A server can respond to ping while its web, remote-management, or database service is unavailable. Test the actual destination port when you know it and have authorization to access that service.</p>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>Test-NetConnection server.example.com -Port 443
@@ -144,7 +176,7 @@ Test-NetConnection server.example.com -Port 3389</code></pre>
                 <p><code>TcpTestSucceeded : True</code> means the TCP connection to that host and port succeeded from this device at that time. A false result narrows the problem to name resolution, routing, filtering, or the destination service/listener; it does not identify which one by itself. Use only ports relevant to the reported issue.</p>
             </section>
 
-            <section class="quick-info" style="margin-bottom:24px">
+            <section class="quick-info article-section" style="margin-bottom:24px">
                 <h2>6. Check routes, VPN, proxy, and recent changes</h2>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:14px;border-radius:8px"><code>route print
 Get-VpnConnection
@@ -153,9 +185,9 @@ netsh winhttp show proxy</code></pre>
                 <p>Do not delete routes, remove VPN profiles, or reset Winsock/TCP-IP without understanding the environment and having a recovery path. Managed devices may receive required routes and proxies from policy.</p>
             </section>
 
-            <section class="featured-card" style="margin-bottom:24px;overflow-x:auto">
+            <section class="featured-card article-section" style="margin-bottom:24px;overflow-x:auto">
                 <h2>Quick interpretation table</h2>
-                <table style="width:100%;border-collapse:collapse;min-width:520px">
+                <div class="article-table-scroll" role="region" aria-label="Scrollable article table" tabindex="0"><table style="width:100%;border-collapse:collapse;min-width:520px">
                     <thead><tr style="text-align:left;color:var(--brand-cyan)"><th style="padding:10px">Observation</th><th style="padding:10px">Likely area to inspect</th><th style="padding:10px">Next useful check</th></tr></thead>
                     <tbody>
                         <tr><td style="padding:10px">No link or Wi-Fi association</td><td style="padding:10px">Adapter, cable, access point, credentials</td><td style="padding:10px">Adapter state and SSID/AP status</td></tr>
@@ -164,10 +196,10 @@ netsh winhttp show proxy</code></pre>
                         <tr><td style="padding:10px">IP works; hostname fails</td><td style="padding:10px">DNS server, record, suffix, VPN</td><td style="padding:10px">Resolve-DnsName for affected name</td></tr>
                         <tr><td style="padding:10px">Name resolves; app port fails</td><td style="padding:10px">Firewall, listener, service health</td><td style="padding:10px">Test-NetConnection on required port</td></tr>
                     </tbody>
-                </table>
+                </table></div>
             </section>
 
-            <section class="quick-info" style="margin-bottom:24px">
+            <section class="quick-info article-section" style="margin-bottom:24px">
                 <h2>7. Make the fix measurable and document it</h2>
                 <ol>
                     <li>Capture the symptom, scope, time, adapter, and relevant command results.</li>
@@ -178,10 +210,15 @@ netsh winhttp show proxy</code></pre>
                 <p>For escalation, include the affected user/device and location, start time, exact hostname or service, whether VPN was connected, the IP/gateway/DNS summary, which tests passed or failed, and recent changes. Redact credentials and sensitive network details from screenshots or tickets shared outside the support team.</p>
             </section>
 
-            <section class="featured-card" style="margin-top:32px;border-top:2px solid var(--brand-cyan)">
-                <h2>About this guide</h2>
-                <p>A practical IT support reference by Sameer Chouhan, focused on evidence-led troubleshooting and safe changes.</p>
-                <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="../../about.html" class="btn">View Profile</a><a href="../../projects.html" class="btn">Explore Projects</a><a href="../../blog.html" class="btn">Browse All Articles</a></div>
+            <!-- Standard author section -->
+            <section class="featured-card article-author-card" aria-labelledby="article-author-heading">
+                <div class="article-author-mark" aria-hidden="true">SC</div>
+                <div class="article-author-copy">
+                    <p class="article-intro-label">About the author</p>
+                    <h3 id="article-author-heading">Sameer Chouhan</h3>
+                    <p>Sameer works across IT support, networking, systems integration, technical operations, and web development. He writes practical guides that connect technology concepts to safe, repeatable work.</p>
+                    <div class="article-author-links"><a href="../../about.html" class="btn">About Sameer</a><a href="../../resume.html" class="btn">View Resume</a><a href="../../blog.html" class="btn">More articles</a></div>
+                </div>
             </section>
         </article>
         <footer class="site-footer"><div class="footer-content"><p>© 2026 <strong>WEBZONEBW</strong>. All rights reserved.</p><div class="footer-links"><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a><a href="../../cookie-policy.html">Cookies</a><a href="../../contact.html">Contact</a></div></div></footer>
@@ -189,5 +226,7 @@ netsh winhttp show proxy</code></pre>
 </div>
 <script src="../../js/script.js?v=2.3.0"></script>
 <script defer src="../../js/beatles-playlists.js?v=2.3.0"></script>
+<script defer src="../../js/cookie-utils.js?v=2.4.0"></script>
+<script defer src="../../js/cookie-consent.js?v=2.4.0"></script>
 </body>
 </html>
