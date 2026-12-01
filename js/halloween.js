@@ -3040,9 +3040,11 @@ function initWebZoneERStudio() {
             <div style="text-align: center; padding: 20px;">
               <div style="font-size: 48px; margin-bottom: 16px;">❌</div>
               <p style="margin: 0; color: #ef4444; font-weight: 600;">Payment Failed</p>
-              <p style="margin: 8px 0 0 0; color: #6b7280; font-size: 14px;">${error.message}</p>
+              <p id="paypal-payment-error" style="margin: 8px 0 0 0; color: #6b7280; font-size: 14px;"></p>
             </div>
           `;
+          paypalContainer.querySelector("#paypal-payment-error").textContent =
+            (error && error.message) || "Payment could not be verified. Please try again.";
         });
       },
 
@@ -3348,6 +3350,14 @@ function initWebZoneERStudio() {
       const renderModal = (offerData) => {
         const offer = (offerData && offerData.offer) || { price: "0.99", duration: "24 hours" };
         const refundPolicy = (offerData && offerData.refundPolicy) || "24-hour passes activate immediately upon completion.";
+        const parsedPrice = Number(offer.price);
+        const priceLabel = Number.isFinite(parsedPrice) && parsedPrice >= 0
+          ? parsedPrice.toFixed(2)
+          : "0.99";
+        const parsedDuration = Number(offer.duration);
+        const durationLabel = Number.isFinite(parsedDuration) && parsedDuration > 0
+          ? `${parsedDuration} hours`
+          : "24 hours";
 
         // Create streamlined modal for direct purchase or instant license/promo activation
         const modal = document.createElement("div");
@@ -3393,13 +3403,14 @@ function initWebZoneERStudio() {
                 <div style="display: grid; gap: 8px; font-size: 0.9rem;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span>Price:</span>
-                    <span style="font-weight: 600; font-size: 1.1rem; color: var(--text-heading, #fff);">$${offer.price} USD</span>
+                    <span style="font-weight: 600; font-size: 1.1rem; color: var(--text-heading, #fff);">$${priceLabel} USD</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span>Duration:</span>
-                    <span style="font-weight: 600;">24 hours full access</span>
+                    <span style="font-weight: 600;">${durationLabel} full access</span>
                   </div>
                 </div>
+                <p id="offerRefundPolicy" style="font-size: 0.8rem; color: var(--text-muted, #94a3b8); margin: 12px 0 0;"></p>
               </div>
 
               <div id="offerProcessing" class="processing-state" style="display: none;">
@@ -3429,12 +3440,13 @@ function initWebZoneERStudio() {
             <div class="modal-actions" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end;">
               <button type="button" class="btn btn-secondary" id="offerCancelBtn">Cancel</button>
               <button type="button" class="btn btn-secondary" id="offerLifetimeBtn" style="color: var(--brand-cyan, #06b6d4);">Lifetime License ($5.99)</button>
-              <button type="button" class="btn btn-primary" id="offerPurchaseBtn">Get 24h Pass ($${offer.price})</button>
+              <button type="button" class="btn btn-primary" id="offerPurchaseBtn">Get ${durationLabel} Pass ($${priceLabel})</button>
             </div>
           </div>
         `;
 
         document.body.appendChild(modal);
+        modal.querySelector("#offerRefundPolicy").textContent = refundPolicy;
 
         // Event listeners
         const close = () => {

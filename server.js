@@ -93,13 +93,18 @@ function enhancedRateLimiter(req, res, next) {
             limit: SECURITY_CONFIG.rateLimit.maxRequests
         });
     }
+
+    // Record accepted requests so subsequent requests can actually hit the
+    // limits. Both maps are initialized by getRecentRequests above.
+    ipCounts.get(ip).push(now);
+    requestCounts.get(ip).push(now);
     
     // Set rate limit headers
     res.setHeader("X-RateLimit-Limit", SECURITY_CONFIG.rateLimit.maxRequests);
-    res.setHeader("X-RateLimit-Remaining", Math.max(0, SECURITY_CONFIG.rateLimit.maxRequests - requestCount));
+    res.setHeader("X-RateLimit-Remaining", Math.max(0, SECURITY_CONFIG.rateLimit.maxRequests - requestCount - 1));
     res.setHeader("X-RateLimit-Reset", new Date(now + windowMs).toISOString());
     res.setHeader("X-RateLimit-IP-Limit", SECURITY_CONFIG.rateLimit.maxRequestsPerIP);
-    res.setHeader("X-RateLimit-IP-Remaining", Math.max(0, SECURITY_CONFIG.rateLimit.maxRequestsPerIP - ipRequestCount));
+    res.setHeader("X-RateLimit-IP-Remaining", Math.max(0, SECURITY_CONFIG.rateLimit.maxRequestsPerIP - ipRequestCount - 1));
     
     next();
 }
@@ -242,30 +247,30 @@ app.use((req, res, next) => {
     try {
         // Validate and sanitize body parameters (shared helper from ./validate)
         if (req.body) {
-            Object.keys(req.body).forEach(key => {
-                if (typeof req.body[key] === 'string') {
+            for (const [key, value] of Object.entries(req.body)) {
+                if (typeof value === 'string') {
                     try {
-                        validateRequestInput(req.body[key], `body.${key}`);
+                        validateRequestInput(value, `body.${key}`);
                     } catch (error) {
-                        return createErrorResponse(res, 400, 'INVALID_INPUT', 
+                        return createErrorResponse(res, 400, 'INVALID_INPUT',
                             `Invalid input in ${key}: ${error.message}`);
                     }
                 }
-            });
+            }
         }
 
         // Validate and sanitize query parameters
         if (req.query) {
-            Object.keys(req.query).forEach(key => {
-                if (typeof req.query[key] === 'string') {
+            for (const [key, value] of Object.entries(req.query)) {
+                if (typeof value === 'string') {
                     try {
-                        validateRequestInput(req.query[key], `query.${key}`);
+                        validateRequestInput(value, `query.${key}`);
                     } catch (error) {
-                        return createErrorResponse(res, 400, 'INVALID_INPUT', 
+                        return createErrorResponse(res, 400, 'INVALID_INPUT',
                             `Invalid input in ${key}: ${error.message}`);
                     }
                 }
-            });
+            }
         }
 
         // Enhanced email validation for specific endpoints
@@ -434,9 +439,9 @@ app.use((req, res, next) => {
 
     // Prevent SQL injection patterns
     const sqlInjectionPatterns = [
-        /\b(union|select|insert|update|delete|drop|create|alter|exec|execute)\b/gi,
-        /\b(or|and)\s+\d+\s*=/gi,
-        /\b(\-\-|\#|\/\*|\*\/)\b/gi
+        /\b(union|select|insert|update|delete|drop|create|alter|exec|execute)\b/i,
+        /\b(or|and)\s+\d+\s*=/i,
+        /\b(\-\-|\#|\/\*|\*\/)\b/i
     ];
 
     const checkForSqlInjection = (value) => {
@@ -635,10 +640,6 @@ function getSessionStats() {
 
 // Apply enhanced rate limiting to all API routes
 app.use("/api", enhancedRateLimiter);
-
-// Additional rate limiting for sensitive endpoints
-app.use("/api/paypal", enhancedRateLimiter);
-app.use("/api/login", enhancedRateLimiter);
 
 /* ============================================================
  * USER AUTHENTICATION ENDPOINTS

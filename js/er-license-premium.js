@@ -38,6 +38,18 @@ function fetchJSON(url, options) {
   });
 }
 
+function escapeHTML(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[character];
+  });
+}
+
 (function () {
   "use strict";
 
@@ -495,8 +507,8 @@ function fetchJSON(url, options) {
         '<div style="font-size:3rem; margin-bottom:12px;">💎</div>' +
         '<h3>Your Premium License is Active</h3>' +
         '<p style="color:var(--text-muted); margin-bottom:16px;">You have unrestricted lifetime access to all VR scenes, 3D body pose tracking, and creative effects.</p>' +
-        (state.licenseKey ? '<div class="license-key-display">' + state.licenseKey + '</div>' : '<div class="license-key-display">🎃 Promotional Access Active</div>') +
-        (state.email ? '<p style="font-size:0.9rem; color:var(--text-muted); margin-top:8px;">Bound to: <strong>' + state.email + '</strong></p>' : '') +
+        (state.licenseKey ? '<div class="license-key-display">' + escapeHTML(state.licenseKey) + '</div>' : '<div class="license-key-display">🎃 Promotional Access Active</div>') +
+        (state.email ? '<p style="font-size:0.9rem; color:var(--text-muted); margin-top:8px;">Bound to: <strong>' + escapeHTML(state.email) + '</strong></p>' : '') +
         '</div>' +
         '</div>' +
         '<div class="modal-actions" style="flex-direction:row; justify-content:center; gap:12px;">' +
@@ -561,7 +573,7 @@ function fetchJSON(url, options) {
       '</div>' +
       '<div class="co-step-body">' +
       '<div class="email-input-group">' +
-      '<input type="email" id="licEmail" class="email-input" placeholder="you@example.com" autocomplete="email" required value="' + initialEmail + '" aria-describedby="email-help email-error">' +
+      '<input type="email" id="licEmail" class="email-input" placeholder="you@example.com" autocomplete="email" required value="' + escapeHTML(initialEmail) + '" aria-describedby="email-help email-error">' +
       '<p id="email-help" class="email-help">Your license key will be delivered to this email address</p>' +
       '<p id="email-error" class="email-error" style="display: none;"></p>' +
       '</div>' +
