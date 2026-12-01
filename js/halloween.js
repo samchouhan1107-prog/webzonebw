@@ -586,17 +586,26 @@ function initWebZoneERStudio() {
 
   // Flip camera
   async function flipCamera() {
-    if (mediaStream) {
-      // Stop current stream
-      mediaStream.getTracks().forEach(track => track.stop());
-      mediaStream = null;
-    }
-    
-    // Toggle facing mode
     isFacingUser = !isFacingUser;
-    
-    // Restart camera with new facing mode
+    erStoreCameraPreferences();
+    erSyncCameraFacingLabel();
+
+    if (!mediaStream) {
+      showSwipeToast("🔄", `${isFacingUser ? "Front" : "Back"} camera selected`);
+      return;
+    }
+
+    mediaStream.getTracks().forEach((track) => track.stop());
+    mediaStream = null;
     await initCamera();
+  }
+
+  function erSyncCameraFacingLabel() {
+    const label = isFacingUser ? "Switch to back camera" : "Switch to front camera";
+    [flipBtn, flipBtnFloating].filter(Boolean).forEach((button) => {
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+    });
   }
 
   function createSnapshotBlob(sourceCanvas) {
@@ -1276,6 +1285,7 @@ function initWebZoneERStudio() {
       isAutoHdEnabled = !isAutoHdEnabled;
 
       autoHdBtn.classList.toggle("active", isAutoHdEnabled);
+      erStoreCameraPreferences();
     });
   }
 
@@ -1284,6 +1294,7 @@ function initWebZoneERStudio() {
       isDenoiseEnabled = !isDenoiseEnabled;
 
       denoiseBtn.classList.toggle("active", isDenoiseEnabled);
+      erStoreCameraPreferences();
     });
   }
 
@@ -1292,6 +1303,7 @@ function initWebZoneERStudio() {
       isStudioLightEnabled = !isStudioLightEnabled;
 
       studioLightBtn.classList.toggle("active", isStudioLightEnabled);
+      erStoreCameraPreferences();
     });
   }
 
@@ -2088,7 +2100,12 @@ function initWebZoneERStudio() {
     animationEnabled: true,  // animation ON/OFF (freezes fx time)
     backgroundEnabled: true, // environment layers ON/OFF
     strength: 1.0,           // 0 → 1, scales env/atmosphere/effect intensity
-    selectedFilter: "cartoon"
+    selectedFilter: "cartoon",
+    faceTrackingEnabled: true,
+    studioLightEnabled: true,
+    autoHdEnabled: true,
+    denoiseEnabled: true,
+    cameraFacingUser: true
   };
 
   function erLoadStudioState() {
@@ -2103,6 +2120,11 @@ function initWebZoneERStudio() {
           studioState.strength = Math.max(0, Math.min(1, savedStrength));
         }
         studioState.selectedFilter = typeof saved.selectedFilter === "string" ? saved.selectedFilter : "cartoon";
+        studioState.faceTrackingEnabled = saved.faceTrackingEnabled !== false;
+        studioState.studioLightEnabled = saved.studioLightEnabled !== false;
+        studioState.autoHdEnabled = saved.autoHdEnabled !== false;
+        studioState.denoiseEnabled = saved.denoiseEnabled !== false;
+        studioState.cameraFacingUser = saved.cameraFacingUser !== false;
       }
     } catch (e) { /* storage unavailable */ }
   }
@@ -2111,6 +2133,15 @@ function initWebZoneERStudio() {
     try {
       localStorage.setItem("webzonebw-er-studio-state", JSON.stringify(studioState));
     } catch (e) { /* storage unavailable */ }
+  }
+
+  function erStoreCameraPreferences() {
+    studioState.faceTrackingEnabled = isFaceTrackingEnabled;
+    studioState.studioLightEnabled = isStudioLightEnabled;
+    studioState.autoHdEnabled = isAutoHdEnabled;
+    studioState.denoiseEnabled = isDenoiseEnabled;
+    studioState.cameraFacingUser = isFacingUser;
+    erSaveStudioState();
   }
 
   function erSetStrength(v) {
@@ -2519,6 +2550,21 @@ function initWebZoneERStudio() {
   // ==========================================================
 
   erLoadStudioState();
+  isFaceTrackingEnabled = studioState.faceTrackingEnabled;
+  isStudioLightEnabled = studioState.studioLightEnabled;
+  isAutoHdEnabled = studioState.autoHdEnabled;
+  isDenoiseEnabled = studioState.denoiseEnabled;
+  isFacingUser = studioState.cameraFacingUser;
+  erSyncCameraFacingLabel();
+  [
+    [autoHdBtn, isAutoHdEnabled],
+    [autoHdBtnFloating, isAutoHdEnabled],
+    [denoiseBtn, isDenoiseEnabled],
+    [studioLightBtn, isStudioLightEnabled],
+    [studioLightBtnFloating, isStudioLightEnabled],
+  ].forEach(([button, enabled]) => {
+    if (button) button.classList.toggle("active", enabled);
+  });
   if (studioState.selectedFilter && studioState.selectedFilter !== "cartoon") {
     setTimeout(() => {
       const savedConfig = allFilterConfigs.find(
@@ -2596,7 +2642,14 @@ function initWebZoneERStudio() {
     if (rB && rB.dataset.erBound !== "1") {
       rB.dataset.erBound = "1";
       rB.addEventListener("click", () => {
-        studioState = { effectEnabled: true, animationEnabled: true, backgroundEnabled: true, strength: 1.0, selectedFilter: "cartoon" };
+        studioState = {
+          ...studioState,
+          effectEnabled: true,
+          animationEnabled: true,
+          backgroundEnabled: true,
+          strength: 1.0,
+          selectedFilter: "cartoon"
+        };
         erSaveStudioState();
         teardownStudioEnvironment();
         selectFilter("cartoon");
@@ -3347,7 +3400,10 @@ function initWebZoneERStudio() {
       if (isSelected) {
         card.classList.add("active");
 
-        if (!isElementInViewport(card)) {
+        if (
+          !document.body.classList.contains("er-camera-focus-mode") &&
+          !isElementInViewport(card)
+        ) {
           card.scrollIntoView({
             behavior: scrollBehavior,
             block: "nearest",
@@ -4253,12 +4309,14 @@ function initWebZoneERStudio() {
   const flashLightBtn = document.getElementById("flashLightBtn");
 
   if (flashLightBtn) {
+    flashLightBtn.classList.toggle("active", isStudioLightEnabled);
     flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
     flashLightBtn.addEventListener("click", () => {
       isStudioLightEnabled = !isStudioLightEnabled;
 
       flashLightBtn.classList.toggle("active", isStudioLightEnabled);
       flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
+      erStoreCameraPreferences();
 
       showSwipeToast(
         "⚡",
@@ -4293,6 +4351,7 @@ function initWebZoneERStudio() {
     button.addEventListener("click", () => {
       isFaceTrackingEnabled = !isFaceTrackingEnabled;
       syncFaceTrackingButtons();
+      erStoreCameraPreferences();
 
       if (!isFaceTrackingEnabled) {
         isFaceDetected = false;
@@ -5405,11 +5464,7 @@ function initWebZoneERStudio() {
 
   if (flipBtn) {
     flipBtn.addEventListener("click", async () => {
-      isFacingUser = !isFacingUser;
-
-      if (!isDemoMode && mediaStream) {
-        await startCamera();
-      }
+      await flipCamera();
     });
   }
 

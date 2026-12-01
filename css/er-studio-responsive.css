@@ -631,6 +631,101 @@
         overscroll-behavior: none;
     }
 
+    .er-studio-body.er-lenses-focus-mode {
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .er-top-header,
+    .er-studio-body.er-lenses-focus-mode .er-camera-card {
+        display: none !important;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .er-main-content {
+        width: 100%;
+        min-height: 100dvh;
+        padding: 0;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .er-workspace-grid {
+        display: block;
+        min-height: 100dvh;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #effectsPanel {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top));
+        right: 10px;
+        bottom: calc(86px + env(safe-area-inset-bottom));
+        left: 10px;
+        z-index: 1190;
+        display: flex !important;
+        width: auto;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        padding: 12px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        border-radius: 16px;
+        transform: none;
+        visibility: visible;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #effectsPanel > * {
+        flex: 0 0 auto;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #smartCategoryPills {
+        min-height: 56px;
+        flex-wrap: nowrap;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #smartCategoryPills .smart-cat-btn {
+        min-height: 44px;
+        flex: 0 0 auto;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #smartCategoryPills + .er-filter-section-heading,
+    .er-studio-body.er-lenses-focus-mode #smartCategoryPills + .er-filter-section-heading + .effects-category-pills {
+        display: none !important;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .er-legacy-category-heading {
+        display: none !important;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .er-quick-actions {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .quick-actions-grid {
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .quick-action-btn.er-install-app-btn {
+        min-height: 44px;
+    }
+
+    .er-studio-body.er-lenses-focus-mode #effectsCardGrid {
+        display: block;
+    }
+
+    .er-studio-body.er-lenses-focus-mode .effects-card-grid {
+        max-height: none;
+        overflow: visible;
+    }
+
     .er-studio-body.er-camera-focus-mode .er-camera-card {
         transform: none !important;
         transition: none;
@@ -663,7 +758,7 @@
         display: grid;
         grid-template-columns: 48px 1fr 48px;
         align-items: center;
-        padding: 12px 14px;
+        padding: 12px max(14px, calc(env(safe-area-inset-right) + 8px)) 12px max(14px, calc(env(safe-area-inset-left) + 8px));
         pointer-events: none;
     }
 
@@ -710,9 +805,11 @@
     .er-studio-body.er-camera-focus-mode .mobile-controls-panel {
         position: fixed;
         top: 50%;
+        bottom: auto;
         left: max(8px, env(safe-area-inset-left));
         z-index: 1102;
         width: auto;
+        height: auto;
         height: auto;
         min-height: 0;
         margin: 0;
@@ -762,7 +859,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 36px;
+        padding: 0 max(24px, calc(env(safe-area-inset-right) + 16px)) 0 max(24px, calc(env(safe-area-inset-left) + 16px));
         pointer-events: none;
     }
 
@@ -921,5 +1018,14 @@
     body.er-studio-body.er-camera-focus-mode #webzonebw-cookie-banner .wbc-desc {
         font-size: 12px;
         line-height: 1.4;
+    }
+}
+
+@media (max-width: 360px) {
+    .er-studio-body.er-camera-focus-mode #cameraStageStartBtn {
+        width: 176px;
+        min-width: 176px;
+        padding-right: 10px;
+        padding-left: 10px;
     }
 }

@@ -99,10 +99,20 @@
       enabled && cameraFocusMedia.matches,
     );
   };
+  const setLensFocusMode = (enabled) => {
+    document.body.classList.toggle(
+      "er-lenses-focus-mode",
+      enabled && cameraFocusMedia.matches,
+    );
+  };
   const initialCameraButton = navButtons.find((button) => button.dataset.erNav === "camera");
+  const initialLensButton = navButtons.find((button) => button.dataset.erNav === "lenses");
 
   if (initialCameraButton?.getAttribute("aria-current") === "page") {
     setCameraFocusMode(true);
+  }
+  if (initialLensButton?.getAttribute("aria-current") === "page") {
+    setLensFocusMode(true);
   }
 
   document.getElementById("exitMobileCameraBtn")?.addEventListener("click", () => {
@@ -118,10 +128,11 @@
     navButtons.find((button) => button.dataset.erNav === "gallery")?.click();
   });
   window.addEventListener("resize", () => {
-    const cameraIsActive = navButtons.some(
-      (button) => button.dataset.erNav === "camera" && button.getAttribute("aria-current") === "page",
-    );
+    const activeDestination = navButtons.find((button) => button.getAttribute("aria-current") === "page")?.dataset.erNav;
+    const cameraIsActive = activeDestination === "camera";
+    const lensesAreActive = activeDestination === "lenses";
     setCameraFocusMode(cameraIsActive);
+    setLensFocusMode(lensesAreActive);
   });
 
   navButtons.forEach((button) => {
@@ -133,14 +144,20 @@
 
       const destination = button.dataset.erNav;
       setCameraFocusMode(destination === "camera");
+      setLensFocusMode(destination === "lenses");
       if (destination === "camera") {
         if (!cameraFocusMedia.matches) {
           const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           document.getElementById("cameraViewport")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
         }
       } else if (destination === "lenses") {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document.getElementById("effectsPanel")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        if (cameraFocusMedia.matches) {
+          const effectsPanel = document.getElementById("effectsPanel");
+          if (effectsPanel) effectsPanel.scrollTop = 0;
+        } else {
+          const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          document.getElementById("effectsPanel")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        }
       } else if (destination === "gallery") {
         if (window.WEBZONEBW_GALLERY) {
           window.WEBZONEBW_GALLERY.open(button).catch((error) => {
@@ -154,5 +171,20 @@
         window.WEBZONEBW_LICENSE?.openCheckout();
       }
     });
+  });
+
+  const cameraNavigation = navButtons.find((button) => button.dataset.erNav === "camera");
+  const returnToCamera = () => {
+    if (cameraFocusMedia.matches) cameraNavigation?.click();
+  };
+
+  document.getElementById("backToCameraBtn")?.addEventListener("click", returnToCamera);
+  document.getElementById("closeEffectsPanelBtn")?.addEventListener("click", returnToCamera);
+
+  document.getElementById("effectsPanel")?.addEventListener("click", (event) => {
+    if (!cameraFocusMedia.matches || !(event.target instanceof Element)) return;
+    const card = event.target.closest(".effect-card[data-filter]");
+    if (!card || (card.dataset.premium === "true" && card.classList.contains("is-locked"))) return;
+    window.setTimeout(() => cameraNavigation?.click(), 0);
   });
 })();

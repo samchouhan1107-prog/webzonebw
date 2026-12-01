@@ -323,24 +323,15 @@
             const category = prefix === 'smart-cat' ? tab.dataset.smartCat : tab.dataset.cat;
             
             // Elite interaction with performance optimization
-            const clickHandler = (e) => {
-                e.preventDefault();
+            const clickHandler = () => {
                 this.switchEliteTab(category, prefix, tab);
-            };
-
-            const keyHandler = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.switchEliteTab(category, prefix, tab);
-                }
             };
 
             // Add with passive listeners for performance
             tab.addEventListener('click', clickHandler, { passive: true });
-            tab.addEventListener('keydown', keyHandler, { passive: true });
 
             // Store handlers for cleanup
-            tab._eliteHandlers = { click: clickHandler, key: keyHandler };
+            tab._eliteHandlers = { click: clickHandler };
         }
 
         switchEliteTab(category, prefix, tabElement) {
@@ -557,22 +548,13 @@
         setupPremiumLensInteraction(lens) {
             const filter = lens.dataset.filter;
             
-            const clickHandler = (e) => {
-                e.preventDefault();
+            const clickHandler = () => {
                 this.applyPremiumLensFilter(filter, lens);
             };
 
-            const keyHandler = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.applyPremiumLensFilter(filter, lens);
-                }
-            };
-
             lens.addEventListener('click', clickHandler, { passive: true });
-            lens.addEventListener('keydown', keyHandler, { passive: true });
 
-            lens._eliteHandlers = { click: clickHandler, key: keyHandler };
+            lens._eliteHandlers = { click: clickHandler };
         }
 
         applyPremiumLensFilter(filter, lens) {
@@ -644,22 +626,13 @@
             const filter = card.dataset.filter;
             const category = card.dataset.cat;
             
-            const clickHandler = (e) => {
-                e.preventDefault();
+            const clickHandler = () => {
                 this.applyStarEffectFilter(filter, category, card);
             };
 
-            const keyHandler = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.applyStarEffectFilter(filter, category, card);
-                }
-            };
-
             card.addEventListener('click', clickHandler, { passive: true });
-            card.addEventListener('keydown', keyHandler, { passive: true });
 
-            card._eliteHandlers = { click: clickHandler, key: keyHandler };
+            card._eliteHandlers = { click: clickHandler };
         }
 
         applyStarEffectFilter(filter, category, card) {

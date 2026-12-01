@@ -110,12 +110,6 @@
             }, { passive: true });
 
             // Keyboard accessibility
-            tab.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.switchTab(category, prefix);
-                }
-            }, { passive: true });
         }
 
         setupLensInteraction(lens) {
@@ -125,12 +119,6 @@
                 this.applyLensFilter(filter, lens);
             }, { passive: true });
 
-            lens.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.applyLensFilter(filter, lens);
-                }
-            }, { passive: true });
         }
 
         setupEffectCardInteraction(card) {
@@ -141,12 +129,6 @@
                 this.applyEffectFilter(filter, category, card);
             }, { passive: true });
 
-            card.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    this.applyEffectFilter(filter, category, card);
-                }
-            }, { passive: true });
         }
 
         switchTab(category, prefix) {
