@@ -251,3 +251,233 @@
         padding-inline: 9px;
     }
 }
+
+@media (min-width: 861px) {
+    .er-studio-body .er-workspace-grid {
+        grid-template-columns: minmax(0, 1.65fr) minmax(300px, .8fr);
+    }
+}
+
+@media (min-width: 861px) and (max-width: 1024px) {
+    .er-studio-body .er-workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.er-studio-body .camera-viewport-frame {
+    position: relative;
+    isolation: isolate;
+    background:
+        radial-gradient(ellipse at 50% 40%, rgba(244, 115, 43, .2), transparent 42%),
+        radial-gradient(ellipse at 18% 82%, rgba(78, 205, 196, .1), transparent 38%),
+        linear-gradient(145deg, #11100f 0%, #090807 58%, #10131b 100%);
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"]::before {
+    position: absolute;
+    z-index: 1;
+    inset: 12px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 10px;
+    box-shadow: inset 0 0 36px rgba(255, 255, 255, .025);
+    content: "";
+    pointer-events: none;
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"]::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px);
+    background-size: 34px 34px;
+    content: "";
+    mask-image: radial-gradient(ellipse at center, #000 10%, transparent 76%);
+    pointer-events: none;
+}
+
+.er-studio-body .camera-stage-welcome {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding: 44px clamp(14px, 3vw, 28px) 14px;
+    text-align: center;
+    transition: opacity .2s ease, visibility .2s ease;
+}
+
+.er-studio-body .camera-stage-topline {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    left: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #d7cbc1;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .1em;
+}
+
+.er-studio-body .camera-stage-status,
+.er-studio-body .camera-stage-lens-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 999px;
+    background: rgba(8, 8, 9, .56);
+}
+
+.er-studio-body .camera-stage-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #d2a27d;
+    box-shadow: 0 0 10px rgba(210, 162, 125, .65);
+}
+
+.er-studio-body .camera-stage-content {
+    width: min(100%, 340px);
+    transform: translateY(-20px);
+}
+
+.er-studio-body .camera-stage-mark {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 9px;
+    place-items: center;
+    border: 1px solid rgba(255, 174, 112, .48);
+    border-radius: 19px;
+    background: linear-gradient(145deg, rgba(244, 115, 43, .22), rgba(78, 205, 196, .1));
+    box-shadow: 0 0 38px rgba(244, 115, 43, .18), inset 0 0 22px rgba(255, 255, 255, .06);
+    color: #ffb078;
+    font-size: 23px;
+}
+
+.er-studio-body .camera-stage-content h2 {
+    margin: 0;
+    color: #fff8f1;
+    font-size: clamp(22px, 2.4vw, 27px);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.12;
+}
+
+.er-studio-body .camera-stage-description {
+    max-width: 310px;
+    margin: 8px auto 12px;
+    color: rgba(255, 248, 241, .72);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.er-studio-body .camera-stage-start {
+    display: inline-flex;
+    min-width: 190px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border: 1px solid rgba(255, 184, 137, .55);
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f07935, #cb4e1b);
+    box-shadow: 0 8px 26px rgba(211, 82, 25, .28);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+
+.er-studio-body .camera-stage-start:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(211, 82, 25, .38);
+    filter: brightness(1.08);
+}
+
+.er-studio-body .camera-stage-start:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+.er-studio-body .camera-stage-arrow {
+    margin-left: 4px;
+    font-size: 17px;
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="live"] .camera-stage-welcome,
+.er-studio-body .camera-viewport-frame[data-camera-stage="preview"] .camera-stage-welcome {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-corner-btn,
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .mobile-face-telemetry-bar,
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-zoom-badge,
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-floating-vertical-stack,
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .mobile-controls-panel {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] ~ .er-action-controls #capturePhotoBtn {
+    display: none;
+}
+
+@media (max-width: 560px) {
+    .er-studio-body .camera-stage-welcome {
+        padding: 48px 14px 18px;
+    }
+
+    .er-studio-body .camera-stage-content {
+        transform: translateY(-4px);
+    }
+
+    .er-studio-body .camera-stage-topline {
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        font-size: 9px;
+    }
+
+    .er-studio-body .camera-stage-status,
+    .er-studio-body .camera-stage-lens-count {
+        padding: 6px 8px;
+    }
+
+    .er-studio-body .camera-stage-mark {
+        width: 42px;
+        height: 42px;
+        margin-bottom: 8px;
+        border-radius: 15px;
+        font-size: 21px;
+    }
+
+    .er-studio-body .camera-stage-description {
+        margin: 7px auto 10px;
+        font-size: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-studio-body .camera-stage-welcome,
+    .er-studio-body .camera-stage-start {
+        transition: none;
+    }
+
+    .er-studio-body .camera-stage-start:hover {
+        transform: none;
+    }
+}

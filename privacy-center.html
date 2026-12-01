@@ -13,17 +13,7 @@
     <script src="js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="css/style.css?v=2.4.0">
     <link rel="stylesheet" href="css/responsive.css?v=2.3.0">
-    <style>
-        .privacy-controls { display: grid; gap: 12px; }
-        .privacy-choice { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px; border: 1px solid rgba(148,163,184,.2); border-radius: 10px; }
-        .privacy-choice small { display: block; color: #94a3b8; margin-top: 4px; }
-        .privacy-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-        .privacy-actions button { padding: 10px 16px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-weight: 600; }
-        .privacy-actions .primary { background: #38bdf8; color: #030712; }
-        .privacy-actions .secondary { background: transparent; color: #cbd5e1; border-color: rgba(148,163,184,.35); }
-        .privacy-actions .danger { background: transparent; color: #f87171; border-color: rgba(248,113,113,.4); }
-        .privacy-status { color: #7dd3fc; font-weight: 600; }
-    </style>
+    <link rel="stylesheet" href="css/privacy-center.css?v=1.0.0">
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -35,7 +25,8 @@
       gtag('config', 'G-ZFZ54Z2997');
     </script>
 </head>
-<body>
+<body class="privacy-center-page">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="container">
         <div class="mobile-nav-bar">
             <button type="button" class="hamburger-btn" id="sidebarToggleBtn"
@@ -68,7 +59,7 @@
                     <li><a href="contact.html"><span class="nav-icon" aria-hidden="true">✉️</span>Contact Us</a></li>
                     <li><a href="privacy.html"><span class="nav-icon" aria-hidden="true">🔒</span>Privacy Policy</a></li>
                     <li><a href="cookie-policy.html"><span class="nav-icon" aria-hidden="true">🍪</span>Cookie Policy</a></li>
-                    <li><a href="privacy-center.html"><span class="nav-icon" aria-hidden="true">🎛️</span>Privacy Center</a></li>
+                    <li><a href="privacy-center.html" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">🎛️</span>Privacy Center</a></li>
                     <li><a href="terms.html"><span class="nav-icon" aria-hidden="true">📋</span>Terms of Service</a></li>
                 </ul>
             </nav>
@@ -84,34 +75,87 @@
             </div>
         </aside>
 
-        <main class="main-content">
-            <article class="legal-page">
-                <h1>Privacy Center</h1>
-                <p>Manage your privacy preferences and learn how WebZoneBW uses cookies and similar technologies.</p>
-                <section>
-                    <h2>Your Privacy Choices</h2>
-                    <p>Choose which optional technologies may run. Essential cookies remain active because they are required for the site to function.</p>
-                    <p class="privacy-status" id="privacy-consent-status" role="status" aria-live="polite">No preference saved.</p>
-                    <div class="privacy-controls">
-                        <label class="privacy-choice">
-                            <span>Analytics<small>Helps us understand site usage.</small></span>
-                            <input type="checkbox" id="privacy-analytics">
-                        </label>
-                        <label class="privacy-choice">
-                            <span>Advertising<small>Supports relevant advertising services.</small></span>
-                            <input type="checkbox" id="privacy-advertising">
-                        </label>
+        <main class="main-content" id="main-content">
+            <article class="privacy-page">
+                <nav class="privacy-breadcrumb" aria-label="Breadcrumb">
+                    <a href="index.html">Home</a>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Privacy Center</span>
+                </nav>
+
+                <header class="privacy-hero">
+                    <div>
+                        <p class="privacy-eyebrow">YOUR DATA, YOUR CHOICE</p>
+                        <h1>Privacy Center</h1>
+                        <p>Choose how optional cookies and similar technologies are used. You can update your preferences at any time.</p>
                     </div>
-                    <div class="privacy-actions">
-                        <button type="button" class="secondary" id="privacy-decline">Decline All</button>
-                        <button type="button" class="primary" id="privacy-save">Save Preferences</button>
-                        <button type="button" class="danger" id="privacy-revoke">Revoke All Consent</button>
-                    </div>
-                </section>
-                <section>
-                    <h2>More Information</h2>
-                    <p>For details about data handling, read our <a href="privacy.html">Privacy Policy</a> or <a href="terms.html">Terms of Service</a>.</p>
-                </section>
+                    <span class="privacy-hero-icon" aria-hidden="true">🛡️</span>
+                </header>
+
+                <div class="privacy-layout">
+                    <section class="privacy-panel" aria-labelledby="privacy-choices-heading">
+                        <div class="privacy-panel-heading">
+                            <div>
+                                <p class="privacy-eyebrow">CONSENT SETTINGS</p>
+                                <h2 id="privacy-choices-heading">Your privacy choices</h2>
+                            </div>
+                            <span class="privacy-panel-icon" aria-hidden="true">🎛️</span>
+                        </div>
+                        <p class="privacy-intro">Essential storage is always active to keep the site working. The optional categories below are off unless you choose otherwise.</p>
+
+                        <div class="privacy-essential">
+                            <span class="privacy-choice-icon" aria-hidden="true">✓</span>
+                            <span class="privacy-choice-copy">
+                                <strong>Essential</strong>
+                                <small>Required for core site functions and security.</small>
+                            </span>
+                            <span class="privacy-required">Always on</span>
+                        </div>
+
+                        <div class="privacy-controls" aria-label="Optional cookie categories">
+                            <label class="privacy-choice" for="privacy-analytics">
+                                <span class="privacy-choice-copy">
+                                    <strong>Analytics</strong>
+                                    <small>Helps us understand site usage and improve content.</small>
+                                </span>
+                                <input type="checkbox" id="privacy-analytics" aria-label="Allow analytics cookies">
+                            </label>
+                            <label class="privacy-choice" for="privacy-advertising">
+                                <span class="privacy-choice-copy">
+                                    <strong>Advertising</strong>
+                                    <small>Allows advertising services to personalize and measure ads.</small>
+                                </span>
+                                <input type="checkbox" id="privacy-advertising" aria-label="Allow advertising cookies">
+                            </label>
+                        </div>
+
+                        <p class="privacy-status" id="privacy-consent-status" role="status" aria-live="polite">No preference saved.</p>
+                        <div class="privacy-actions" aria-label="Save privacy preferences">
+                            <button type="button" class="secondary" id="privacy-decline">Decline optional</button>
+                            <button type="button" class="primary" id="privacy-save">Save preferences</button>
+                            <button type="button" class="danger" id="privacy-revoke">Revoke consent</button>
+                        </div>
+                    </section>
+
+                    <aside class="privacy-help-panel" aria-labelledby="privacy-help-heading">
+                        <span class="privacy-help-icon" aria-hidden="true">🔎</span>
+                        <p class="privacy-eyebrow">NEED MORE CONTEXT?</p>
+                        <h2 id="privacy-help-heading">Understand your choices</h2>
+                        <p>Learn what information we collect, how it is used, and how to manage cookies in your browser.</p>
+                        <a class="privacy-info-link" href="privacy.html">
+                            <span><strong>Privacy Policy</strong><small>How we handle personal information</small></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                        <a class="privacy-info-link" href="cookie-policy.html">
+                            <span><strong>Cookie Policy</strong><small>Details about cookies and controls</small></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                        <a class="privacy-info-link" href="terms.html">
+                            <span><strong>Terms of Service</strong><small>Rules for using this website</small></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                    </aside>
+                </div>
             </article>
 
             <!-- Site Footer -->

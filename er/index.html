@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
-    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.3.0">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.4.0">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -118,7 +118,7 @@
                 
                 <!-- Elite Camera Card -->
                 <section class="er-camera-card" aria-label="Live Camera Extended Reality Stage">
-                    <div class="camera-viewport-frame" id="cameraViewport" aria-label="Live WEBZONEBW-ER camera viewport" role="region" aria-live="polite">
+                    <div class="camera-viewport-frame" id="cameraViewport" data-camera-stage="idle" aria-label="Live WEBZONEBW-ER camera viewport" role="region" aria-live="polite">
                         
                         <!-- Elite Camera Controls -->
                         <button type="button" class="cam-corner-btn top-left" id="toggleFaceHudBtn" title="Toggle Biometric Reticle HUD" aria-label="Toggle Biometric Reticle HUD">
@@ -223,6 +223,23 @@
                         
                         <!-- Elite Canvas Overlay -->
                         <canvas id="cameraCanvas" class="effects-canvas" style="display:none;"></canvas>
+
+                        <div class="camera-stage-welcome" id="cameraStageWelcome">
+                            <div class="camera-stage-topline" aria-hidden="true">
+                                <span class="camera-stage-status"><span class="camera-stage-status-dot"></span> CAMERA OFF</span>
+                                <span class="camera-stage-lens-count">12 LENSES READY</span>
+                            </div>
+                            <div class="camera-stage-content">
+                                <div class="camera-stage-mark" aria-hidden="true"><span>✦</span></div>
+                                <h2>Your next look.</h2>
+                                <p class="camera-stage-description">Try a live lens or Test Mode. Camera starts only when you tap.</p>
+                                <button type="button" class="camera-stage-start" id="cameraStageStartBtn" aria-label="Start the studio camera">
+                                    <span aria-hidden="true">📷</span>
+                                    <span>Start camera</span>
+                                    <span class="camera-stage-arrow" aria-hidden="true">↗</span>
+                                </button>
+                            </div>
+                        </div>
                         
                         <!-- Elite Camera Status -->
                         <div class="camera-status-overlay" id="cameraStatusOverlay" style="display:none;">
@@ -664,7 +681,7 @@
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
     <script defer src="../js/er-gallery.js?v=1.0.0"></script>
-    <script defer src="../js/halloween.js?v=3.3.0"></script>
+    <script defer src="../js/halloween.js?v=3.4.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>

@@ -1167,6 +1167,7 @@ function initWebZoneERStudio() {
       }
 
       canvas.style.display = "none";
+      setCameraStageState("idle");
     });
 
     modeUploadBtn.addEventListener("click", () => {
@@ -1243,6 +1244,7 @@ function initWebZoneERStudio() {
       placeholder.style.display = "none";
     }
     canvas.style.display = "block";
+    setCameraStageState("preview");
 
     // Fit image nicely into canvas
     const maxW = 900;
@@ -1341,6 +1343,17 @@ function initWebZoneERStudio() {
   const slideCurrentInfo = document.getElementById("slideCurrentInfo");
 
   const cameraViewport = document.getElementById("cameraViewport");
+  const cameraStageStartBtn = document.getElementById("cameraStageStartBtn");
+
+  function setCameraStageState(state) {
+    if (cameraViewport) {
+      cameraViewport.dataset.cameraStage = state;
+    }
+  }
+
+  if (cameraStageStartBtn && snapBtn) {
+    cameraStageStartBtn.addEventListener("click", () => snapBtn.click());
+  }
 
   const canvasSwipeToast = document.getElementById("canvasSwipeToast");
 
@@ -4960,6 +4973,7 @@ function initWebZoneERStudio() {
     }
 
     canvas.style.display = "block";
+    setCameraStageState("live");
 
     if (capturePhotoText) {
       capturePhotoText.textContent = "Capture Photo";
@@ -5114,6 +5128,7 @@ function initWebZoneERStudio() {
         video.pause();
         video.srcObject = null;
       }
+      setCameraStageState("idle");
 
       /*
        * Windows often keeps the webcam locked for a
@@ -5205,6 +5220,7 @@ function initWebZoneERStudio() {
     }
 
     canvas.style.display = "block";
+    setCameraStageState("preview");
 
     resizeProcessingCanvas(640, 480);
 
@@ -5219,6 +5235,7 @@ function initWebZoneERStudio() {
 
   function stopCameraFeed() {
     erPerf.running = false;
+    setCameraStageState("idle");
 
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
