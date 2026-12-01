@@ -4270,14 +4270,27 @@ function initWebZoneERStudio() {
   // ==========================================================
 
   const toggleFaceMeshBtn = document.getElementById("toggleFaceMeshBtn");
+  const mobileFaceDetectionBtn = document.getElementById("mobileFaceDetectionBtn");
+  const quickFaceDetectionBtn = document.getElementById("quickFaceDetectionBtn");
+  const faceTrackingButtons = [
+    toggleFaceMeshBtn,
+    mobileFaceDetectionBtn,
+    quickFaceDetectionBtn,
+  ].filter(Boolean);
 
-  if (toggleFaceMeshBtn) {
-    toggleFaceMeshBtn.classList.toggle("active", isFaceTrackingEnabled);
+  function syncFaceTrackingButtons() {
+    faceTrackingButtons.forEach((button) => {
+      button.classList.toggle("active", isFaceTrackingEnabled);
+      button.setAttribute("aria-pressed", String(isFaceTrackingEnabled));
+    });
+  }
 
-    toggleFaceMeshBtn.addEventListener("click", () => {
+  syncFaceTrackingButtons();
+
+  faceTrackingButtons.forEach((button) => {
+    button.addEventListener("click", () => {
       isFaceTrackingEnabled = !isFaceTrackingEnabled;
-
-      toggleFaceMeshBtn.classList.toggle("active", isFaceTrackingEnabled);
+      syncFaceTrackingButtons();
 
       if (!isFaceTrackingEnabled) {
         isFaceDetected = false;
@@ -4291,7 +4304,7 @@ function initWebZoneERStudio() {
         isFaceTrackingEnabled ? "Face Tracking ON" : "Face Tracking OFF",
       );
     });
-  }
+  });
 
   // ==========================================================
   // MOBILE SIDEBAR
@@ -4377,34 +4390,70 @@ function initWebZoneERStudio() {
   const effectsPanel = document.getElementById("effectsPanel");
 
   const closeEffectsPanelBtn = document.getElementById("closeEffectsPanelBtn");
+  const mobileCameraSettingsBtn = document.getElementById("mobileCameraSettingsBtn");
+  const quickCameraSettingsBtn = document.getElementById("quickCameraSettingsBtn");
+  const quickLensGalleryBtn = document.getElementById("quickLensGalleryBtn");
+  const mobileEffectsBtn = document.getElementById("mobileEffectsBtn");
 
   const mobileEffectsToggleBtn = document.getElementById(
     "mobileEffectsToggleBtn",
   );
+
+  function setCameraSettingsOpen(open) {
+    if (!cameraViewport) {
+      return;
+    }
+
+    cameraViewport.classList.toggle("camera-settings-open", open);
+    [mobileCameraSettingsBtn, quickCameraSettingsBtn].forEach((button) => {
+      if (button) {
+        button.setAttribute("aria-expanded", String(open));
+      }
+    });
+  }
+
+  if (mobileCameraSettingsBtn) {
+    mobileCameraSettingsBtn.addEventListener("click", () => {
+      setCameraSettingsOpen(!cameraViewport?.classList.contains("camera-settings-open"));
+    });
+  }
+
+  if (quickCameraSettingsBtn) {
+    quickCameraSettingsBtn.addEventListener("click", () => {
+      cameraViewport?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+      if (window.innerWidth <= 860) {
+        setCameraSettingsOpen(true);
+      }
+    });
+  }
+
+  document.querySelectorAll("#cameraSettingsDrawer button").forEach((button) => {
+    button.addEventListener("click", () => setCameraSettingsOpen(false));
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 860) {
+      setCameraSettingsOpen(false);
+    }
+  });
 
   function toggleEffectsPanel() {
     if (!effectsPanel) {
       return;
     }
 
-    if (window.innerWidth <= 1199) {
-      /* Close sidebar first if open */
-      closeSidebar();
-
-      const isShown = effectsPanel.style.display === "flex";
-
-      if (isShown) {
-        effectsPanel.style.display = "none";
-        effectsPanel.classList.remove("mobile-overlay");
-      } else {
-        effectsPanel.style.display = "flex";
-        effectsPanel.classList.add("mobile-overlay");
-      }
-    } else {
-      effectsPanel.scrollIntoView({
-        behavior: "smooth",
-      });
-    }
+    setCameraSettingsOpen(false);
+    effectsPanel.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
   }
 
   if (openAllEffectsBtn) {
@@ -4415,11 +4464,30 @@ function initWebZoneERStudio() {
     mobileEffectsToggleBtn.addEventListener("click", toggleEffectsPanel);
   }
 
+  if (mobileEffectsBtn) {
+    mobileEffectsBtn.addEventListener("click", toggleEffectsPanel);
+  }
+
+  if (quickLensGalleryBtn && effectsPanel) {
+    quickLensGalleryBtn.addEventListener("click", () => {
+      effectsPanel.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+    });
+  }
+
   if (closeEffectsPanelBtn && effectsPanel) {
     closeEffectsPanelBtn.addEventListener("click", () => {
       if (window.innerWidth <= 1199) {
-        effectsPanel.style.display = "none";
-        effectsPanel.classList.remove("mobile-overlay");
+        cameraViewport?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+          block: "start",
+        });
       }
     });
   }
@@ -4432,9 +4500,12 @@ function initWebZoneERStudio() {
 
   if (backToCameraBtn && effectsPanel) {
     backToCameraBtn.addEventListener("click", () => {
-      // Return to the active camera or uploaded photo view
-      effectsPanel.style.display = "none";
-      effectsPanel.classList.remove("mobile-overlay");
+      cameraViewport?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
 
       // Ensure the camera/video/canvas is visible
       if (video) {

@@ -18,11 +18,11 @@
     <script src="../js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="../css/style.css?v=3.1.0">
     <link rel="stylesheet" href="../css/responsive.css?v=3.0.0">
-    <link rel="stylesheet" href="../css/er-studio.css?v=3.3.0">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.4.0">
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
-    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.4.0">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.5.0">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -106,7 +106,7 @@
                     <button type="button" class="er-hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle Sidebar Navigation" aria-controls="mainSidebar" aria-expanded="false">
                         <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="header-icon-btn" id="mobileEffectsToggleBtn" title="Toggle Effects Panel" aria-label="Toggle Effects Panel">
+                    <button type="button" class="header-icon-btn" id="mobileEffectsToggleBtn" title="Browse Lenses" aria-label="Browse Lenses">
                         ❖
                     </button>
                 </div>
@@ -146,7 +146,7 @@
                             <span id="zoomLevelText">1.0x</span>
                         </button>
                         
-                        <div class="cam-floating-vertical-stack">
+                        <div class="cam-floating-vertical-stack" id="cameraSettingsDrawer" role="group" aria-label="Camera settings">
                             <button type="button" class="cam-vertical-btn" id="flipCameraBtnFloating" title="Flip Camera (Front / Back)" aria-label="Flip Camera Front or Back">
                                 <span>🔄</span>
                             </button>
@@ -156,31 +156,9 @@
                             <button type="button" class="cam-vertical-btn active" id="autoHdBtnFloating" title="AI Auto-HD Retouch & Glow" aria-label="AI Glow Retouch">
                                 <span>✨</span>
                             </button>
-                            <button type="button" class="cam-vertical-btn" id="toggleFaceMeshBtn" title="Face Tracking & Mesh" aria-label="Face Tracking and Mesh">
+                            <button type="button" class="cam-vertical-btn" id="toggleFaceMeshBtn" title="Face Tracking & Mesh" aria-label="Face Tracking and Mesh" aria-pressed="true">
                                 <span>👤</span>
                             </button>
-                        </div>
-                        
-                        <!-- Enhanced Mobile Controls -->
-                        <div class="mobile-controls-panel">
-                            <div class="mobile-controls-header">
-                                <span class="mobile-controls-icon">🎮</span>
-                                <span class="mobile-controls-label">Controls</span>
-                            </div>
-                            <div class="mobile-controls-grid">
-                                <button type="button" class="mobile-control-btn" id="mobileFaceDetectionBtn" title="Face Detection">
-                                    <span class="control-emoji">👁️</span>
-                                    <span class="control-label">Face</span>
-                                </button>
-                                <button type="button" class="mobile-control-btn" id="mobileCameraSettingsBtn" title="Camera Settings">
-                                    <span class="control-emoji">⚙️</span>
-                                    <span class="control-label">Settings</span>
-                                </button>
-                                <button type="button" class="mobile-control-btn" id="mobileEffectsBtn" title="Effects Panel">
-                                    <span class="control-emoji">✨</span>
-                                    <span class="control-label">Effects</span>
-                                </button>
-                            </div>
                         </div>
                         
                         <div id="micStatusIndicator" class="cam-floating-badge" style="display:none;" title="Microphone Live" aria-live="polite">
@@ -250,6 +228,23 @@
                                     <div class="camera-status-bar"></div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="mobile-controls-panel" role="group" aria-label="Camera quick controls">
+                        <div class="mobile-controls-grid">
+                            <button type="button" class="mobile-control-btn" id="mobileFaceDetectionBtn" title="Toggle face tracking" aria-label="Toggle face tracking" aria-pressed="true">
+                                <span class="control-emoji" aria-hidden="true">👁️</span>
+                                <span class="control-label">Face</span>
+                            </button>
+                            <button type="button" class="mobile-control-btn" id="mobileCameraSettingsBtn" title="Open camera settings" aria-label="Camera settings" aria-controls="cameraSettingsDrawer" aria-expanded="false">
+                                <span class="control-emoji" aria-hidden="true">⚙️</span>
+                                <span class="control-label">Settings</span>
+                            </button>
+                            <button type="button" class="mobile-control-btn" id="mobileEffectsBtn" title="Browse lenses" aria-label="Browse lenses" aria-controls="effectsPanel">
+                                <span class="control-emoji" aria-hidden="true">✨</span>
+                                <span class="control-label">Lenses</span>
+                            </button>
                         </div>
                     </div>
                     
@@ -450,11 +445,11 @@
                             <h3>Quick Actions</h3>
                         </div>
                         <div class="quick-actions-grid">
-                            <button type="button" class="quick-action-btn" id="quickFaceDetectionBtn" title="Toggle Face Detection">
+                            <button type="button" class="quick-action-btn" id="quickFaceDetectionBtn" title="Toggle Face Detection" aria-pressed="true">
                                 <span class="quick-action-emoji">👁️</span>
                                 <span class="quick-action-label">Face Detection</span>
                             </button>
-                            <button type="button" class="quick-action-btn" id="quickCameraSettingsBtn" title="Camera Settings">
+                            <button type="button" class="quick-action-btn" id="quickCameraSettingsBtn" title="Camera Settings" aria-controls="cameraSettingsDrawer" aria-expanded="false">
                                 <span class="quick-action-emoji">⚙️</span>
                                 <span class="quick-action-label">Camera Settings</span>
                             </button>
@@ -610,9 +605,6 @@
                     <a id="downloadSnapshotBtn" class="btn camera-btn-primary" download="webzonebw-er-snapshot.png">
                         💾 Download Snapshot
                     </a>
-                    <button type="button" class="btn" id="closeSnapshotBtn">
-                        ✕ Close
-                    </button>
                 </div>
                 <section class="er-gallery-library" aria-labelledby="erGalleryHeading">
                     <div class="er-gallery-header">
@@ -622,7 +614,7 @@
                         </div>
                         <button type="button" id="clearGalleryBtn" class="er-gallery-clear" disabled>Clear gallery</button>
                     </div>
-                    <p id="erGalleryEmpty" class="er-gallery-empty">Your saved snapshots will appear here. They stay on this device.</p>
+                    <p id="erGalleryEmpty" class="er-gallery-empty">No snapshots yet. Capture a photo to save it here. Your gallery stays on this device.</p>
                     <div id="erGalleryGrid" class="er-gallery-grid" aria-live="polite"></div>
                     <p id="erGalleryStatus" class="er-gallery-status" role="status" aria-live="polite"></p>
                 </section>
@@ -680,8 +672,8 @@
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
-    <script defer src="../js/er-gallery.js?v=1.0.0"></script>
-    <script defer src="../js/halloween.js?v=3.4.0"></script>
+    <script defer src="../js/er-gallery.js?v=1.1.0"></script>
+    <script defer src="../js/halloween.js?v=3.5.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>
@@ -693,7 +685,7 @@
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
     <script defer src="../js/er-studio-controls.js?v=3.2.0"></script>
-    <script defer src="../js/er-pwa.js?v=1.2.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.3.0"></script>
 
     
 </body>

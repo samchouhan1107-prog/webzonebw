@@ -14,14 +14,16 @@
   const count = document.getElementById("erGalleryCount");
   const clearButton = document.getElementById("clearGalleryBtn");
   const closeButtons = [
-    document.getElementById("closeSnapshotModalBtn"),
-    document.getElementById("closeSnapshotBtn")
+    document.getElementById("closeSnapshotModalBtn")
   ].filter(Boolean);
   const thumbnailUrls = new Set();
   let databasePromise;
   let previewUrl = null;
   let selectedSnapshotId = null;
   let returnFocusTarget = null;
+
+  if (preview) preview.hidden = true;
+  if (download) download.hidden = true;
 
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -176,11 +178,27 @@
     if (!preview || !download) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = createObjectUrl(blob);
+    preview.hidden = false;
+    download.hidden = false;
     preview.src = previewUrl;
     preview.alt = "Saved ER Studio snapshot using " + String(filterId || "camera") + " effect";
     download.href = previewUrl;
     download.download = "webzone-er-" + String(filterId || "snapshot") + ".jpg";
     selectedSnapshotId = id || null;
+  }
+
+  function clearPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    selectedSnapshotId = null;
+    if (preview) {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+    }
+    if (download) {
+      download.hidden = true;
+      download.removeAttribute("href");
+    }
   }
 
   function formatDate(timestamp) {
@@ -228,8 +246,11 @@
 
       const actions = document.createElement("div");
       actions.className = "er-gallery-item-actions";
-      actions.appendChild(makeButton("View", "preview", item.id, "er-gallery-action"));
-      actions.appendChild(makeButton("Delete", "delete", item.id, "er-gallery-action er-gallery-delete"));
+      const viewButton = makeButton("View", "preview", item.id, "er-gallery-action");
+      viewButton.setAttribute("aria-label", "View " + item.filterId + " snapshot");
+      const deleteButton = makeButton("Delete", "delete", item.id, "er-gallery-action er-gallery-delete");
+      deleteButton.setAttribute("aria-label", "Delete " + item.filterId + " snapshot");
+      actions.append(viewButton, deleteButton);
 
       article.append(imageButton, title, date, actions);
       grid.appendChild(article);
@@ -266,6 +287,8 @@
 
   function openGallery(opener) {
     returnFocusTarget = opener || document.activeElement;
+    clearPreview();
+    setStatus("");
     setModalOpen(true);
     return refresh().then(function (items) {
       if (items.length) setPreview(items[0].blob, items[0].filterId, items[0].id);
@@ -278,7 +301,8 @@
     setModalOpen(true);
     setPreview(blob, filterId);
     setStatus("Saving snapshot on this device…");
-    return saveSnapshot(blob, filterId).then(function () {
+    return saveSnapshot(blob, filterId).then(function (item) {
+      setPreview(item.blob, item.filterId, item.id);
       setStatus("Snapshot saved on this device.");
       return refresh();
     }).catch(function (error) {
@@ -305,11 +329,7 @@
         if (action === "delete") {
           return deleteSnapshot(id).then(function () {
             if (selectedSnapshotId === id) {
-              selectedSnapshotId = null;
-              if (previewUrl) URL.revokeObjectURL(previewUrl);
-              previewUrl = null;
-              if (preview) preview.removeAttribute("src");
-              if (download) download.removeAttribute("href");
+              clearPreview();
             }
             setStatus("Snapshot deleted from this device.");
             return refresh();
@@ -326,11 +346,7 @@
     clearButton.addEventListener("click", function () {
       if (!window.confirm("Delete all saved snapshots from this device?")) return;
       clearSnapshots().then(function () {
-        selectedSnapshotId = null;
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        previewUrl = null;
-        if (preview) preview.removeAttribute("src");
-        if (download) download.removeAttribute("href");
+        clearPreview();
         setStatus("Gallery cleared from this device.");
         return refresh();
       }).catch(function (error) {

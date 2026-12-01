@@ -425,8 +425,7 @@
 .er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-corner-btn,
 .er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .mobile-face-telemetry-bar,
 .er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-zoom-badge,
-.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-floating-vertical-stack,
-.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .mobile-controls-panel {
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .cam-floating-vertical-stack {
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
@@ -468,6 +467,145 @@
     .er-studio-body .camera-stage-description {
         margin: 7px auto 10px;
         font-size: 12px;
+    }
+}
+
+@media (max-width: 860px) {
+    .er-studio-body .mobile-controls-panel {
+        position: static;
+        display: flex;
+        width: 100%;
+        margin: 10px 0 0;
+        padding: 6px;
+        transform: none;
+        border: 1px solid var(--studio-line);
+        border-radius: 14px;
+        background: var(--studio-surface);
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+
+    .er-studio-body .mobile-controls-grid {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .er-studio-body .mobile-control-btn {
+        display: flex;
+        min-width: 0;
+        min-height: 44px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 8px;
+        border-color: var(--studio-line);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, .035);
+    }
+
+    .er-studio-body .mobile-control-btn[aria-pressed="true"],
+    .er-studio-body .mobile-control-btn[aria-expanded="true"] {
+        border-color: rgba(242, 106, 36, .65);
+        background: rgba(242, 106, 36, .16);
+    }
+
+    .er-studio-body .control-emoji {
+        font-size: 16px;
+    }
+
+    .er-studio-body .control-label {
+        color: var(--studio-text);
+        font-size: 11px;
+    }
+
+    .er-studio-body .camera-viewport-frame .cam-floating-vertical-stack {
+        display: none;
+    }
+
+    .er-studio-body .camera-viewport-frame.camera-settings-open .cam-floating-vertical-stack {
+        position: absolute;
+        z-index: 20;
+        top: auto;
+        right: auto;
+        bottom: 12px;
+        left: 50%;
+        display: grid;
+        grid-template-columns: repeat(4, 44px);
+        gap: 7px;
+        padding: 8px;
+        transform: translateX(-50%);
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 16px;
+        background: rgba(8, 8, 10, .88);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+        backdrop-filter: blur(14px);
+    }
+
+    .er-studio-body .camera-viewport-frame.camera-settings-open .cam-vertical-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .er-studio-body .camera-viewport-frame.camera-settings-open .cam-floating-vertical-stack {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .er-studio-body .er-effects-panel {
+        position: static;
+        display: flex !important;
+        width: 100%;
+        max-height: none;
+        margin-top: 12px;
+        overflow: visible;
+        border-radius: 14px;
+    }
+
+    .er-studio-body .er-feature-discovery,
+    .er-studio-body .er-license-chip,
+    .er-studio-body .effects-category-pills,
+    .er-studio-body .er-status-text,
+    .er-studio-body .er-inventory-badge,
+    .er-studio-body .quick-actions-header,
+    .er-studio-body .quick-action-btn:not(.er-install-app-btn) {
+        display: none !important;
+    }
+
+    .er-studio-body .smart-inventory-category-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .er-studio-body .smart-inventory-category-pills .smart-cat-btn {
+        flex: 0 0 auto;
+    }
+
+    .er-studio-body .quick-actions-grid {
+        display: flex;
+        justify-content: flex-end;
+        margin: 0 0 8px;
+    }
+
+    .er-studio-body .quick-action-btn.er-install-app-btn {
+        min-height: 40px;
+        padding: 7px 10px;
+    }
+
+    .er-studio-body .effects-card-grid {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .er-studio-body #effectsPanel,
+    .er-studio-body #cameraViewport {
+        scroll-margin-top: 12px;
     }
 }
 

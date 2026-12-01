@@ -105,7 +105,7 @@
         document.getElementById("cameraViewport")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       } else if (destination === "lenses") {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document.getElementById("effectsCardGrid")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        document.getElementById("effectsPanel")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       } else if (destination === "gallery") {
         if (window.WEBZONEBW_GALLERY) {
           window.WEBZONEBW_GALLERY.open(button).catch((error) => {

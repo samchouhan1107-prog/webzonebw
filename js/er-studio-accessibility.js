@@ -480,10 +480,8 @@
             try {
                 const observer = new PerformanceObserver((list) => {
                     for (const entry of list.getEntries()) {
-                        if (entry instanceof window.PerformanceLayoutShift && !entry.hadRecentInput) {
-                            if (entry.value > 0.1) {
-                                console.warn('[Performance] Large layout shift detected:', entry.value);
-                            }
+                        if (entry.entryType === 'layout-shift' && !entry.hadRecentInput && entry.value > 0.1) {
+                            console.warn('[Performance] Large layout shift detected:', entry.value);
                         }
                     }
                 });
