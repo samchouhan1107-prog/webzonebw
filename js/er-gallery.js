@@ -9,6 +9,9 @@
   const preview = document.getElementById("snapshotImg");
   const download = document.getElementById("downloadSnapshotBtn");
   const grid = document.getElementById("erGalleryGrid");
+  const mobileGalleryPreview = document.getElementById("mobileGalleryPreviewBtn");
+  const mobileGalleryPreviewImage = document.getElementById("mobileGalleryPreviewImage");
+  const mobileGalleryPreviewPlaceholder = document.getElementById("mobileGalleryPreviewPlaceholder");
   const emptyState = document.getElementById("erGalleryEmpty");
   const status = document.getElementById("erGalleryStatus");
   const count = document.getElementById("erGalleryCount");
@@ -19,6 +22,7 @@
   const thumbnailUrls = new Set();
   let databasePromise;
   let previewUrl = null;
+  let mobileThumbnailUrl = null;
   let selectedSnapshotId = null;
   let returnFocusTarget = null;
 
@@ -174,6 +178,27 @@
     thumbnailUrls.clear();
   }
 
+  function updateMobileGalleryPreview(items) {
+    if (!mobileGalleryPreview || !mobileGalleryPreviewImage || !mobileGalleryPreviewPlaceholder) return;
+    if (mobileThumbnailUrl) URL.revokeObjectURL(mobileThumbnailUrl);
+    mobileThumbnailUrl = null;
+
+    const latest = items[0];
+    if (!latest) {
+      mobileGalleryPreviewImage.hidden = true;
+      mobileGalleryPreviewImage.removeAttribute("src");
+      mobileGalleryPreviewPlaceholder.hidden = false;
+      mobileGalleryPreview.setAttribute("aria-label", "Open saved snapshots");
+      return;
+    }
+
+    mobileThumbnailUrl = createObjectUrl(latest.blob);
+    mobileGalleryPreviewImage.src = mobileThumbnailUrl;
+    mobileGalleryPreviewImage.hidden = false;
+    mobileGalleryPreviewPlaceholder.hidden = true;
+    mobileGalleryPreview.setAttribute("aria-label", "Open gallery. Latest snapshot uses " + latest.filterId + ".");
+  }
+
   function setPreview(blob, filterId, id) {
     if (!preview || !download) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -225,6 +250,7 @@
     if (count) count.textContent = String(items.length);
     if (emptyState) emptyState.hidden = items.length > 0;
     if (clearButton) clearButton.disabled = items.length === 0;
+    updateMobileGalleryPreview(items);
 
     items.forEach(function (item) {
       const article = document.createElement("article");
@@ -397,4 +423,5 @@
     close: function () { setModalOpen(false); },
     setStatus: setStatus
   };
+  refresh();
 })();

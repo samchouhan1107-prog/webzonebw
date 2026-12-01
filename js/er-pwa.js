@@ -92,6 +92,38 @@
   });
 
   const navButtons = Array.from(document.querySelectorAll("[data-er-nav]"));
+  const cameraFocusMedia = window.matchMedia("(max-width: 860px)");
+  const setCameraFocusMode = (enabled) => {
+    document.body.classList.toggle(
+      "er-camera-focus-mode",
+      enabled && cameraFocusMedia.matches,
+    );
+  };
+  const initialCameraButton = navButtons.find((button) => button.dataset.erNav === "camera");
+
+  if (initialCameraButton?.getAttribute("aria-current") === "page") {
+    setCameraFocusMode(true);
+  }
+
+  document.getElementById("exitMobileCameraBtn")?.addEventListener("click", () => {
+    setCameraFocusMode(false);
+  });
+  document.getElementById("cameraStageStartBtn")?.addEventListener("click", () => {
+    setCameraFocusMode(true);
+  });
+  document.getElementById("capturePhotoBtn")?.addEventListener("click", () => {
+    setCameraFocusMode(true);
+  });
+  document.getElementById("mobileGalleryPreviewBtn")?.addEventListener("click", () => {
+    navButtons.find((button) => button.dataset.erNav === "gallery")?.click();
+  });
+  window.addEventListener("resize", () => {
+    const cameraIsActive = navButtons.some(
+      (button) => button.dataset.erNav === "camera" && button.getAttribute("aria-current") === "page",
+    );
+    setCameraFocusMode(cameraIsActive);
+  });
+
   navButtons.forEach((button) => {
     button.addEventListener("click", () => {
       navButtons.forEach((item) => item.classList.remove("active"));
@@ -100,9 +132,12 @@
       button.setAttribute("aria-current", "page");
 
       const destination = button.dataset.erNav;
+      setCameraFocusMode(destination === "camera");
       if (destination === "camera") {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document.getElementById("cameraViewport")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        if (!cameraFocusMedia.matches) {
+          const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          document.getElementById("cameraViewport")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        }
       } else if (destination === "lenses") {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         document.getElementById("effectsPanel")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });

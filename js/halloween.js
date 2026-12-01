@@ -4253,10 +4253,12 @@ function initWebZoneERStudio() {
   const flashLightBtn = document.getElementById("flashLightBtn");
 
   if (flashLightBtn) {
+    flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
     flashLightBtn.addEventListener("click", () => {
       isStudioLightEnabled = !isStudioLightEnabled;
 
       flashLightBtn.classList.toggle("active", isStudioLightEnabled);
+      flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
 
       showSwipeToast(
         "⚡",
@@ -4465,7 +4467,14 @@ function initWebZoneERStudio() {
   }
 
   if (mobileEffectsBtn) {
-    mobileEffectsBtn.addEventListener("click", toggleEffectsPanel);
+    mobileEffectsBtn.addEventListener("click", () => {
+      const lensesNavigation = document.querySelector('[data-er-nav="lenses"]');
+      if (lensesNavigation) {
+        lensesNavigation.click();
+      } else {
+        toggleEffectsPanel();
+      }
+    });
   }
 
   if (quickLensGalleryBtn && effectsPanel) {
@@ -4586,6 +4595,8 @@ function initWebZoneERStudio() {
     flipBtnFloating.addEventListener("click", () => {
       if (flipBtn) {
         flipBtn.click();
+      } else if (window.flipCamera) {
+        window.flipCamera();
       }
     });
   }

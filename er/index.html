@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="WEBZONEBW-ER Studio - Live portraits, face-tracked lenses, and scene effects in one creative workspace">
     <meta name="keywords" content="AR filters, face tracking, camera effects, lenses, photography, WEBZONEBW">
     <meta name="author" content="WEBZONEBW">
@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
-    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.5.0">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.7.0">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -145,14 +145,20 @@
                         <button type="button" class="cam-zoom-badge" id="zoomLevelBtn" title="Switch Zoom Level" aria-label="Zoom Level">
                             <span id="zoomLevelText">1.0x</span>
                         </button>
+
+                        <div class="mobile-camera-topbar" role="toolbar" aria-label="Camera actions">
+                            <button type="button" class="mobile-camera-toolbar-btn" id="exitMobileCameraBtn" title="Exit camera view" aria-label="Exit immersive camera view">
+                                <span aria-hidden="true">×</span>
+                            </button>
+                            <button type="button" class="mobile-camera-toolbar-btn" id="flashLightBtn" title="Toggle studio light" aria-label="Toggle studio light" aria-pressed="false">
+                                <span aria-hidden="true">⚡</span>
+                            </button>
+                            <button type="button" class="mobile-camera-toolbar-btn" id="mobileCameraSettingsBtn" title="Camera settings" aria-label="Camera settings" aria-controls="cameraSettingsDrawer" aria-expanded="false">
+                                <span aria-hidden="true">⚙️</span>
+                            </button>
+                        </div>
                         
                         <div class="cam-floating-vertical-stack" id="cameraSettingsDrawer" role="group" aria-label="Camera settings">
-                            <button type="button" class="cam-vertical-btn" id="flipCameraBtnFloating" title="Flip Camera (Front / Back)" aria-label="Flip Camera Front or Back">
-                                <span>🔄</span>
-                            </button>
-                            <button type="button" class="cam-vertical-btn" id="flashLightBtn" title="Toggle Studio Light / Flash" aria-label="Studio Light">
-                                <span>⚡</span>
-                            </button>
                             <button type="button" class="cam-vertical-btn active" id="autoHdBtnFloating" title="AI Auto-HD Retouch & Glow" aria-label="AI Glow Retouch">
                                 <span>✨</span>
                             </button>
@@ -229,17 +235,23 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="mobile-camera-bottom-bar" role="group" aria-label="Camera capture tools">
+                            <button type="button" class="mobile-gallery-preview" id="mobileGalleryPreviewBtn" title="Open saved snapshots" aria-label="Open saved snapshots">
+                                <img id="mobileGalleryPreviewImage" alt="" hidden>
+                                <span id="mobileGalleryPreviewPlaceholder" aria-hidden="true">▧</span>
+                            </button>
+                            <button type="button" class="cam-vertical-btn mobile-camera-flip" id="flipCameraBtnFloating" title="Switch front or back camera" aria-label="Switch front or back camera">
+                                <span aria-hidden="true">🔄</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="mobile-controls-panel" role="group" aria-label="Camera quick controls">
+                    <div class="mobile-controls-panel" role="group" aria-label="Camera quick tools">
                         <div class="mobile-controls-grid">
                             <button type="button" class="mobile-control-btn" id="mobileFaceDetectionBtn" title="Toggle face tracking" aria-label="Toggle face tracking" aria-pressed="true">
                                 <span class="control-emoji" aria-hidden="true">👁️</span>
                                 <span class="control-label">Face</span>
-                            </button>
-                            <button type="button" class="mobile-control-btn" id="mobileCameraSettingsBtn" title="Open camera settings" aria-label="Camera settings" aria-controls="cameraSettingsDrawer" aria-expanded="false">
-                                <span class="control-emoji" aria-hidden="true">⚙️</span>
-                                <span class="control-label">Settings</span>
                             </button>
                             <button type="button" class="mobile-control-btn" id="mobileEffectsBtn" title="Browse lenses" aria-label="Browse lenses" aria-controls="effectsPanel">
                                 <span class="control-emoji" aria-hidden="true">✨</span>
@@ -672,8 +684,8 @@
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
-    <script defer src="../js/er-gallery.js?v=1.1.0"></script>
-    <script defer src="../js/halloween.js?v=3.5.0"></script>
+    <script defer src="../js/er-gallery.js?v=1.2.0"></script>
+    <script defer src="../js/halloween.js?v=3.6.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>
@@ -685,7 +697,7 @@
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
     <script defer src="../js/er-studio-controls.js?v=3.2.0"></script>
-    <script defer src="../js/er-pwa.js?v=1.3.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.4.1"></script>
 
     
 </body>
