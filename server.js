@@ -1098,22 +1098,31 @@ function staticOptions() {
         lastModified: true,
         maxAge: IS_PRODUCTION ? "1d" : 0,
         setHeaders: (res, filePath) => {
+            const fileName = path.basename(filePath).toLowerCase();
+            const isHtmlFile = /\.(html|htm)$/i.test(filePath);
+            const mustRevalidate = isHtmlFile || [
+                "manifest.webmanifest",
+                "service-worker.js",
+                "soundbox.html",
+                "soundbox-app.js"
+            ].includes(fileName);
+
             // Keep Soundbox behavior fixes visible immediately after deploys.
             // These two files are the page and its active client-side controller.
-            if (["soundbox.html", "soundbox-app.js"].includes(path.basename(filePath).toLowerCase())) {
+            if (["soundbox.html", "soundbox-app.js"].includes(fileName)) {
                 res.setHeader("Cache-Control", "no-cache, max-age=0, must-revalidate");
             }
 
             // Force UTF-8 encoding on standard assets to prevent character bugs (mojibake)
-            if (filePath.endsWith(".html") || filePath.endsWith(".htm")) {
+            if (isHtmlFile) {
                 res.setHeader("Content-Type", "text/html; charset=utf-8");
-                if (!IS_PRODUCTION) {
-                    res.setHeader("Cache-Control", "no-cache");
-                }
+                res.setHeader("Cache-Control", "no-cache");
             } else if (filePath.endsWith(".js")) {
                 res.setHeader("Content-Type", "application/javascript; charset=utf-8");
             } else if (filePath.endsWith(".css")) {
                 res.setHeader("Content-Type", "text/css; charset=utf-8");
+            } else if (fileName === "manifest.webmanifest") {
+                res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
             } else if (filePath.endsWith(".json")) {
                 res.setHeader("Content-Type", "application/json; charset=utf-8");
             }
@@ -1123,7 +1132,7 @@ function staticOptions() {
             res.setHeader("X-XSS-Protection", "1; mode=block");
 
             // Cache control for static assets in production
-            if (IS_PRODUCTION) {
+            if (IS_PRODUCTION && !mustRevalidate) {
                 res.setHeader("Cache-Control", "public, max-age=86400, immutable");
             }
         }
