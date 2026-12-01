@@ -370,7 +370,7 @@ function updateNowPlayingUI(track) {
     });
 
     // Show now playing bar
-    if ($("nowPlayingBar")) $("nowPlayingBar").style.display = "flex";
+    if ($("nowPlayingBar")) $("nowPlayingBar").hidden = false;
 }
 
 function playTrackById(trackId) {
@@ -393,8 +393,7 @@ function playTrackById(trackId) {
         state.audioElement.volume = state.engine.volume;
         state.audioElement.play().catch(e => console.error("Audio play error:", e));
         state.audioElement.onended = () => {
-            state.isPlaying = false;
-            updateNowPlayingUI(track);
+            stopPlayback();
         };
         state.trackDuration = 30; // fallback for progress
     } else {
@@ -408,8 +407,7 @@ function playTrackById(trackId) {
                 if ($("npTimeTotal")) $("npTimeTotal").textContent = formatTime(total);
             },
             () => {
-                state.isPlaying = false;
-                updateNowPlayingUI(track);
+                stopPlayback();
             }
         );
         state.trackDuration = 4;
@@ -510,6 +508,12 @@ function stopPlayback() {
     if ($("npAlbumArt")) $("npAlbumArt").classList.remove("spinning");
     if ($("audioVisualizer")) $("audioVisualizer").classList.remove("active");
     if ($("npProgressFill")) $("npProgressFill").style.width = "0%";
+    if ($("npTimeCurrent")) $("npTimeCurrent").textContent = "0:00";
+    if ($("nowPlayingBar")) $("nowPlayingBar").hidden = true;
+    if (state.progressInterval) {
+        clearInterval(state.progressInterval);
+        state.progressInterval = null;
+    }
 }
 
 /* ======================================================
@@ -517,7 +521,7 @@ function stopPlayback() {
    ====================================================== */
 function setupSliders() {
     const sliders = {
-        sliderMasterVolume: (v) => state.engine.setVolume(v / 100),
+        sliderMasterVolume: (v) => setPlaybackVolume(v / 100),
         sliderTempo: (v) => { state.engine.setTempoMultiplier(v / 100); $("valTempoBadge").textContent = `${(v / 100).toFixed(2)}x`; },
         sliderPitch: (v) => { state.engine.setPitchShift(parseInt(v)); $("valPitchBadge").textContent = `${v} st (Original)`; },
         sliderBass: (v) => { state.engine.setBassGain(parseFloat(v)); $("valBassBadge").textContent = `${v} dB`; },
@@ -545,9 +549,15 @@ function setupSliders() {
     // Master volume special
     const mv = $("sliderMasterVolume");
     if (mv) mv.addEventListener("input", () => {
-        state.engine.setVolume(mv.value / 100);
+        setPlaybackVolume(mv.value / 100);
         $("valVolumeBadge").textContent = `${mv.value}%`;
     });
+}
+
+function setPlaybackVolume(volume) {
+    const normalizedVolume = Math.max(0, Math.min(1, Number(volume) || 0));
+    state.engine.setVolume(normalizedVolume);
+    if (state.audioElement) state.audioElement.volume = normalizedVolume;
 }
 
 /* ======================================================
@@ -565,7 +575,7 @@ function setupEventListeners() {
     // Volume slider in now playing bar
     const npVol = $("npVolumeSlider");
     if (npVol) npVol.addEventListener("input", () => {
-        state.engine.setVolume(npVol.value / 100);
+        setPlaybackVolume(npVol.value / 100);
         const mv = $("sliderMasterVolume");
         if (mv) mv.value = npVol.value;
         $("valVolumeBadge").textContent = `${npVol.value}%`;
@@ -713,7 +723,7 @@ function setupEventListeners() {
             const el = $(id);
             if (el) el.value = val;
         });
-        state.engine.setVolume(0.75);
+        setPlaybackVolume(0.75);
         state.engine.setTempoMultiplier(1.0);
         state.engine.setPitchShift(0);
         state.engine.setBassGain(3);
@@ -753,6 +763,9 @@ document.addEventListener("DOMContentLoaded", () => {
     renderSoundFilesList();
     setupSliders();
     setupEventListeners();
+
+    if ($("nowPlayingBar")) $("nowPlayingBar").hidden = !state.isPlaying;
+    if ($("npBtnPlayPause")) $("npBtnPlayPause").textContent = state.isPlaying ? "⏸" : "▶";
 
     // Data-action event delegation (replaces inline onclick handlers)
     document.addEventListener("click", (event) => {

@@ -1097,6 +1097,12 @@ function staticOptions() {
         lastModified: true,
         maxAge: IS_PRODUCTION ? "1d" : 0,
         setHeaders: (res, filePath) => {
+            // Keep Soundbox behavior fixes visible immediately after deploys.
+            // These two files are the page and its active client-side controller.
+            if (["soundbox.html", "soundbox-app.js"].includes(path.basename(filePath).toLowerCase())) {
+                res.setHeader("Cache-Control", "no-cache, max-age=0, must-revalidate");
+            }
+
             // Force UTF-8 encoding on standard assets to prevent character bugs (mojibake)
             if (filePath.endsWith(".html") || filePath.endsWith(".htm")) {
                 res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -1163,6 +1169,21 @@ app.use((req, res, next) => {
         return res.status(404).type("text/plain").send("Not found");
     }
     return next();
+});
+
+// Serve Soundbox aliases with revalidation so clients pick up the current
+// player controller after a deployment instead of retaining stale HTML.
+app.get(["/soundbox", "/soundbox.html", "/music"], (req, res, next) => {
+    const soundboxPage = path.join(__dirname, "soundbox.html");
+    if (!fs.existsSync(soundboxPage)) return next();
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.sendFile(soundboxPage, {
+        maxAge: 0,
+        headers: { "Cache-Control": "no-cache, max-age=0, must-revalidate" }
+    }, (error) => {
+        if (error) next(error);
+    });
 });
 
 // Serves Static files from Root directory
