@@ -3293,6 +3293,9 @@ function initWebZoneERStudio() {
 
     // Sync circular lens tray active state
     const bubbles = document.querySelectorAll(".er-lens-bubble");
+    const scrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
 
     bubbles.forEach((bubble) => {
       if (bubble.dataset.filter === filterName) {
@@ -3306,7 +3309,7 @@ function initWebZoneERStudio() {
 
         if (!isElementInViewport(bubble)) {
           bubble.scrollIntoView({
-            behavior: "smooth",
+            behavior: scrollBehavior,
             block: "nearest",
             inline: "center",
           });
@@ -3326,12 +3329,14 @@ function initWebZoneERStudio() {
     const effectCards = document.querySelectorAll(".effect-card");
 
     effectCards.forEach((card) => {
-      if (card.dataset.filter === filterName) {
+      const isSelected = card.dataset.filter === filterName;
+      card.setAttribute("aria-pressed", String(isSelected));
+      if (isSelected) {
         card.classList.add("active");
 
         if (!isElementInViewport(card)) {
           card.scrollIntoView({
-            behavior: "smooth",
+            behavior: scrollBehavior,
             block: "nearest",
             inline: "nearest",
           });

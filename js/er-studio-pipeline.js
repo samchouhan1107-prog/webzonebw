@@ -620,6 +620,7 @@
           }
           document.querySelectorAll(".effect-card.active").forEach(function (c) {
             c.classList.remove("active");
+            c.setAttribute("aria-pressed", "false");
           });
           if (window.WEBZONEBW_ER && typeof window.WEBZONEBW_ER.applyFilter === "function") {
             window.WEBZONEBW_ER.applyFilter("normal", "effect");

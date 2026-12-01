@@ -18,7 +18,7 @@
     <script src="../js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="../css/style.css?v=3.1.0">
     <link rel="stylesheet" href="../css/responsive.css?v=3.0.0">
-    <link rel="stylesheet" href="../css/er-studio.css?v=3.2.0">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.3.0">
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
@@ -394,31 +394,31 @@
                     <div class="er-filter-section-heading">CATEGORY</div>
                     <div class="effects-category-pills polished-tabs" role="group" aria-label="Effect Categories">
                         
-                        <button type="button" class="cat-pill polished-tab active" data-cat="smart" title="Auto-detect face and prioritize matching filters">
+                        <button type="button" class="cat-pill polished-tab active" data-cat="smart" title="Auto-detect face and prioritize matching filters" aria-pressed="true">
                             <span class="tab-icon">🌟</span>
                             <span class="tab-label">Smart</span>
                             <span class="tab-badge">AI</span>
                         </button>
                         
-                        <button type="button" class="cat-pill polished-tab" data-cat="face" title="Face-tracked ER lenses">
+                        <button type="button" class="cat-pill polished-tab" data-cat="face" title="Face-tracked ER lenses" aria-pressed="false">
                             <span class="tab-icon">👤</span>
                             <span class="tab-label">Face</span>
                             <span class="tab-count">4</span>
                         </button>
                         
-                        <button type="button" class="cat-pill polished-tab" data-cat="scene" title="Full-Frame Scene Shaders">
+                        <button type="button" class="cat-pill polished-tab" data-cat="scene" title="Full-Frame Scene Shaders" aria-pressed="false">
                             <span class="tab-icon">🌍</span>
                             <span class="tab-label">Scene</span>
                             <span class="tab-count">5</span>
                         </button>
                         
-                        <button type="button" class="cat-pill polished-tab" data-cat="pose" title="Body/pose-reactive Halloween effects">
+                        <button type="button" class="cat-pill polished-tab" data-cat="pose" title="Body/pose-reactive Halloween effects" aria-pressed="false">
                             <span class="tab-icon">🦴</span>
                             <span class="tab-label">Pose</span>
                             <span class="tab-count">3</span>
                         </button>
                         
-                        <button type="button" class="cat-pill polished-tab" data-cat="all" title="Browse all filters">
+                        <button type="button" class="cat-pill polished-tab" data-cat="all" title="Browse all filters" aria-pressed="false">
                             <span class="tab-icon">✨</span>
                             <span class="tab-label">Studio</span>
                             <span class="tab-count">12</span>
@@ -465,32 +465,32 @@
                     
                     <!-- Elite Effects Card Grid -->
                     <div class="er-filter-section-heading">EFFECTS</div>
-                    <div class="effects-card-grid" id="effectsCardGrid" role="grid" aria-label="Available Effects">
+                    <div class="effects-card-grid" id="effectsCardGrid">
                         <section class="lens-category-group" data-category="face" aria-labelledby="faceEffectsHeading">
                             <div class="lens-category-heading"><h3 id="faceEffectsHeading">Face Effects</h3><span>4 lenses</span></div>
                             <div class="lens-category-grid">
-                        <button type="button" class="effect-card" data-filter="sunglasses" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="Aviators - Face ER Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="sunglasses" data-cat="face" data-target="face" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box glass-box" aria-hidden="true">🕶️</div>
                             <span class="effect-name">Aviators</span>
                             <span class="effect-target-tag face-tag">Face ER</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card is-premium" data-filter="halo" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="Angel Halo - Face ER Filter" data-premium="true">
+                        <button type="button" class="effect-card is-premium" data-filter="halo" data-cat="face" data-target="face" aria-pressed="false" data-premium="true">
                             <div class="effect-icon-box neon-box" aria-hidden="true">👑</div>
                             <span class="effect-name">Angel Halo</span>
                             <span class="effect-target-tag face-tag">Face ER</span>
                             <span class="effect-access-badge effect-access-premium">Premium · Locked</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="goldenhour" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="Golden Hour - Face ER Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="goldenhour" data-cat="face" data-target="face" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box portrait-box" aria-hidden="true">🌟</div>
                             <span class="effect-name">Golden Hour</span>
                             <span class="effect-target-tag face-tag">Face ER</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="cartoon" data-cat="face" data-target="face" role="gridcell" tabindex="0" aria-label="Anime Cel - Face ER Filter" data-premium="false">
+                        <button type="button" class="effect-card active" data-filter="cartoon" data-cat="face" data-target="face" aria-pressed="true" data-premium="false">
                             <div class="effect-icon-box anime-box" aria-hidden="true">🎨</div>
                             <span class="effect-name">Anime Cel</span>
                             <span class="effect-target-tag face-tag">Face ER</span>
@@ -502,35 +502,35 @@
                         <section class="lens-category-group" data-category="scene" aria-labelledby="sceneEffectsHeading">
                             <div class="lens-category-heading"><h3 id="sceneEffectsHeading">Scene Effects</h3><span>5 lenses</span></div>
                             <div class="lens-category-grid">
-                        <button type="button" class="effect-card" data-filter="noir" data-cat="scene" data-target="scene" role="gridcell" tabindex="0" aria-label="Leica Noir - Scene Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="noir" data-cat="scene" data-target="scene" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box retro-box" aria-hidden="true">🖤</div>
                             <span class="effect-name">Leica Noir</span>
                             <span class="effect-target-tag scene-tag">Scene</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="vintage90s" data-cat="scene" data-target="scene" role="gridcell" tabindex="0" aria-label="Retro 90s - Scene Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="vintage90s" data-cat="scene" data-target="scene" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box retro-box" aria-hidden="true">🎞️</div>
                             <span class="effect-name">Retro 90s</span>
                             <span class="effect-target-tag scene-tag">Scene</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="cinematic" data-cat="scene" data-target="scene" role="gridcell" tabindex="0" aria-label="35mm Film - Scene Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="cinematic" data-cat="scene" data-target="scene" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box cinema-box" aria-hidden="true">🎬</div>
                             <span class="effect-name">35mm Film</span>
                             <span class="effect-target-tag scene-tag">Scene</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
 
-                        <button type="button" class="effect-card volcanic-effect-card" data-filter="volcanic-lava" data-cat="scene" data-target="scene" role="gridcell" tabindex="0" aria-label="Volcanic Lava - Scene Filter" data-premium="false">
+                        <button type="button" class="effect-card volcanic-effect-card" data-filter="volcanic-lava" data-cat="scene" data-target="scene" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box lava-box" aria-hidden="true">🌋</div>
                             <span class="effect-name">Volcanic Lava</span>
                             <span class="effect-target-tag scene-tag">Scene</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="glitch" data-cat="scene" data-target="scene" role="gridcell" tabindex="0" aria-label="Glitch FX - Scene Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="glitch" data-cat="scene" data-target="scene" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box glitch-box" aria-hidden="true">⚡</div>
                             <span class="effect-name">Glitch FX</span>
                             <span class="effect-target-tag scene-tag">Scene</span>
@@ -542,21 +542,21 @@
                         <section class="lens-category-group" data-category="pose" aria-labelledby="poseEffectsHeading">
                             <div class="lens-category-heading"><h3 id="poseEffectsHeading">Pose Effects</h3><span>3 lenses</span></div>
                             <div class="lens-category-grid">
-                        <button type="button" class="effect-card" data-filter="ghost-pose" data-cat="pose" data-target="pose" role="gridcell" tabindex="0" aria-label="Ghost Pose - Pose Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="ghost-pose" data-cat="pose" data-target="pose" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box holo-box" aria-hidden="true">👻</div>
                             <span class="effect-name">Ghost Pose</span>
                             <span class="effect-target-tag pose-tag">Pose</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="pose-frame" data-cat="pose" data-target="pose" role="gridcell" tabindex="0" aria-label="Pose Align - Pose Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="pose-frame" data-cat="pose" data-target="pose" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box glass-box" aria-hidden="true">🧭</div>
                             <span class="effect-name">Pose Align</span>
                             <span class="effect-target-tag pose-tag">Pose</span>
                             <span class="effect-access-badge effect-access-free">Free · Ready</span>
                         </button>
                         
-                        <button type="button" class="effect-card" data-filter="pumpkin-pose" data-cat="pose" data-target="pose" role="gridcell" tabindex="0" aria-label="Pumpkin Pose - Pose Filter" data-premium="false">
+                        <button type="button" class="effect-card" data-filter="pumpkin-pose" data-cat="pose" data-target="pose" aria-pressed="false" data-premium="false">
                             <div class="effect-icon-box retro-box" aria-hidden="true">🎃</div>
                             <span class="effect-name">Pumpkin Pose</span>
                             <span class="effect-target-tag pose-tag">Pose</span>
@@ -659,24 +659,24 @@
     <script defer src="../js/script.js?v=3.0.0"></script>
     <script defer src="../js/beatles-playlists.js?v=3.0.0"></script>
     <script defer src="../js/cookie-utils.js?v=3.0.0"></script>
-    <script defer src="../js/cookie-consent.js?v=3.1.0"></script>
+    <script defer src="../js/cookie-consent.js?v=3.2.0"></script>
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
     <script defer src="../js/er-gallery.js?v=1.0.0"></script>
-    <script defer src="../js/halloween.js?v=3.2.0"></script>
+    <script defer src="../js/halloween.js?v=3.3.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>
     
     <!-- Theme, camera stability, and lens catalog controllers -->
     <script defer src="../js/er-studio.js?v=3.0.0"></script>
-    <script defer src="../js/er-studio-pipeline.js?v=3.0.0"></script>
+    <script defer src="../js/er-studio-pipeline.js?v=3.1.0"></script>
     
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
-    <script defer src="../js/er-studio-controls.js?v=3.1.0"></script>
-    <script defer src="../js/er-pwa.js?v=1.1.0"></script>
+    <script defer src="../js/er-studio-controls.js?v=3.2.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.2.0"></script>
 
     
 </body>
