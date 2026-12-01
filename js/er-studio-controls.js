@@ -289,35 +289,12 @@
             this.initializeEliteTabs();
             this.initializePremiumLensBubbles();
             this.initializeStarEffectCards();
-            this.setupEffectSearch();
             this.setupPremiumEventListeners();
             this.setupStarAnimations();
             this.isInitialized = true;
             
             // Elite: Load critical tabs first
             this.loadEliteTabs();
-        }
-
-        setupEffectSearch() {
-            const input = document.getElementById("effectsSearchInput");
-            const clear = document.getElementById("effectsSearchClear");
-            if (!input) return;
-
-            const applySearch = () => {
-                const query = input.value.trim().toLowerCase();
-                this.searchTerm = query;
-                if (clear) clear.style.display = query ? "" : "none";
-                this.filterEliteEffects(this.activeCategory);
-            };
-
-            input.addEventListener("input", applySearch);
-            if (clear) {
-                clear.addEventListener("click", () => {
-                    input.value = "";
-                    input.focus();
-                    applySearch();
-                });
-            }
         }
 
         initializeEliteTabs() {
@@ -401,6 +378,7 @@
             smartTabs.forEach(tab => {
                 const isActive = tab.dataset.smartCat === category;
                 tab.classList.toggle('active', isActive);
+                tab.setAttribute('aria-pressed', String(isActive));
                 
                 if (isActive) {
                     this.animateEliteTab(tab);
@@ -408,10 +386,11 @@
             });
 
             // Elite: Update effects category pills with animations
-            const catTabs = document.querySelectorAll('[data-cat]');
+            const catTabs = document.querySelectorAll('.cat-pill[data-cat]');
             catTabs.forEach(tab => {
                 const isActive = tab.dataset.cat === category;
                 tab.classList.toggle('active', isActive);
+                tab.setAttribute('aria-pressed', String(isActive));
                 
                 if (isActive) {
                     this.animateEliteTab(tab);
@@ -439,9 +418,7 @@
 
             effectCards.forEach(card => {
                 const cardCategory = card.dataset.cat;
-                const searchableText = `${card.querySelector('.effect-name')?.textContent || ''} ${card.dataset.filter || ''}`.toLowerCase();
-                const matchesSearch = !this.searchTerm || searchableText.includes(this.searchTerm);
-                const shouldShow = (category === 'all' || category === 'smart' || cardCategory === category) && matchesSearch;
+                const shouldShow = category === 'all' || category === 'smart' || cardCategory === category;
                 
                 if (shouldShow) {
                     card.style.display = 'flex';

@@ -475,6 +475,7 @@
 
             /* Banner */
             "#" + BANNER_ID + "{position:fixed;bottom:12px;left:50%;width:min(760px,calc(100% - 24px));transform:translateX(-50%);z-index:9999;background:rgba(12,18,34,0.96);border:1px solid rgba(56,189,248,0.16);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.38);animation:wbcSlideUp .35s cubic-bezier(.16,1,.3,1);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0}",
+            "body.er-studio-body #" + BANNER_ID + "{width:min(640px,calc(100% - 24px))}",
             "#" + BANNER_ID + ".wbc-dismissing{animation:wbcFadeOut .35s ease-in forwards}",
 
             /* Inner layout */
@@ -552,7 +553,7 @@
             "body.light-mode .wbc-toggle input:checked+.wbc-toggle-slider:before{background:#0284c7}",
 
             /* ---------- Mobile ---------- */
-            "@media(max-width:640px){.wbc-inner{flex-direction:column;align-items:stretch;gap:14px;padding:16px 18px 18px}.wbc-close{top:8px;right:10px}.wbc-icon{display:none}.wbc-heading{font-size:13.5px}.wbc-desc{font-size:12.5px}.wbc-actions{width:100%}.wbc-btn{flex:1;padding:12px 16px;text-align:center}.wbc-actions:not(.wbc-prefs-actions){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wbc-actions:not(.wbc-prefs-actions) .wbc-btn{min-width:0;padding:10px 6px;font-size:12px;line-height:1.25;white-space:normal}.wbc-prefs-row{flex-wrap:wrap;gap:8px}.wbc-prefs-desc{font-size:11.5px}}",
+            "@media(max-width:640px){.wbc-inner{flex-direction:column;align-items:stretch;gap:14px;padding:16px 18px 18px}.wbc-close{top:8px;right:10px}.wbc-icon{display:none}.wbc-heading{font-size:13.5px}.wbc-desc{font-size:12.5px}.wbc-actions{width:100%}.wbc-btn{flex:1;padding:12px 16px;text-align:center}.wbc-actions:not(.wbc-prefs-actions){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wbc-actions:not(.wbc-prefs-actions) .wbc-btn{min-width:0;padding:10px 6px;font-size:12px;line-height:1.25;white-space:normal}.wbc-prefs-row{flex-wrap:wrap;gap:8px}.wbc-prefs-desc{font-size:11.5px}body.er-studio-body #" + BANNER_ID + "{bottom:78px;width:min(460px,calc(100% - 20px))}}",
             "@media(max-width:380px){.wbc-inner{padding:14px 14px 16px}.wbc-btn{font-size:12.5px;padding:11px 12px}}"
         ].join("\n");
         return style;

@@ -1211,7 +1211,7 @@ function escapeHTML(value) {
     if (chipText) {
       chipText.textContent = isLicensed
         ? (state.status === "active" ? "Premium active — all premium lenses unlocked" : "Seasonal access active")
-        : (state.verifying ? "Verifying license..." : "$5.99 one-time purchase unlocks all premium lenses");
+        : (state.verifying ? "Verifying license..." : "One-time $5.99 lifetime license unlocks VR scenes, 3D pose tracking, and premium lenses");
     }
     if (chipBtn) {
       chipBtn.textContent = isLicensed ? "✓ License Active" : "View $5.99 Offer";

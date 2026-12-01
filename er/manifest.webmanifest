@@ -13,9 +13,9 @@
   "icons": [
     {
       "src": "/assets/favicon/er-studio-app.svg",
-      "sizes": "192x192 512x512",
+      "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/assets/logo.png",

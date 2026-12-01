@@ -18,7 +18,7 @@
     <script src="../js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="../css/style.css?v=3.1.0">
     <link rel="stylesheet" href="../css/responsive.css?v=3.0.0">
-    <link rel="stylesheet" href="../css/er-studio.css?v=3.1.0">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.2.0">
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
@@ -111,9 +111,10 @@
                     </button>
                 </div>
             </header>
+            <p class="er-offline-status" id="erOfflineStatus" role="status" aria-live="polite" hidden></p>
             
             <!-- Elite Workspace Grid -->
-            <div class="er-workspace-grid" role="main">
+            <div class="er-workspace-grid">
                 
                 <!-- Elite Camera Card -->
                 <section class="er-camera-card" aria-label="Live Camera Extended Reality Stage">
@@ -308,9 +309,6 @@
                         </button>
                     </div>
                     
-                    <!-- Hidden close button for accessibility -->
-                    <button type="button" id="closeEffectsPanelBtn" class="visually-hidden" aria-label="Close Effects Panel" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0, 0, 0, 0);"></button>
-                    
                     <div class="effects-search-wrap">
                         <span class="search-icon" aria-hidden="true">🔍</span>
                         <input type="text" id="effectsSearchInput" class="effects-search-input" placeholder="Search effects by name..." aria-label="Search effects by name" autocomplete="off" aria-describedby="searchHelp">
@@ -322,33 +320,33 @@
                     
                     <!-- Elite Unified Category Pills -->
                     <div class="er-filter-section-heading">COLLECTION</div>
-                    <div class="smart-inventory-category-pills polished-tabs-container" id="smartCategoryPills" role="tablist" aria-label="Smart Filter Inventory Categories">
+                    <div class="smart-inventory-category-pills polished-tabs-container" id="smartCategoryPills" role="group" aria-label="Smart Filter Inventory Categories">
                         
-                        <button type="button" class="smart-cat-btn polished-tab active" data-smart-cat="smart" title="Auto-adapts based on real-time face detection" role="tab" aria-selected="true" aria-controls="smart-content">
+                        <button type="button" class="smart-cat-btn polished-tab active" data-smart-cat="smart" title="Auto-adapts based on real-time face detection" aria-pressed="true">
                             <span class="tab-icon" aria-hidden="true">🌟</span>
                             <span class="tab-label">Smart</span>
                             <span class="tab-badge">AI</span>
                         </button>
                         
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="face" title="Face-tracked ER lenses" role="tab" aria-selected="false" aria-controls="face-content">
+                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="face" title="Face-tracked ER lenses" aria-pressed="false">
                             <span class="tab-icon" aria-hidden="true">👤</span>
                             <span class="tab-label">Face</span>
                             <span class="tab-count">4</span>
                         </button>
                         
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="scene" title="Full-Frame Scene Shaders" role="tab" aria-selected="false" aria-controls="scene-content">
+                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="scene" title="Full-Frame Scene Shaders" aria-pressed="false">
                             <span class="tab-icon" aria-hidden="true">🌍</span>
                             <span class="tab-label">Scene</span>
                             <span class="tab-count">5</span>
                         </button>
                         
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="pose" title="Live camera pose-reactive effects" role="tab" aria-selected="false" aria-controls="pose-content">
+                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="pose" title="Live camera pose-reactive effects" aria-pressed="false">
                             <span class="tab-icon" aria-hidden="true">🦴</span>
                             <span class="tab-label">Pose</span>
                             <span class="tab-count">3</span>
                         </button>
                         
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="all" title="Browse all effects" role="tab" aria-selected="false" aria-controls="all-content">
+                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="all" title="Browse all effects" aria-pressed="false">
                             <span class="tab-icon" aria-hidden="true">✨</span>
                             <span class="tab-label">Studio</span>
                             <span class="tab-count">12</span>
@@ -387,14 +385,14 @@
                         <span class="er-license-chip-icon" id="erLicenseChipIcon">💎</span>
                         <span class="er-license-chip-copy">
                             <strong>Unlock Premium</strong>
-                            <span class="er-license-chip-text" id="erLicenseChipText">$5.99 one-time purchase unlocks all premium lenses</span>
+                            <span class="er-license-chip-text" id="erLicenseChipText">One-time $5.99 lifetime license unlocks VR scenes, 3D pose tracking, and premium lenses</span>
                         </span>
                         <button type="button" class="er-license-chip-btn" id="erLicenseChipBtn">View $5.99 Offer</button>
                     </div>
                     
                     <!-- Elite Unified Effect Category Pills -->
                     <div class="er-filter-section-heading">CATEGORY</div>
-                    <div class="effects-category-pills polished-tabs" role="tablist" aria-label="Effect Categories">
+                    <div class="effects-category-pills polished-tabs" role="group" aria-label="Effect Categories">
                         
                         <button type="button" class="cat-pill polished-tab active" data-cat="smart" title="Auto-detect face and prioritize matching filters">
                             <span class="tab-icon">🌟</span>
@@ -578,11 +576,11 @@
     </div>
     
     <!-- Elite Snapshot Modal -->
-    <div id="snapshotModal" class="snapshot-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="snapshotTitle">
+    <div id="snapshotModal" class="snapshot-modal" role="dialog" aria-modal="true" aria-labelledby="snapshotTitle" aria-hidden="true" tabindex="-1">
         <div class="snapshot-backdrop" data-action="close-snapshot"></div>
         <div class="snapshot-card">
             <div class="snapshot-header">
-                <h2 id="snapshotTitle">📸 Your Premium Snapshot</h2>
+                <h2 id="snapshotTitle">📸 Snapshot Gallery</h2>
                 <button type="button" class="snapshot-close" id="closeSnapshotModalBtn" aria-label="Close Snapshot">
                     ✕
                 </button>
@@ -593,19 +591,31 @@
                 
                 <div class="snapshot-btn-row">
                     <a id="downloadSnapshotBtn" class="btn camera-btn-primary" download="webzonebw-er-snapshot.png">
-                        💾 Save HD Snapshot
+                        💾 Download Snapshot
                     </a>
                     <button type="button" class="btn" id="closeSnapshotBtn">
                         ✕ Close
                     </button>
                 </div>
+                <section class="er-gallery-library" aria-labelledby="erGalleryHeading">
+                    <div class="er-gallery-header">
+                        <div>
+                            <h3 id="erGalleryHeading">Saved on this device</h3>
+                            <p><span id="erGalleryCount">0</span> of 12 snapshots</p>
+                        </div>
+                        <button type="button" id="clearGalleryBtn" class="er-gallery-clear" disabled>Clear gallery</button>
+                    </div>
+                    <p id="erGalleryEmpty" class="er-gallery-empty">Your saved snapshots will appear here. They stay on this device.</p>
+                    <div id="erGalleryGrid" class="er-gallery-grid" aria-live="polite"></div>
+                    <p id="erGalleryStatus" class="er-gallery-status" role="status" aria-live="polite"></p>
+                </section>
             </div>
         </div>
     </div>
     
     <!-- Elite Footer -->
     <nav class="er-mobile-app-nav" aria-label="ER Studio app navigation">
-        <button type="button" data-er-nav="camera" class="active" aria-label="Open camera">
+        <button type="button" data-er-nav="camera" class="active" aria-current="page" aria-label="Open camera">
             <span aria-hidden="true">📷</span><span>Camera</span>
         </button>
         <button type="button" data-er-nav="lenses" aria-label="Open lenses">
@@ -649,11 +659,12 @@
     <script defer src="../js/script.js?v=3.0.0"></script>
     <script defer src="../js/beatles-playlists.js?v=3.0.0"></script>
     <script defer src="../js/cookie-utils.js?v=3.0.0"></script>
-    <script defer src="../js/cookie-consent.js?v=3.0.0"></script>
+    <script defer src="../js/cookie-consent.js?v=3.1.0"></script>
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
-    <script defer src="../js/er-license-premium.js?v=3.0.0"></script>
-    <script defer src="../js/halloween.js?v=3.1.0"></script>
+    <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
+    <script defer src="../js/er-gallery.js?v=1.0.0"></script>
+    <script defer src="../js/halloween.js?v=3.2.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>
@@ -664,8 +675,8 @@
     
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
-    <script defer src="../js/er-studio-controls.js?v=3.0.0"></script>
-    <script defer src="../js/er-pwa.js?v=1.0.1"></script>
+    <script defer src="../js/er-studio-controls.js?v=3.1.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.1.0"></script>
 
     
 </body>

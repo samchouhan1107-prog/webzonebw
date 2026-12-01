@@ -3,7 +3,9 @@
 
   const installButtons = Array.from(document.querySelectorAll(".er-install-app-btn"));
   const message = document.getElementById("erInstallMessage");
+  const offlineStatus = document.getElementById("erOfflineStatus");
   let installPrompt = null;
+  let connectionMessageTimer = 0;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
@@ -19,9 +21,31 @@
     message.hidden = false;
   }
 
-  setInstallVisible(!isStandalone);
+  function updateConnectionStatus(isReturn = false) {
+    if (!offlineStatus) return;
+    window.clearTimeout(connectionMessageTimer);
+    if (!navigator.onLine) {
+      offlineStatus.textContent = "Offline mode: saved snapshots and local camera controls remain available; network-dependent lens resources and Premium verification may be unavailable.";
+      offlineStatus.hidden = false;
+      return;
+    }
+    if (isReturn) {
+      offlineStatus.textContent = "Back online. Studio services can reconnect.";
+      offlineStatus.hidden = false;
+      connectionMessageTimer = window.setTimeout(() => {
+        offlineStatus.hidden = true;
+      }, 4000);
+      return;
+    }
+    offlineStatus.hidden = true;
+  }
 
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  setInstallVisible(!isStandalone);
+  updateConnectionStatus();
+  window.addEventListener("offline", () => updateConnectionStatus());
+  window.addEventListener("online", () => updateConnectionStatus(true));
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
         .catch((error) => console.warn("[WEBZONEBW ER] App install support unavailable:", error));
@@ -43,9 +67,18 @@
   installButtons.forEach((button) => {
     button.addEventListener("click", async () => {
       if (installPrompt) {
-        installPrompt.prompt();
-        await installPrompt.userChoice;
-        installPrompt = null;
+        try {
+          await installPrompt.prompt();
+          const choice = await installPrompt.userChoice;
+          if (choice.outcome === "dismissed") {
+            showMessage("Install was dismissed. You can install ER Studio later from your browser menu.");
+          }
+        } catch (error) {
+          console.warn("[WEBZONEBW ER] App install prompt failed:", error);
+          showMessage("Install is unavailable right now. Use your browser menu to install ER Studio.");
+        } finally {
+          installPrompt = null;
+        }
         return;
       }
 
@@ -63,20 +96,24 @@
     button.addEventListener("click", () => {
       navButtons.forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
+      navButtons.forEach((item) => item.removeAttribute("aria-current"));
+      button.setAttribute("aria-current", "page");
 
       const destination = button.dataset.erNav;
       if (destination === "camera") {
-        document.getElementById("cameraViewport")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("cameraViewport")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       } else if (destination === "lenses") {
-        document.getElementById("effectsCardGrid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("effectsCardGrid")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       } else if (destination === "gallery") {
-        const modal = document.getElementById("snapshotModal");
-        const preview = document.getElementById("snapshotImg");
-        if (modal && preview?.src) {
-          modal.style.display = "flex";
-          modal.querySelector(".snapshot-close")?.focus();
+        if (window.WEBZONEBW_GALLERY) {
+          window.WEBZONEBW_GALLERY.open(button).catch((error) => {
+            console.warn("[WEBZONEBW ER] Gallery could not be opened:", error);
+            showMessage("The snapshot gallery is unavailable in this browser.");
+          });
         } else {
-          showMessage("Capture a snapshot to add it to your gallery.");
+          showMessage("The snapshot gallery is unavailable in this browser.");
         }
       } else if (destination === "premium") {
         window.WEBZONEBW_LICENSE?.openCheckout();

@@ -91,6 +91,7 @@ function initWebZoneERStudio() {
   const filterBtns = [];
   const tabBtns = [];
   const snapshotModal = document.getElementById("snapshotModal");
+  const closeSnapshotModalBtn = document.getElementById("closeSnapshotModalBtn");
 
   // ==========================================================
   // TEST MODE / EXPLORE SAMPLE IMAGES
@@ -98,8 +99,8 @@ function initWebZoneERStudio() {
 
   const testModeBtn = document.getElementById("testModeBtn");
   const downloadLink = document.getElementById("downloadSnapshotBtn");
-  const closeSnapBtn = document.getElementById("closeSnapshotBtn");
   const capturePhotoText = document.getElementById("capturePhotoText");
+  let fallbackSnapshotUrl = null;
 
   // Camera & Microphone Permission Alert Elements
   const permissionAlertModal = document.getElementById("permissionAlertModal");
@@ -598,24 +599,75 @@ function initWebZoneERStudio() {
     await initCamera();
   }
 
+  function createSnapshotBlob(sourceCanvas) {
+    if (!sourceCanvas || !sourceCanvas.width || !sourceCanvas.height) {
+      return Promise.reject(new Error("No camera frame is available to capture."));
+    }
+
+    const maxDimension = 1280;
+    const scale = Math.min(1, maxDimension / Math.max(sourceCanvas.width, sourceCanvas.height));
+    const output = document.createElement("canvas");
+    output.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+    output.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+    const context = output.getContext("2d");
+    if (!context) return Promise.reject(new Error("Snapshot processing is unavailable."));
+    context.drawImage(sourceCanvas, 0, 0, output.width, output.height);
+
+    return new Promise((resolve, reject) => {
+      try {
+        output.toBlob((blob) => {
+          output.width = 0;
+          output.height = 0;
+          if (!blob) {
+            reject(new Error("The browser could not encode this snapshot."));
+            return;
+          }
+          resolve(blob);
+        }, "image/jpeg", 0.78);
+      } catch (error) {
+        output.width = 0;
+        output.height = 0;
+        reject(error);
+      }
+    });
+  }
+
+  function captureSnapshot(sourceCanvas, filterId) {
+    return createSnapshotBlob(sourceCanvas).then((blob) => {
+      if (window.WEBZONEBW_GALLERY) {
+        return window.WEBZONEBW_GALLERY.capture(blob, filterId, snapBtn);
+      }
+
+      const snapshotImg = document.getElementById("snapshotImg");
+      if (fallbackSnapshotUrl) URL.revokeObjectURL(fallbackSnapshotUrl);
+      fallbackSnapshotUrl = URL.createObjectURL(blob);
+      if (snapshotImg) snapshotImg.src = fallbackSnapshotUrl;
+      if (downloadLink) {
+        downloadLink.href = fallbackSnapshotUrl;
+        downloadLink.download = `webzone-er-${filterId || "snapshot"}.jpg`;
+      }
+      if (snapshotModal) {
+        snapshotModal.classList.add("active");
+        snapshotModal.setAttribute("aria-hidden", "false");
+        closeSnapshotModalBtn?.focus();
+      }
+    }).catch((error) => {
+      console.warn("[WEBZONEBW ER] Snapshot capture failed:", error);
+      if (window.WEBZONEBW_GALLERY) {
+        window.WEBZONEBW_GALLERY.setStatus(error.message || "Could not capture this snapshot.");
+        if (!snapshotModal?.classList.contains("active")) {
+          window.WEBZONEBW_GALLERY.open(snapBtn);
+        }
+      } else if (capturePhotoText) {
+        capturePhotoText.textContent = error.message || "Could not capture this snapshot.";
+      }
+    });
+  }
+
   // Snap photo
   function snapPhoto() {
-    const canvas = document.getElementById("cameraCanvas");
-    if (canvas) {
-      // Convert canvas to image
-      const imageData = canvas.toDataURL('image/png');
-      
-      // Show snapshot modal
-      const snapshotModal = document.getElementById("snapshotModal");
-      const snapshotImg = document.getElementById("snapshotImg");
-      const downloadLink = document.getElementById("downloadSnapshotBtn");
-      
-      if (snapshotModal && snapshotImg && downloadLink) {
-        snapshotImg.src = imageData;
-        downloadLink.href = imageData;
-        snapshotModal.style.display = 'block';
-      }
-    }
+    const sourceCanvas = document.getElementById("cameraCanvas");
+    captureSnapshot(sourceCanvas, currentFilter);
   }
 
   const erPerf = {
@@ -2033,7 +2085,10 @@ function initWebZoneERStudio() {
         studioState.effectEnabled = saved.effectEnabled !== false;
         studioState.animationEnabled = saved.animationEnabled !== false;
         studioState.backgroundEnabled = saved.backgroundEnabled !== false;
-        studioState.strength = Math.max(0, Math.min(1, Number(saved.strength) || 1));
+        const savedStrength = Number(saved.strength);
+        if (Number.isFinite(savedStrength)) {
+          studioState.strength = Math.max(0, Math.min(1, savedStrength));
+        }
         studioState.selectedFilter = typeof saved.selectedFilter === "string" ? saved.selectedFilter : "cartoon";
       }
     } catch (e) { /* storage unavailable */ }
@@ -2453,11 +2508,23 @@ function initWebZoneERStudio() {
   erLoadStudioState();
   if (studioState.selectedFilter && studioState.selectedFilter !== "cartoon") {
     setTimeout(() => {
-      currentFilter = studioState.selectedFilter;
-      updateLensUI();
-      document.querySelectorAll(".effect-card").forEach((card) => {
-        card.classList.toggle("active", card.dataset.filter === studioState.selectedFilter);
-      });
+      const savedConfig = allFilterConfigs.find(
+        (config) => config.id === studioState.selectedFilter,
+      );
+      if (!savedConfig) {
+        studioState.selectedFilter = "cartoon";
+        erSaveStudioState();
+        return;
+      }
+
+      const restoreFilter = () => selectFilter(savedConfig.id);
+      if (savedConfig.isPremium) {
+        isFeatureAvailable(savedConfig.id).then((available) => {
+          if (available) restoreFilter();
+        });
+      } else {
+        restoreFilter();
+      }
     }, 0);
   }
 
@@ -4002,11 +4069,13 @@ function initWebZoneERStudio() {
     // Sync smart ribbon tabs
     smartCatBtns.forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.smartCat === cat);
+      btn.setAttribute("aria-pressed", btn.dataset.smartCat === cat ? "true" : "false");
     });
 
     // Sync effects-panel pills
     catPills.forEach((pill) => {
       pill.classList.toggle("active", pill.dataset.cat === cat);
+      pill.setAttribute("aria-pressed", pill.dataset.cat === cat ? "true" : "false");
     });
 
     // Filter the effects panel cards
@@ -4017,6 +4086,12 @@ function initWebZoneERStudio() {
       const show = cat === "all" || cat === "smart" || cardCats.includes(cat);
 
       card.style.display = show ? "flex" : "none";
+    });
+
+    document.querySelectorAll(".lens-category-group").forEach((group) => {
+      const groupCategory = group.dataset.category;
+      group.style.display =
+        cat === "all" || cat === "smart" || groupCategory === cat ? "" : "none";
     });
 
     renderSmartLensTrack();
@@ -4077,6 +4152,12 @@ function initWebZoneERStudio() {
         } else {
           card.style.display = "none";
         }
+      });
+
+      document.querySelectorAll(".lens-category-group").forEach((group) => {
+        const hasVisibleEffect = Array.from(group.querySelectorAll(".effect-card"))
+          .some((card) => card.style.display !== "none");
+        group.style.display = hasVisibleEffect ? "" : "none";
       });
     });
 
@@ -5284,35 +5365,13 @@ function initWebZoneERStudio() {
         }
       } catch (e) {}
 
-      const dataUrl = canvas.toDataURL("image/png");
-
-      if (snapshotImg) {
-        snapshotImg.src = dataUrl;
-      }
-
-      if (downloadLink) {
-        downloadLink.href = dataUrl;
-
-        downloadLink.download = `webzone-hd-${currentFilter}-${Date.now()}.png`;
-      }
-
-      if (snapshotModal) {
-        snapshotModal.style.display = "block";
-      }
+      captureSnapshot(canvas, currentFilter);
     });
   }
 
   // ==========================================================
   // CLOSE SNAPSHOT
   // ==========================================================
-
-  if (closeSnapBtn) {
-    closeSnapBtn.addEventListener("click", () => {
-      if (snapshotModal) {
-        snapshotModal.style.display = "none";
-      }
-    });
-  }
 
   // ==========================================================
   // BACKDROP CLICK HANDLERS (data-action, no inline JS)
@@ -5328,11 +5387,6 @@ function initWebZoneERStudio() {
       closePermissionAlert();
     }
 
-    if (action === "close-snapshot") {
-      if (snapshotModal) {
-        snapshotModal.style.display = "none";
-      }
-    }
   });
 
   // ==========================================================
@@ -5517,7 +5571,7 @@ function initWebZoneERStudio() {
         ? "Premium active — all premium lenses unlocked"
         : pending
           ? "Verifying license..."
-          : "$5.99 one-time purchase unlocks all premium lenses";
+          : "One-time $5.99 lifetime license unlocks VR scenes, 3D pose tracking, and premium lenses";
     }
 
     if (licenseChipBtn) {
@@ -8887,7 +8941,7 @@ function initWebZoneERStudio() {
       if (erLicenseChip) {
         erLicenseChip.classList.remove("promo-active");
         erLicenseChipIcon.textContent = hasPaidLicense ? "💎" : "🔒";
-        erLicenseChipText.textContent = hasPaidLicense ? "Premium active — all premium lenses unlocked" : "$5.99 one-time purchase unlocks all premium lenses";
+        erLicenseChipText.textContent = hasPaidLicense ? "Premium active — all premium lenses unlocked" : "One-time $5.99 lifetime license unlocks VR scenes, 3D pose tracking, and premium lenses";
         erLicenseChipBtn.textContent = hasPaidLicense ? "Manage" : "View $5.99 Offer";
         erLicenseChipBtn.style.background = "";
       }

@@ -1,7 +1,8 @@
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const APP_SHELL = [
   "/er/",
+  "/er/manifest.webmanifest",
   "/css/style.css",
   "/css/responsive.css",
   "/css/er-studio.css",
@@ -10,10 +11,12 @@ const APP_SHELL = [
   "/css/er-premium-checkout.css",
   "/css/er-studio-enhancements.css",
   "/js/script.js",
+  "/js/consent-bootstrap.js",
   "/js/beatles-playlists.js",
   "/js/cookie-utils.js",
   "/js/cookie-consent.js",
   "/js/er-license-premium.js",
+  "/js/er-gallery.js",
   "/js/halloween.js",
   "/js/er-studio-accessibility.js",
   "/js/er-studio.js",
@@ -29,7 +32,7 @@ const APP_SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(APP_SHELL.map((url) => cache.add(url)));
+    await cache.addAll(APP_SHELL);
     await self.skipWaiting();
   })());
 });
@@ -55,24 +58,29 @@ self.addEventListener("fetch", (event) => {
         const response = await fetch(request);
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          cache.put("/er/", response.clone());
+          await cache.put("/er/", response.clone());
         }
         return response;
       } catch {
-        return (await caches.match(request, { ignoreSearch: true })) ||
-          (await caches.match("/er/")) || Response.error();
+        const cache = await caches.open(CACHE_NAME);
+        const cached = (await cache.match(request, { ignoreSearch: true })) ||
+          (await cache.match("/er/"));
+        return cached || new Response(
+          "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ER Studio offline</title><body><main><h1>ER Studio is offline</h1><p>The studio shell is not cached on this device yet. Reconnect once, then reopen ER Studio.</p></main></body></html>",
+          { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+        );
       }
     })());
     return;
   }
 
-  if (url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/favicon/")) {
+  if (url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/") || url.pathname === "/er/manifest.webmanifest") {
     event.respondWith((async () => {
-      const cached = await caches.match(request, { ignoreSearch: true });
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request, { ignoreSearch: true });
       try {
         const response = await fetch(request);
         if (response.ok) {
-          const cache = await caches.open(CACHE_NAME);
           await cache.put(request, response.clone());
         }
         return response;
