@@ -232,6 +232,14 @@
         <priority>0.8</priority>
     </url>
 
+    <!-- Windows Network Troubleshooting -->
+    <url>
+        <loc>https://webzonebw.in/articles/windows-network-troubleshooting/</loc>
+        <lastmod>2026-12-01</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
 
     <!-- ========================================================
          RSS FEED
