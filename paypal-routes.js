@@ -49,7 +49,8 @@ function createPayPalRouter(ctx) {
     // --- PayPal API Configuration (PayPal ONLY - no other gateway) ---
     const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID;
     const PAYPAL_CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET;
-    const PAYPAL_MODE = (process.env.PAYPAL_MODE || "sandbox").trim().toLowerCase();
+    const defaultPayPalMode = process.env.NODE_ENV === "production" ? "live" : "sandbox";
+    const PAYPAL_MODE = (process.env.PAYPAL_MODE || defaultPayPalMode).trim().toLowerCase();
     const IS_PAYPAL_LIVE = PAYPAL_MODE === "production" || PAYPAL_MODE === "live";
     const PAYPAL_BASE_URL = IS_PAYPAL_LIVE
         ? "https://api-m.paypal.com"
@@ -454,17 +455,17 @@ function createPayPalRouter(ctx) {
 
             if (webhookData.event_type === "PAYMENT.CAPTURE.COMPLETED") {
                 const capture = webhookData.resource;
-                const paypalOrderId = capture.custom_id || capture.supplementary_data?.related_ids?.[0];
 
-                if (!paypalOrderId) {
-                    console.error("[WEBZONEBW] PayPal webhook missing custom_id");
-                    return createErrorResponse(res, 400, 'MISSING_CUSTOM_ID',
-                        'PayPal webhook missing custom identifier');
-                }
-
-                if (!capture || !capture.amount || !capture.status) {
+                if (!capture || !capture.amount || !capture.status || !capture.id) {
                     return createErrorResponse(res, 400, 'INVALID_WEBHOOK_DATA',
                         'Invalid webhook data structure');
+                }
+
+                const paypalOrderId = capture.supplementary_data?.related_ids?.order_id;
+                if (!paypalOrderId) {
+                    console.error("[WEBZONEBW] PayPal webhook missing related order ID");
+                    return createErrorResponse(res, 400, 'MISSING_ORDER_ID',
+                        'PayPal webhook is missing the related order ID');
                 }
 
                 const storedOrder = licenseStore.orders.get(paypalOrderId);
@@ -476,13 +477,16 @@ function createPayPalRouter(ctx) {
 
                 const capturedAmount = capture.amount?.value;
                 const expectedAmount = storedOrder.amountUsd?.toString() || "5.99";
+                const capturedCurrency = capture.amount?.currency_code;
+                const expectedCurrency = storedOrder.currency || PAYPAL_CURRENCY;
 
-                if (capturedAmount !== expectedAmount) {
-                    console.error("[WEBZONEBW] Amount mismatch - expected:", expectedAmount, "got:", capturedAmount);
+                if (capturedAmount !== expectedAmount || capturedCurrency !== expectedCurrency) {
+                    console.error("[WEBZONEBW] Amount or currency mismatch - expected:",
+                        expectedAmount, expectedCurrency, "got:", capturedAmount, capturedCurrency);
                     return createErrorResponse(res, 400, 'AMOUNT_MISMATCH',
-                        'Payment amount mismatch', {
-                        expected: expectedAmount,
-                        received: capturedAmount
+                        'Payment amount or currency mismatch', {
+                        expected: `${expectedAmount} ${expectedCurrency}`,
+                        received: `${capturedAmount} ${capturedCurrency || "unknown"}`
                     });
                 }
 
@@ -505,7 +509,6 @@ function createPayPalRouter(ctx) {
                 }
 
                 const licenseKey = generateLicenseKey();
-                const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours from now
 
                 licenseStore.licenses.set(licenseKey, {
                     licenseKey: licenseKey,
@@ -515,7 +518,6 @@ function createPayPalRouter(ctx) {
                     amount: storedOrder.amount,
                     status: "ACTIVE",
                     issuedAt: new Date().toISOString(),
-                    expiresAt: expiresAt,
                     lastVerifiedAt: new Date().toISOString(),
                     paymentReference: capture.id,
                     paymentStatus: capture.status,
@@ -529,13 +531,12 @@ function createPayPalRouter(ctx) {
 
                 saveLicenseStore();
 
-                console.log(`[WEBZONEBW] License ${licenseKey} created for ${storedOrder.email} (24-hour access)`);
+                console.log(`[WEBZONEBW] Premium license ${licenseKey} created for ${storedOrder.email}`);
 
                 return res.json({
                     success: true,
                     licenseKey: licenseKey,
                     message: "License created successfully",
-                    expiresAt: expiresAt,
                     timestamp: new Date().toISOString()
                 });
             }
@@ -563,6 +564,18 @@ function createPayPalRouter(ctx) {
                     'Order ID is required');
             }
 
+            const storedOrder = licenseStore.orders.get(String(orderId)) ||
+                Array.from(licenseStore.orders.values()).find((order) =>
+                    order.paypalOrderId === String(orderId)
+                );
+            if (!storedOrder) {
+                return res.status(404).json({ success: false, error: "ORDER_NOT_FOUND" });
+            }
+
+            if (email && storedOrder.email && String(email).toLowerCase() !== storedOrder.email.toLowerCase()) {
+                return res.status(403).json({ success: false, error: "EMAIL_MISMATCH" });
+            }
+
             if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
                 return createErrorResponse(res, 503, 'PAYMENT_NOT_CONFIGURED',
                     'Payment system is not configured');
@@ -581,21 +594,13 @@ function createPayPalRouter(ctx) {
             );
 
             const captureStatus = data && data.status;
-            const storedOrder = licenseStore.orders.get(String(orderId)) ||
-                Array.from(licenseStore.orders.values()).find((order) =>
-                    order.paypalOrderId === String(orderId)
-                );
 
-            if (!ok || captureStatus !== "COMPLETED" || !storedOrder) {
+            if (!ok || captureStatus !== "COMPLETED") {
                 console.warn("[WEBZONEBW] PayPal capture not completed:", captureStatus, data && data.message);
                 return res.status(402).json({
                     success: false,
                     error: "PAYMENT_NOT_VERIFIED - PayPal has not confirmed this payment. Premium stays locked."
                 });
-            }
-
-            if (email && storedOrder.email && String(email).toLowerCase() !== storedOrder.email.toLowerCase()) {
-                return res.status(403).json({ success: false, error: "EMAIL_MISMATCH" });
             }
 
             const capturedPayment = getCapturedPayment(data);
@@ -729,7 +734,7 @@ function createPayPalRouter(ctx) {
             }
 
             /* Fail-closed: unpaid orders NEVER get a license. */
-            if (storedOrder.status !== "PAID" || !storedOrder.licenseKey) {
+            if (!["PAID", "COMPLETED"].includes(storedOrder.status) || !storedOrder.licenseKey) {
                 return res.status(402).json({
                     success: false,
                     error: "PAYMENT_NOT_VERIFIED - PayPal has not confirmed this payment. Premium stays locked."

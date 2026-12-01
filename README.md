@@ -43,10 +43,10 @@ I enjoy building practical technology solutions, exploring modern tools and plat
 * **Permission Management**: User-friendly camera access handling
 
 ### 🎨 Filter System
-* **20+ Professional Filters**: Face AR, Scene, VR, and Premium categories
+* **12 Studio Lenses**: Four Face, five Scene, and three Pose effects
 * **Environment-Aware Filters**: Smart filter detection and application
 * **Atmospheric Effects**: Fog, particles, lighting, and animations
-* **Premium Content**: Exclusive filters with 24-hour access
+* **Premium Studio License**: One-time purchase with server-side payment verification
 * **Smart Categories**: Auto-adapting filter organization
 
 ### 🌙 User Experience
@@ -196,7 +196,7 @@ The WEBZONEBW-ER Studio is the unified camera effects experience at `er/index.ht
 * **Feature Packs**: Connected packages containing effects, tunes, and content.
 * **Secure Entitlement**: Server-side verified premium access (no local-storage-only reliance).
 * **Enhanced Payment Flow**: PayPal secure checkout ($5.99 USD) with improved user experience and error handling.
-* **Premium Halloween Filters**: Witch Ritual, Haunted Forest, Ghost Aura, Pumpkin Pose with 24-hour access.
+* **Timed FaceFilter Offers**: Angel Halo, Witch Ritual, Haunted Forest, VR Cyberdeck, VR Haunted Manor, and Pumpkin Pose.
 * **Content Pipeline**: Dynamic loading of articles, news, updates, hardware care, and assistance guides.
 * **Responsive Design**: Polished experience across mobile, tablet, and desktop.
 * **Demo Mode**: Fallback functionality for testing and development environments.

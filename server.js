@@ -641,6 +641,23 @@ function getSessionStats() {
 // Apply enhanced rate limiting to all API routes
 app.use("/api", enhancedRateLimiter);
 
+function requireAdminDiagnostics(req, res, next) {
+    const configuredKey = process.env.ADMIN_KEY;
+    const suppliedKey = req.get("x-admin-key");
+    if (!configuredKey || typeof suppliedKey !== "string") {
+        return res.sendStatus(404);
+    }
+
+    const expected = Buffer.from(configuredKey, "utf8");
+    const supplied = Buffer.from(suppliedKey, "utf8");
+    if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+        return res.sendStatus(404);
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    return next();
+}
+
 /* ============================================================
  * USER AUTHENTICATION ENDPOINTS
  * ============================================================ */
@@ -755,35 +772,8 @@ app.get("/api/session", (req, res) => {
  * ============================================================ */
 
 app.get("/api/health", (req, res) => {
-    const memoryUsage = process.memoryUsage();
-    const healthData = {
-        status: "healthy",
-        timestamp: new Date().toISOString(),
-        version: SERVER_VERSION,
-        uptime: process.uptime(),
-        environment: NODE_ENV,
-        memory: {
-            used: Math.round(memoryUsage.rss / 1024 / 1024), // MB
-            total: Math.round(memoryUsage.heapTotal / 1024 / 1024), // MB
-            free: Math.round(memoryUsage.heapFree / 1024 / 1024), // MB
-            external: Math.round(memoryUsage.external / 1024 / 1024) // MB
-        },
-        sessions: {
-            active: userSessions.size,
-            totalCreated: userSessions.size
-        },
-        licenses: {
-            total: licenseStore.licenses.size,
-            active: Array.from(licenseStore.licenses.values()).filter(l => l.status === "ACTIVE").length
-        },
-        security: {
-            rateLimitWindow: SECURITY_CONFIG.rateLimit.windowMs,
-            maxRequests: SECURITY_CONFIG.rateLimit.maxRequests,
-            maxRequestsPerIP: SECURITY_CONFIG.rateLimit.maxRequestsPerIP
-        }
-    };
-
-    res.json(healthData);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ status: "healthy" });
 });
 
 /* CSP Report Endpoint */
@@ -801,7 +791,7 @@ app.post("/api/security-csp-report", (req, res) => {
 });
 
 /* Enhanced Metrics Endpoint */
-app.get("/api/metrics", (req, res) => {
+app.get("/api/metrics", requireAdminDiagnostics, (req, res) => {
     const memoryUsage = process.memoryUsage();
     const now = Date.now();
     
@@ -1024,31 +1014,32 @@ const { getPayPalToken, verifyPayPalWebhook, isLicenseValid } = paypalModule.hel
 // Health check (used by deployment platforms + readiness tests)
 
 // Security audit endpoint
-app.get("/api/security-audit", (req, res) => {
+app.get("/api/security-audit", requireAdminDiagnostics, (req, res) => {
     const securityAudit = {
         timestamp: new Date().toISOString(),
         server: PROJECT_NAME,
         version: SERVER_VERSION,
         environment: NODE_ENV,
         securityHeaders: {
-            "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+            ...(IS_PRODUCTION
+                ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload" }
+                : {}),
             "X-Content-Type-Options": "nosniff",
-            "X-Frame-Options": "SAMEORIGIN",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
             "X-XSS-Protection": "1; mode=block",
             "X-Permitted-Cross-Domain-Policies": "none"
         },
         securityFeatures: {
-            httpsRedirect: true,
+            httpsRedirect: false,
             contentSecurityPolicy: true,
             rateLimiting: true,
             helmetProtection: true,
-            secureCookies: true,
+            secureCookies: IS_PRODUCTION,
             inputValidation: true
         },
         compliance: {
-            hsts: true,
+            hsts: IS_PRODUCTION,
             csp: true,
             xssProtection: true,
             clickjackingProtection: true,
@@ -1060,7 +1051,7 @@ app.get("/api/security-audit", (req, res) => {
 });
 
 // Status API
-app.get("/api/status", (req, res) => {
+app.get("/api/status", requireAdminDiagnostics, (req, res) => {
     const memory = process.memoryUsage();
     res.status(200).json({
         success: true,
@@ -1149,6 +1140,7 @@ app.use("/er/js", express.static(path.join(__dirname, "js"), staticOptions()));
 const PRIVATE_STATIC_PATHS = new Set([
     "/server.js",
     "/paypal-routes.js",
+    "/validate.js",
     "/package.json",
     "/package-lock.json",
     "/Dockerfile",
@@ -1164,7 +1156,7 @@ app.use((req, res, next) => {
     } catch (error) {
         return res.status(400).type("text/plain").send("Invalid request path");
     }
-    requestPath = path.posix.normalize(requestPath);
+    requestPath = path.posix.normalize(requestPath).toLowerCase();
     if (!requestPath.startsWith("/")) {
         requestPath = `/${requestPath}`;
     }
@@ -1173,7 +1165,9 @@ app.use((req, res, next) => {
         requestPath.startsWith("/scripts/") ||
         requestPath.startsWith("/data/") ||
         requestPath.startsWith("/certs/") ||
-        requestPath.startsWith("/.git/")
+        requestPath.startsWith("/.git/") ||
+        requestPath === "/node_modules" ||
+        requestPath.startsWith("/node_modules/")
     ) {
         return res.status(404).type("text/plain").send("Not found");
     }
