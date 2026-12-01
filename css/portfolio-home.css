@@ -42,3 +42,35 @@
 .portfolio-explore-card li strong a {
     font-weight: 700;
 }
+
+/* Keep the minimized global player compact on small homepage viewports. */
+@media (max-width: 600px) {
+    body .webzonebw-global-player.webzonebw-player-minimized {
+        right: max(8px, env(safe-area-inset-right));
+        bottom: max(4px, env(safe-area-inset-bottom));
+    }
+
+    body .webzonebw-player-minimized .webzonebw-player-inner {
+        min-height: 44px;
+        padding: 3px;
+        gap: 4px;
+    }
+
+    body .webzonebw-player-minimized .webzonebw-track-icon {
+        display: none;
+    }
+
+    body .webzonebw-player-minimized .webzonebw-main-controls {
+        gap: 4px;
+    }
+
+    body .webzonebw-player-minimized .webzonebw-play-btn {
+        width: 38px;
+        height: 38px;
+    }
+
+    body .webzonebw-player-minimized #webzonebwMinimize {
+        width: 32px;
+        height: 32px;
+    }
+}
