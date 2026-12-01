@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_SHELL = [
   "/er/",
   "/css/style.css",
@@ -69,13 +69,16 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/favicon/")) {
     event.respondWith((async () => {
       const cached = await caches.match(request, { ignoreSearch: true });
-      const refresh = fetch(request).then((response) => {
+      try {
+        const response = await fetch(request);
         if (response.ok) {
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
         }
         return response;
-      }).catch(() => cached || Response.error());
-      return cached || refresh;
+      } catch {
+        return cached || Response.error();
+      }
     })());
   }
 });
