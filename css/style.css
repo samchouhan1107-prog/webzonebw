@@ -7987,8 +7987,8 @@ body .webzonebw-player-minimized .webzonebw-player-btn {
 }
 
 body .webzonebw-player-minimized .webzonebw-play-btn {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    border-color: rgba(147, 197, 253, .6);
+    background: linear-gradient(135deg, #334155, #1e293b);
+    border-color: rgba(148, 163, 184, .45);
     color: #ffffff;
 }
 

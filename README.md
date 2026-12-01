@@ -252,7 +252,7 @@ The transition to a unified Studio+ experience ensures that premium content, upd
 
 ### CSS Styling & Sidebar Audit
 
-* **CSS Version Standardization**: All 24 HTML pages now use consistent `?v=2.3.0` cache-busting parameters for `style.css` and `responsive.css`
+* **CSS Version Standardization**: Shared stylesheets use versioned cache-busting parameters so updates are picked up across pages.
 * **Dark Black Sidebar**: Unified `--bg-sidebar: #090B0D` applied across entire project; ER Studio mobile sidebar now uses `var(--bg-sidebar)` instead of hardcoded `rgba(3, 7, 18, 0.98)`
 * **Button Backgrounds**: All buttons use consistent CSS variables (`--grad-button-surface`, `--hover-surface`) with dark theme values
 * **Movie Launch Special Popup Removed**: HERSHEY Movie Launch Special promotional banner and effect cards removed from ER Studio page
