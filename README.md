@@ -167,13 +167,12 @@ WebZoneBW/
 │   ├── package.json (Node.js Dependencies)
 │   ├── package-lock.json (Dependency Lock)
 │   ├── Dockerfile (Container Deployment)
-│   ├── render.yaml (Cloud Deployment)
 │   ├── CNAME (Custom Domain)
 │   ├── robots.txt (Search Engine Rules)
 │   └── sitemap.xml (SEO Sitemap)
 │
 └── 📊 Additional Resources
-    ├── scripts/ (Deployment Scripts)
+    ├── scripts/ (Maintenance Scripts)
     ├── seo/ (SEO Templates)
     ├── .env.example (Environment Variable Template)
     ├── llms.txt (LLM Configuration)

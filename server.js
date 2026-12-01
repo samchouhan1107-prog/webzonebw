@@ -1142,7 +1142,6 @@ const PRIVATE_STATIC_PATHS = new Set([
     "/package.json",
     "/package-lock.json",
     "/Dockerfile",
-    "/render.yaml",
     "/.env",
     "/.env.example",
     "/.gitignore"

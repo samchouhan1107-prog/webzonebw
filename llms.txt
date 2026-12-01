@@ -116,7 +116,8 @@ The ER Studio is a browser-based camera and creative effects experience. It incl
 - Interactive experiences: dedicated JavaScript modules under `js/` and ER-specific styles under `css/`
 - Backend: Node.js and Express in `server.js`
 - Integrations: PayPal-related routes and server-side entitlement checks where documented by the application
-- Deployment: Docker and Render configuration are present in the repository
+- Source updates: GitHub repository
+- API: ER Studio payment and licensing features use the existing Node.js backend service
 - Data and privacy: cookie consent, privacy pages, analytics controls, and security-related configuration are part of the site
 
 ## Source and interpretation rules
