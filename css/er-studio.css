@@ -3158,6 +3158,200 @@ body.er-studio-body {
     }
 }
 
+/* =========================================================
+   CONSOLIDATED LENS CATALOG AND MOBILE APP NAV
+   ========================================================= */
+.er-studio-body .effects-card-grid {
+    display: block;
+    max-height: min(66vh, 680px);
+}
+
+.er-studio-body .lens-category-group {
+    margin: 0 0 14px;
+}
+
+.er-studio-body .lens-category-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 8px;
+}
+
+.er-studio-body .lens-category-heading h3 {
+    margin: 0;
+    color: var(--studio-text);
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.er-studio-body .lens-category-heading span {
+    color: rgba(255, 255, 255, .58);
+    font-size: 10px;
+}
+
+.er-studio-body .lens-category-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.er-studio-body .lens-category-grid .effect-card {
+    width: 100%;
+    min-height: 118px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 8px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .065);
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 12px;
+}
+
+.er-studio-body .lens-category-grid .effect-card:hover,
+.er-studio-body .lens-category-grid .effect-card:focus-visible,
+.er-studio-body .lens-category-grid .effect-card.active {
+    transform: none;
+}
+
+.er-studio-body .lens-category-grid .effect-card.active {
+    border-color: rgba(78, 205, 196, .78);
+    background: linear-gradient(145deg, rgba(78, 205, 196, .18), rgba(255, 107, 26, .14));
+    box-shadow: inset 0 0 0 1px rgba(78, 205, 196, .18);
+}
+
+.er-studio-body .effect-access-badge {
+    max-width: 100%;
+    min-height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+
+.er-studio-body .effect-access-free {
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, .12);
+    border: 1px solid rgba(16, 185, 129, .28);
+}
+
+.er-studio-body .effect-access-premium {
+    color: #fde68a;
+    background: rgba(245, 158, 11, .12);
+    border: 1px solid rgba(245, 158, 11, .32);
+}
+
+.er-studio-body .effect-card.is-unlocked .effect-access-premium {
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, .12);
+    border-color: rgba(16, 185, 129, .28);
+}
+
+.er-studio-body .effect-card.is-locked .effect-icon-box {
+    opacity: .72;
+}
+
+.er-studio-body .er-license-chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+}
+
+.er-studio-body .er-license-chip-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.er-studio-body .er-license-chip-copy strong {
+    color: var(--studio-text);
+    font-size: 13px;
+}
+
+.er-studio-body .er-license-chip-text {
+    color: rgba(255, 255, 255, .68);
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.er-studio-body .er-mobile-app-nav {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    .er-studio-body .er-mobile-app-nav {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        z-index: 1200;
+        min-height: 64px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        padding: 6px;
+        border: 1px solid rgba(255, 255, 255, .13);
+        border-radius: 18px;
+        background: rgba(9, 12, 22, .96);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, .42);
+        backdrop-filter: blur(14px);
+    }
+
+    .er-studio-body .er-mobile-app-nav button {
+        min-width: 44px;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: rgba(255, 255, 255, .72);
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .er-studio-body .er-mobile-app-nav button.active {
+        color: #fff;
+        background: rgba(78, 205, 196, .12);
+    }
+
+    .er-studio-body .site-footer {
+        padding-bottom: 92px;
+    }
+}
+
+@media (max-width: 560px) {
+    .er-studio-body .lens-category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .er-studio-body .lens-category-grid .effect-card {
+        min-height: 112px;
+    }
+
+    .er-studio-body .er-license-chip {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .er-studio-body .er-license-chip-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+}
+
 /* =====================================================
    LIVE CAMERA & EFFECT TUNING TOOLBAR (DOCKED IN STAGE)
    ===================================================== */

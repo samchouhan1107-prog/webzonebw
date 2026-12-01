@@ -289,12 +289,35 @@
             this.initializeEliteTabs();
             this.initializePremiumLensBubbles();
             this.initializeStarEffectCards();
+            this.setupEffectSearch();
             this.setupPremiumEventListeners();
             this.setupStarAnimations();
             this.isInitialized = true;
             
             // Elite: Load critical tabs first
             this.loadEliteTabs();
+        }
+
+        setupEffectSearch() {
+            const input = document.getElementById("effectsSearchInput");
+            const clear = document.getElementById("effectsSearchClear");
+            if (!input) return;
+
+            const applySearch = () => {
+                const query = input.value.trim().toLowerCase();
+                this.searchTerm = query;
+                if (clear) clear.style.display = query ? "" : "none";
+                this.filterEliteEffects(this.activeCategory);
+            };
+
+            input.addEventListener("input", applySearch);
+            if (clear) {
+                clear.addEventListener("click", () => {
+                    input.value = "";
+                    input.focus();
+                    applySearch();
+                });
+            }
         }
 
         initializeEliteTabs() {
@@ -416,7 +439,9 @@
 
             effectCards.forEach(card => {
                 const cardCategory = card.dataset.cat;
-                const shouldShow = category === 'all' || cardCategory === category;
+                const searchableText = `${card.querySelector('.effect-name')?.textContent || ''} ${card.dataset.filter || ''}`.toLowerCase();
+                const matchesSearch = !this.searchTerm || searchableText.includes(this.searchTerm);
+                const shouldShow = (category === 'all' || category === 'smart' || cardCategory === category) && matchesSearch;
                 
                 if (shouldShow) {
                     card.style.display = 'flex';
@@ -431,6 +456,16 @@
                     card.style.display = 'none';
                     card.style.animation = 'eliteFadeOut 0.2s ease-in';
                 }
+            });
+
+            document.querySelectorAll(".lens-category-group").forEach((group) => {
+                const groupCategory = group.dataset.category;
+                const visibleCards = Array.from(group.querySelectorAll(".effect-card"))
+                    .some((card) => card.style.display !== "none");
+                group.style.display =
+                    visibleCards && (category === "all" || category === "smart" || groupCategory === category)
+                        ? ""
+                        : "none";
             });
 
             // Elite: Update lens carousel visibility

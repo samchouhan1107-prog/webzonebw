@@ -1210,13 +1210,20 @@ function escapeHTML(value) {
     }
     if (chipText) {
       chipText.textContent = isLicensed
-        ? (state.status === "active" ? "Premium License Active" : "Halloween Access Active")
-        : (state.verifying ? "Verifying license..." : "Free — Premium Locked");
+        ? (state.status === "active" ? "Premium active — all premium lenses unlocked" : "Seasonal access active")
+        : (state.verifying ? "Verifying license..." : "$5.99 one-time purchase unlocks all premium lenses");
     }
     if (chipBtn) {
-      chipBtn.textContent = isLicensed ? "✓ Licensed" : "$5.99 Upgrade";
+      chipBtn.textContent = isLicensed ? "✓ License Active" : "View $5.99 Offer";
       chipBtn.disabled = isLicensed;
     }
+
+    document.querySelectorAll(".effect-card[data-premium='true']").forEach(function (card) {
+      var badge = card.querySelector(".effect-access-badge");
+      card.classList.toggle("is-unlocked", isLicensed);
+      card.classList.toggle("is-locked", !isLicensed);
+      if (badge) badge.textContent = isLicensed ? "Premium · Unlocked" : "Premium · Locked";
+    });
   }
 
   function initLicenseUI() {

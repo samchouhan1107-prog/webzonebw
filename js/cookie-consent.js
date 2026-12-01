@@ -322,7 +322,6 @@
         document.body.appendChild(banner);
         document.body.appendChild(backdrop);
 
-        setTimeout(function () { btnAccept.focus(); }, 500);
     }
 
     /* ----------------------------------------------------------
@@ -467,15 +466,15 @@
         style.id = STYLE_ID;
         style.textContent = [
             /* Animations */
-            "@keyframes wbcSlideUp { from{transform:translateY(100%);opacity:0} to{transform:translateY(0);opacity:1} }",
-            "@keyframes wbcFadeOut { from{opacity:1} to{opacity:0;transform:translateY(20px)} }",
+            "@keyframes wbcSlideUp { from{transform:translate(-50%,24px);opacity:0} to{transform:translate(-50%,0);opacity:1} }",
+            "@keyframes wbcFadeOut { from{opacity:1} to{opacity:0;transform:translate(-50%,20px)} }",
             "@keyframes wbcBackdropIn { from{opacity:0} to{opacity:1} }",
 
             /* Backdrop */
-            "#" + BACKDROP_ID + "{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:wbcBackdropIn .3s ease-out}",
+            "#" + BACKDROP_ID + "{position:fixed;inset:0;z-index:9998;background:rgba(3,7,18,0.10);pointer-events:none;animation:wbcBackdropIn .3s ease-out}",
 
             /* Banner */
-            "#" + BANNER_ID + "{position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#0c1222;border-top:1px solid rgba(56,189,248,0.15);box-shadow:0 -12px 48px rgba(0,0,0,0.6),0 -2px 8px rgba(56,189,248,0.05);animation:wbcSlideUp .45s cubic-bezier(.16,1,.3,1);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0}",
+            "#" + BANNER_ID + "{position:fixed;bottom:12px;left:50%;width:min(760px,calc(100% - 24px));transform:translateX(-50%);z-index:9999;background:rgba(12,18,34,0.96);border:1px solid rgba(56,189,248,0.16);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.38);animation:wbcSlideUp .35s cubic-bezier(.16,1,.3,1);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0}",
             "#" + BANNER_ID + ".wbc-dismissing{animation:wbcFadeOut .35s ease-in forwards}",
 
             /* Inner layout */

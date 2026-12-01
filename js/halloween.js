@@ -2022,7 +2022,8 @@ function initWebZoneERStudio() {
     effectEnabled: true,     // Face/Pose filter ON/OFF
     animationEnabled: true,  // animation ON/OFF (freezes fx time)
     backgroundEnabled: true, // environment layers ON/OFF
-    strength: 1.0            // 0 → 1, scales env/atmosphere/effect intensity
+    strength: 1.0,           // 0 → 1, scales env/atmosphere/effect intensity
+    selectedFilter: "cartoon"
   };
 
   function erLoadStudioState() {
@@ -2033,6 +2034,7 @@ function initWebZoneERStudio() {
         studioState.animationEnabled = saved.animationEnabled !== false;
         studioState.backgroundEnabled = saved.backgroundEnabled !== false;
         studioState.strength = Math.max(0, Math.min(1, Number(saved.strength) || 1));
+        studioState.selectedFilter = typeof saved.selectedFilter === "string" ? saved.selectedFilter : "cartoon";
       }
     } catch (e) { /* storage unavailable */ }
   }
@@ -2449,6 +2451,15 @@ function initWebZoneERStudio() {
   // ==========================================================
 
   erLoadStudioState();
+  if (studioState.selectedFilter && studioState.selectedFilter !== "cartoon") {
+    setTimeout(() => {
+      currentFilter = studioState.selectedFilter;
+      updateLensUI();
+      document.querySelectorAll(".effect-card").forEach((card) => {
+        card.classList.toggle("active", card.dataset.filter === studioState.selectedFilter);
+      });
+    }, 0);
+  }
 
   function erSyncStudioControlsUI() {
     const tE = document.getElementById("erToggleEffect");
@@ -2505,7 +2516,7 @@ function initWebZoneERStudio() {
     if (rB && rB.dataset.erBound !== "1") {
       rB.dataset.erBound = "1";
       rB.addEventListener("click", () => {
-        studioState = { effectEnabled: true, animationEnabled: true, backgroundEnabled: true, strength: 1.0 };
+        studioState = { effectEnabled: true, animationEnabled: true, backgroundEnabled: true, strength: 1.0, selectedFilter: "cartoon" };
         erSaveStudioState();
         teardownStudioEnvironment();
         selectFilter("cartoon");
@@ -3181,6 +3192,8 @@ function initWebZoneERStudio() {
     }
 
     currentFilter = filterName;
+    studioState.selectedFilter = filterName;
+    erSaveStudioState();
 
     /* SMART ENVIRONMENT SWITCH —
      * stop previous env → teardown leftovers → load the new
@@ -5501,16 +5514,23 @@ function initWebZoneERStudio() {
 
     if (licenseChipText) {
       licenseChipText.textContent = premium
-        ? "Premium License Active"
+        ? "Premium active — all premium lenses unlocked"
         : pending
           ? "Verifying license..."
-          : "Free — Premium Locked";
+          : "$5.99 one-time purchase unlocks all premium lenses";
     }
 
     if (licenseChipBtn) {
-      licenseChipBtn.textContent = premium ? "✓ Licensed" : "$5.99 Upgrade";
+      licenseChipBtn.textContent = premium ? "✓ License Active" : "View $5.99 Offer";
       licenseChipBtn.disabled = false;
     }
+
+    document.querySelectorAll(".effect-card[data-premium='true']").forEach((card) => {
+      const badge = card.querySelector(".effect-access-badge");
+      card.classList.toggle("is-unlocked", premium);
+      card.classList.toggle("is-locked", !premium);
+      if (badge) badge.textContent = premium ? "Premium · Unlocked" : "Premium · Locked";
+    });
   }
 
   if (licenseChipBtn) {
@@ -8866,9 +8886,9 @@ function initWebZoneERStudio() {
 
       if (erLicenseChip) {
         erLicenseChip.classList.remove("promo-active");
-        erLicenseChipIcon.textContent = "🔒";
-        erLicenseChipText.textContent = hasPaidLicense ? "Premium Active" : "Free — Premium Locked";
-        erLicenseChipBtn.textContent = hasPaidLicense ? "Manage" : "$5.99 Upgrade";
+        erLicenseChipIcon.textContent = hasPaidLicense ? "💎" : "🔒";
+        erLicenseChipText.textContent = hasPaidLicense ? "Premium active — all premium lenses unlocked" : "$5.99 one-time purchase unlocks all premium lenses";
+        erLicenseChipBtn.textContent = hasPaidLicense ? "Manage" : "View $5.99 Offer";
         erLicenseChipBtn.style.background = "";
       }
     }
