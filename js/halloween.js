@@ -897,7 +897,7 @@ function initWebZoneERStudio() {
   // "native" | "chrominance" | "touch_lock" | "scanning"
 
   let lastFaceDetectTimestamp = 0;
-  let faceDetectionConfidence = 99.4;
+  let faceDetectionConfidence = 0;
 
   let isTouchLocked = false;
   let touchLockTimeout = null;
@@ -2544,31 +2544,26 @@ function initWebZoneERStudio() {
 
   // Dynamic Filter Inventory Manager
   // based on Face Detection & Active Category
+  function getCuratedFilterConfigs() {
+    const visibleIds = new Set(
+      Array.from(document.querySelectorAll("#effectsCardGrid .effect-card"),
+        (card) => card.dataset.filter),
+    );
+    return allFilterConfigs.filter((filter) => visibleIds.has(filter.id));
+  }
+
   function getActiveInventoryFilters() {
+    const curatedFilters = getCuratedFilterConfigs();
     if (activeSmartCategory === "face") {
-      return allFilterConfigs.filter((f) => f.category === "face");
+      return curatedFilters.filter((f) => f.category === "face");
     }
 
     if (activeSmartCategory === "scene") {
-      return allFilterConfigs.filter((f) => f.category === "scene");
+      return curatedFilters.filter((f) => f.category === "scene");
     }
 
-    if (activeSmartCategory === "magazine") {
-      return allFilterConfigs.filter((f) => f.category === "magazine");
-    }
-
-    if (activeSmartCategory === "halloween") {
-      return allFilterConfigs.filter((f) => f.category === "halloween");
-    }
-
-    if (activeSmartCategory === "premium") {
-      return allFilterConfigs.filter((f) => f.isPremium);
-    }
-
-    // Any other pill (pose, vr, horror, witch, zombie, ghost,
-    // monster, cinema, experimental) maps directly to a category.
     if (activeSmartCategory !== "smart" && activeSmartCategory !== "all") {
-      const byCat = allFilterConfigs.filter(
+      const byCat = curatedFilters.filter(
         (f) => f.category === activeSmartCategory,
       );
 
@@ -2578,25 +2573,25 @@ function initWebZoneERStudio() {
     }
 
     if (activeSmartCategory === "all") {
-      return allFilterConfigs;
+      return curatedFilters;
     }
 
     // "smart" category:
     // Auto-prioritize based on real-time face detection
     if (isFaceDetected) {
-      const faceFilters = allFilterConfigs.filter((f) => f.category === "face");
+      const faceFilters = curatedFilters.filter((f) => f.category === "face");
 
-      const otherFilters = allFilterConfigs.filter(
+      const otherFilters = curatedFilters.filter(
         (f) => f.category !== "face",
       );
 
       return [...faceFilters, ...otherFilters];
     } else {
-      const sceneFilters = allFilterConfigs.filter(
+      const sceneFilters = curatedFilters.filter(
         (f) => f.category === "scene" || f.category === "magazine",
       );
 
-      const otherFilters = allFilterConfigs.filter(
+      const otherFilters = curatedFilters.filter(
         (f) => f.category !== "scene" && f.category !== "magazine",
       );
 
@@ -2616,7 +2611,7 @@ function initWebZoneERStudio() {
 
     // Make sure currentFilter is included
     if (!visibleLenses.some((f) => f.id === currentFilter)) {
-      const currentCfg = allFilterConfigs.find((f) => f.id === currentFilter);
+      const currentCfg = getCuratedFilterConfigs().find((f) => f.id === currentFilter);
 
       if (currentCfg) {
         visibleLenses.unshift(currentCfg);
@@ -2699,11 +2694,12 @@ function initWebZoneERStudio() {
   function updateSmartInventoryUI() {
     const inventory = getActiveInventoryFilters();
 
-    const faceCount = allFilterConfigs.filter(
+    const curatedFilters = getCuratedFilterConfigs();
+    const faceCount = curatedFilters.filter(
       (f) => f.category === "face",
     ).length;
 
-    const sceneCount = allFilterConfigs.filter(
+    const sceneCount = curatedFilters.filter(
       (f) => f.category === "scene",
     ).length;
 
@@ -2715,7 +2711,9 @@ function initWebZoneERStudio() {
       } else if (isFaceDetected) {
         smartStatusIcon.textContent = "👤";
 
-        smartStatusText.textContent = `Smart Face ER: Locked (${faceDetectionConfidence.toFixed(0)}%)`;
+        smartStatusText.textContent = detectionMethod === "native"
+          ? "Smart Face ER: Face detected"
+          : "Smart Face ER: Face estimate";
       } else {
         smartStatusIcon.textContent = "🌍";
 
@@ -2760,7 +2758,9 @@ function initWebZoneERStudio() {
       } else if (isFaceDetected) {
         faceChipDot.classList.add("locked");
 
-        faceChipStatus.textContent = `👤 Face Locked (${faceDetectionConfidence.toFixed(0)}%)`;
+        faceChipStatus.textContent = detectionMethod === "native"
+          ? "👤 Face Detected"
+          : "👤 Face Estimate";
       } else if (!mediaStream && !isDemoMode && studioMode !== "upload") {
         faceChipDot.classList.add("idle");
 
@@ -3773,7 +3773,7 @@ function initWebZoneERStudio() {
 
   if (randomFilterBtn) {
     randomFilterBtn.addEventListener("click", () => {
-      const options = allFilterConfigs.filter((f) => f.id !== currentFilter);
+      const options = getCuratedFilterConfigs().filter((f) => f.id !== currentFilter);
 
       const chosen =
         options[Math.floor(Math.random() * options.length)] ||
@@ -6320,8 +6320,13 @@ function initWebZoneERStudio() {
             detectionMethod = "native";
           } else {
             isFaceDetected = false;
+            faceDetectionConfidence = 0;
+            detectionMethod = "scanning";
           }
         } catch (e) {
+          isFaceDetected = false;
+          faceDetectionConfidence = 0;
+          detectionMethod = "scanning";
           console.warn(
             "[WEBZONE ER] Face detection temporarily unavailable.",
             e,

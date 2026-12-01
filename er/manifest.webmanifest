@@ -1,0 +1,33 @@
+{
+  "id": "/er/",
+  "name": "WEBZONEBW ER Studio",
+  "short_name": "ER Studio",
+  "description": "A responsive camera and face lens studio by WEBZONEBW.",
+  "start_url": "/er/",
+  "scope": "/er/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090807",
+  "theme_color": "#090807",
+  "categories": ["photo", "video", "utilities"],
+  "icons": [
+    {
+      "src": "/assets/favicon/er-studio-app.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon/favicon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

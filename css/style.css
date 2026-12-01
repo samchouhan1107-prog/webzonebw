@@ -7972,6 +7972,45 @@ body.light-mode .sidebar-nav ul li a.active {
     animation: slideUpDock 0.4s ease-out;
 }
 
+/* Keep the compact site-wide player aligned with the active theme. */
+body .webzonebw-global-player.webzonebw-player-minimized {
+    background: rgba(15, 23, 42, .96);
+    border: 1px solid rgba(148, 163, 184, .24);
+    color: #f8fafc;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .36);
+}
+
+body .webzonebw-player-minimized .webzonebw-player-btn {
+    background: rgba(51, 65, 85, .82);
+    border-color: rgba(148, 163, 184, .28);
+    color: #f8fafc;
+}
+
+body .webzonebw-player-minimized .webzonebw-play-btn {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: rgba(147, 197, 253, .6);
+    color: #ffffff;
+}
+
+body.light-mode .webzonebw-global-player.webzonebw-player-minimized {
+    background: rgba(248, 250, 252, .97);
+    border-color: rgba(100, 116, 139, .28);
+    color: #0f172a;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .18);
+}
+
+body.light-mode .webzonebw-player-minimized .webzonebw-player-btn {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #1e293b;
+}
+
+body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: #1d4ed8;
+    color: #ffffff;
+}
+
 @keyframes slideUpDock {
     from {
         opacity: 0;

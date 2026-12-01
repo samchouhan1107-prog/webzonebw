@@ -3221,9 +3221,29 @@
                 right: max(18px, env(safe-area-inset-right));
                 bottom: max(18px, env(safe-area-inset-bottom));
                 width: auto;
-                border: 1px solid rgba(80, 140, 255, .34);
+                background: rgba(15, 23, 42, .96);
+                border: 1px solid rgba(148, 163, 184, .24);
                 border-radius: 999px;
-                box-shadow: 0 12px 32px rgba(0,0,0,.42), 0 0 22px rgba(79, 70, 229, .16);
+                box-shadow: 0 12px 32px rgba(0, 0, 0, .36);
+            }
+
+            body.light-mode .webzonebw-global-player.webzonebw-player-minimized {
+                background: rgba(248, 250, 252, .97);
+                border-color: rgba(100, 116, 139, .28);
+                color: #0f172a;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, .18);
+            }
+
+            body.light-mode .webzonebw-player-minimized .webzonebw-player-btn {
+                background: #e2e8f0;
+                border-color: #cbd5e1;
+                color: #1e293b;
+            }
+
+            body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
+                background: linear-gradient(135deg, #2563eb, #1d4ed8);
+                border-color: #1d4ed8;
+                color: #ffffff;
             }
 
             .webzonebw-player-minimized .webzonebw-player-inner {

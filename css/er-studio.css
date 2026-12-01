@@ -164,6 +164,184 @@ body.er-studio-body {
     }
 }
 
+/* =========================================================
+   ER STUDIO RESPONSIVE WORKSPACE
+   ========================================================= */
+.er-studio-body .er-workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr);
+    align-items: start;
+    gap: clamp(14px, 1.8vw, 24px);
+    min-width: 0;
+}
+
+.er-studio-body .er-camera-card,
+.er-studio-body .er-effects-panel {
+    min-width: 0;
+}
+
+.er-studio-body .camera-viewport-frame {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.er-studio-body .effects-category-pills {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+}
+
+.er-studio-body .effects-category-pills .cat-pill {
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+    min-height: 44px;
+}
+
+.er-studio-body .effects-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-height: min(62vh, 620px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.er-studio-body .effects-card-grid .effect-card {
+    min-width: 0;
+    min-height: 108px;
+    padding: 12px 10px;
+}
+
+.er-studio-body .quick-actions-grid,
+.er-studio-body .discovery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.er-studio-body .er-install-app-btn[hidden] {
+    display: none !important;
+}
+
+.er-studio-body .er-install-message {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--studio-line);
+    border-radius: 10px;
+    color: var(--studio-text);
+    background: rgba(255, 255, 255, .06);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+@media (min-width: 861px) and (max-width: 1180px) {
+    .er-studio-body .er-layout-container {
+        grid-template-columns: 220px minmax(0, 1fr);
+    }
+
+    .er-studio-body .er-main-content {
+        padding: 20px 18px 30px;
+    }
+
+    .er-studio-body .er-workspace-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(290px, .95fr);
+        gap: 14px;
+    }
+
+    .er-studio-body .er-effects-panel,
+    .er-studio-body .er-camera-card {
+        padding: 12px;
+    }
+
+    .er-studio-body .effects-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: 52vh;
+    }
+}
+
+@media (max-width: 860px) {
+    .er-studio-body .er-workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .er-studio-body .er-main-content {
+        width: 100%;
+        min-width: 0;
+        padding: 72px 16px 28px;
+    }
+
+    .er-studio-body .camera-viewport-frame {
+        aspect-ratio: 4 / 3;
+        max-height: 62svh;
+    }
+
+    .er-studio-body .effects-card-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-height: min(54svh, 480px);
+    }
+
+    .er-studio-body .er-action-controls {
+        gap: 8px;
+    }
+
+    .er-studio-body .er-action-pill-btn,
+    .er-studio-body .cam-vertical-btn,
+    .er-studio-body .mobile-control-btn,
+    .er-studio-body .cam-corner-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 560px) {
+    .er-studio-body .er-main-content {
+        padding: 64px 10px 22px;
+    }
+
+    .er-studio-body .er-camera-card,
+    .er-studio-body .er-effects-panel {
+        padding: 10px;
+        border-radius: 14px;
+    }
+
+    .er-studio-body .camera-viewport-frame {
+        aspect-ratio: 4 / 5;
+        max-height: 58svh;
+        border-radius: 12px;
+    }
+
+    .er-studio-body .effects-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-height: min(48svh, 400px);
+    }
+
+    .er-studio-body .effects-card-grid .effect-card {
+        min-height: 96px;
+        padding: 10px 7px;
+    }
+
+    .er-studio-body .effect-icon-box {
+        width: 38px;
+        height: 38px;
+        font-size: 20px;
+    }
+
+    .er-studio-body .effects-category-pills .cat-pill {
+        padding-inline: 9px;
+    }
+
+    .er-studio-body .quick-actions-grid,
+    .er-studio-body .discovery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 
 /* -----------------------------------------------------
    4. DESKTOP LAYOUT

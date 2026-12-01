@@ -1,0 +1,44 @@
+/* Personal portfolio hierarchy for the homepage only. */
+.portfolio-hero .portfolio-hero-title {
+    max-width: 900px;
+    margin: 0 0 14px;
+    color: var(--text-heading);
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.16;
+    text-wrap: balance;
+}
+
+.portfolio-hero .portfolio-hero-kicker {
+    margin: 0 0 20px;
+    color: var(--text-link);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: .035em;
+}
+
+.portfolio-hero .hero-trust-signal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 7px;
+}
+
+.portfolio-hero .hero-trust-signal a,
+.portfolio-explore-card li strong a {
+    color: var(--text-link);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+    text-underline-offset: 3px;
+}
+
+.portfolio-hero .hero-trust-signal a:hover,
+.portfolio-explore-card li strong a:hover {
+    color: var(--text-link-hover);
+    text-decoration-color: currentColor;
+}
+
+.portfolio-explore-card li strong a {
+    font-weight: 700;
+}

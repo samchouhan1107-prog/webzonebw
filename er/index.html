@@ -7,15 +7,22 @@
     <meta name="keywords" content="AR filters, face tracking, camera effects, lenses, photography, WEBZONEBW">
     <meta name="author" content="WEBZONEBW">
     <title>WEBZONEBW-ER Studio</title>
+    <meta name="theme-color" content="#090807">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ER Studio">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="../assets/favicon/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/favicon/favicon.png">
     
     <!-- Elite Premium CSS -->
     <script src="../js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="../css/style.css?v=3.0.0">
     <link rel="stylesheet" href="../css/responsive.css?v=3.0.0">
-    <link rel="stylesheet" href="../css/er-studio.css">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.1.0">
     <link rel="stylesheet" href="../css/er-studio-effects.css">
     <link rel="stylesheet" href="../css/er-premium-checkout.css">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.3.0">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -85,21 +92,7 @@
         <!-- Elite Main Content -->
         <main class="main-content er-main-content" id="main-content">
             
-            <!-- Elite Mobile Navigation -->
-            <div class="er-mobile-nav-bar" role="banner">
-                <button type="button" class="er-hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle Sidebar Navigation" aria-controls="mainSidebar" aria-expanded="false">
-                    <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
-                </button>
-                <div class="er-mobile-title">
-                    <span class="er-studio-brand-icon" aria-hidden="true">🔮</span>
-                    <span class="gradient-text">WEBZONEBW-</span>ER STUDIO
-                </div>
-                <button type="button" class="header-icon-btn" id="mobileEffectsToggleBtn" title="Toggle Effects Panel" aria-label="Toggle Effects Panel">
-                    ❖
-                </button>
-            </div>
-            
-            <!-- Elite Header -->
+            <!-- Studio title and compact mobile controls -->
             <header class="er-top-header" role="banner">
                 <div class="er-title-group">
                     <h1 class="er-main-title">
@@ -108,6 +101,14 @@
                         <span class="gradient-text">ER STUDIO</span>
                     </h1>
                     <p class="er-subtitle">Live portraits, face-tracked lenses, and scene effects in one creative workspace.</p>
+                </div>
+                <div class="er-header-utilities" aria-label="Studio navigation and controls">
+                    <button type="button" class="er-hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle Sidebar Navigation" aria-controls="mainSidebar" aria-expanded="false">
+                        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="header-icon-btn" id="mobileEffectsToggleBtn" title="Toggle Effects Panel" aria-label="Toggle Effects Panel">
+                        ❖
+                    </button>
                 </div>
             </header>
             
@@ -336,73 +337,25 @@
                         <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="face" title="Face-tracked ER lenses" role="tab" aria-selected="false" aria-controls="face-content">
                             <span class="tab-icon" aria-hidden="true">👤</span>
                             <span class="tab-label">Face</span>
-                            <span class="tab-count">12</span>
+                            <span class="tab-count">4</span>
                         </button>
                         
                         <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="scene" title="Full-Frame Scene Shaders" role="tab" aria-selected="false" aria-controls="scene-content">
                             <span class="tab-icon" aria-hidden="true">🌍</span>
                             <span class="tab-label">Scene</span>
-                            <span class="tab-count">8</span>
+                            <span class="tab-count">5</span>
                         </button>
                         
                         <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="pose" title="Live camera pose-reactive effects" role="tab" aria-selected="false" aria-controls="pose-content">
                             <span class="tab-icon" aria-hidden="true">🦴</span>
                             <span class="tab-label">Pose</span>
-                            <span class="tab-count">4</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="vr" title="VR-style immersive environments" role="tab" aria-selected="false" aria-controls="vr-content">
-                            <span class="tab-icon" aria-hidden="true">🌌</span>
-                            <span class="tab-label">VR</span>
-                            <span class="tab-count">4</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="horror" title="Horror and Thriller Effects" role="tab" aria-selected="false" aria-controls="horror-content">
-                            <span class="tab-icon" aria-hidden="true">🎃</span>
-                            <span class="tab-label">Horror</span>
-                            <span class="tab-count">6</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="witch" title="Witchcraft & Curses" role="tab" aria-selected="false" aria-controls="witch-content">
-                            <span class="tab-icon" aria-hidden="true">🔮</span>
-                            <span class="tab-label">Witch</span>
                             <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="zombie" title="Zombie Virus Effects" role="tab" aria-selected="false" aria-controls="zombie-content">
-                            <span class="tab-icon" aria-hidden="true">🧟</span>
-                            <span class="tab-label">Zombie</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="ghost" title="Spectral Phantoms" role="tab" aria-selected="false" aria-controls="ghost-content">
-                            <span class="tab-icon" aria-hidden="true">👻</span>
-                            <span class="tab-label">Ghost</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="monster" title="Beasts & Ghouls" role="tab" aria-selected="false" aria-controls="monster-content">
-                            <span class="tab-icon" aria-hidden="true">👹</span>
-                            <span class="tab-label">Monster</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="cinema" title="Cinema Horror FX" role="tab" aria-selected="false" aria-controls="cinema-content">
-                            <span class="tab-icon" aria-hidden="true">🎬</span>
-                            <span class="tab-label">Cinema</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="smart-cat-btn premium-tab-btn polished-tab" data-smart-cat="experimental" title="Advanced FX unlocked with the $5.99 USD ER Studio license" role="tab" aria-selected="false" aria-controls="experimental-content">
-                            <span class="tab-icon" aria-hidden="true">⚡</span>
-                            <span class="tab-label">Experimental</span>
-                            <span class="tab-badge">PRO</span>
                         </button>
                         
                         <button type="button" class="smart-cat-btn polished-tab" data-smart-cat="all" title="Browse all effects" role="tab" aria-selected="false" aria-controls="all-content">
                             <span class="tab-icon" aria-hidden="true">✨</span>
-                            <span class="tab-label">All</span>
-                            <span class="tab-count">35+</span>
+                            <span class="tab-label">Studio</span>
+                            <span class="tab-count">12</span>
                         </button>
                         
                     </div>
@@ -453,73 +406,25 @@
                         <button type="button" class="cat-pill polished-tab" data-cat="face" title="Face-tracked ER lenses">
                             <span class="tab-icon">👤</span>
                             <span class="tab-label">Face</span>
-                            <span class="tab-count">12</span>
+                            <span class="tab-count">4</span>
                         </button>
                         
                         <button type="button" class="cat-pill polished-tab" data-cat="scene" title="Full-Frame Scene Shaders">
                             <span class="tab-icon">🌍</span>
                             <span class="tab-label">Scene</span>
-                            <span class="tab-count">8</span>
+                            <span class="tab-count">5</span>
                         </button>
                         
                         <button type="button" class="cat-pill polished-tab" data-cat="pose" title="Body/pose-reactive Halloween effects">
                             <span class="tab-icon">🦴</span>
                             <span class="tab-label">Pose</span>
-                            <span class="tab-count">4</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab" data-cat="vr" title="VR-style Immersive Halloween Environments">
-                            <span class="tab-icon">🌌</span>
-                            <span class="tab-label">VR</span>
-                            <span class="tab-count">4</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab horror-theme" data-cat="horror" title="Horror and Thriller Effects">
-                            <span class="tab-icon">🎃</span>
-                            <span class="tab-label">Horror</span>
-                            <span class="tab-count">6</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab witch-theme" data-cat="witch" title="Witchcraft & Curses">
-                            <span class="tab-icon">🔮</span>
-                            <span class="tab-label">Witch</span>
                             <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab zombie-theme" data-cat="zombie" title="Zombie Virus Effects">
-                            <span class="tab-icon">🧟</span>
-                            <span class="tab-label">Zombie</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab ghost-theme" data-cat="ghost" title="Spectral Phantoms">
-                            <span class="tab-icon">👻</span>
-                            <span class="tab-label">Ghost</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab monster-theme" data-cat="monster" title="Beasts & Ghouls">
-                            <span class="tab-icon">👹</span>
-                            <span class="tab-label">Monster</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab cinema-theme" data-cat="cinema" title="Cinema Horror FX">
-                            <span class="tab-icon">🎬</span>
-                            <span class="tab-label">Cinema</span>
-                            <span class="tab-count">3</span>
-                        </button>
-                        
-                        <button type="button" class="cat-pill polished-tab experimental-theme" data-cat="experimental" title="Advanced FX">
-                            <span class="tab-icon">⚡</span>
-                            <span class="tab-label">Experimental</span>
-                            <span class="tab-badge">PRO</span>
                         </button>
                         
                         <button type="button" class="cat-pill polished-tab" data-cat="all" title="Browse all filters">
                             <span class="tab-icon">✨</span>
-                            <span class="tab-label">All</span>
-                            <span class="tab-count">35+</span>
+                            <span class="tab-label">Studio</span>
+                            <span class="tab-count">12</span>
                         </button>
                         
                     </div>
@@ -547,7 +452,12 @@
                                 <span class="quick-action-emoji">💎</span>
                                 <span class="quick-action-label">Premium</span>
                             </button>
+                            <button type="button" class="quick-action-btn er-install-app-btn" id="installAppBtn" title="Install ER Studio as an app">
+                                <span class="quick-action-emoji" aria-hidden="true">⬇️</span>
+                                <span class="quick-action-label">Install App</span>
+                            </button>
                         </div>
+                        <p class="er-install-message" id="erInstallMessage" role="status" aria-live="polite" hidden></p>
                     </div>
                     
                     <!-- Elite Status Text -->
@@ -557,7 +467,7 @@
                     
                     <!-- Elite Inventory Badge -->
                     <div class="er-inventory-badge" id="smartInventoryBadge">
-                        👤 9 Face ER Lenses Ready
+                        👤 4 Face Lenses Ready
                     </div>
                     
                     <!-- Elite Effects Card Grid -->
@@ -642,62 +552,6 @@
                             <span class="effect-target-tag pose-tag">Pose</span>
                         </button>
                         
-                        <!-- VR EFFECTS Premium Effects -->
-                        <button type="button" class="effect-card" data-filter="vr-nebula" data-cat="vr" data-target="scene" role="gridcell" tabindex="0" aria-label="VR Nebula - VR Filter">
-                            <div class="effect-icon-box holo-box" aria-hidden="true">🪐</div>
-                            <span class="effect-name">VR Nebula</span>
-                            <span class="effect-target-tag scene-tag vr-tag">VR</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="haunted-forest" data-cat="vr" data-target="scene" data-premium="true" role="gridcell" tabindex="0" aria-label="Haunted Forest - VR Filter (Premium)">
-                            <div class="effect-icon-box retro-box" aria-hidden="true">🌲</div>
-                            <span class="effect-name">Haunted Forest</span>
-                            <span class="effect-target-tag scene-tag vr-tag premium-tag">VR · PRO</span>
-                        </button>
-                        
-                        <!-- HORROR PREMIUM EFFECTS -->
-                        <button type="button" class="effect-card" data-filter="neon-horror" data-cat="horror" data-target="face" data-premium="true" role="gridcell" tabindex="0" aria-label="Neon Horror - Horror Filter (Premium)">
-                            <div class="effect-icon-box horror-box" aria-hidden="true">💀</div>
-                            <span class="effect-name">Neon Horror</span>
-                            <span class="effect-target-tag face-tag horror-tag premium-tag">Horror · PRO</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="zombie-virus" data-cat="zombie" data-target="face" role="gridcell" tabindex="0" aria-label="Zombie Virus - Zombie Filter">
-                            <div class="effect-icon-box horror-box" aria-hidden="true">🧟</div>
-                            <span class="effect-name">Zombie Virus</span>
-                            <span class="effect-target-tag face-tag zombie-tag">Zombie</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="witch-curse" data-cat="witch" data-target="face" role="gridcell" tabindex="0" aria-label="Witch Curse - Witch Filter">
-                            <div class="effect-icon-box neon-box" aria-hidden="true">🔮</div>
-                            <span class="effect-name">Witch Curse</span>
-                            <span class="effect-target-tag face-tag witch-tag">Witch</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="ghost-aura" data-cat="ghost" data-target="face" role="gridcell" tabindex="0" aria-label="Ghost Aura - Ghost Filter">
-                            <div class="effect-icon-box holo-box" aria-hidden="true">👻</div>
-                            <span class="effect-name">Ghost Aura</span>
-                            <span class="effect-target-tag face-tag ghost-tag">Ghost</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="monster-fangs" data-cat="monster" data-target="face" role="gridcell" tabindex="0" aria-label="Monster Fangs - Monster Filter">
-                            <div class="effect-icon-box horror-box" aria-hidden="true">👹</div>
-                            <span class="effect-name">Monster Fangs</span>
-                            <span class="effect-target-tag face-tag monster-tag">Monster</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="horror-movie" data-cat="cinema" data-target="scene" role="gridcell" tabindex="0" aria-label="Horror Movie - Cinema Filter">
-                            <div class="effect-icon-box horror-box" aria-hidden="true">🎬</div>
-                            <span class="effect-name">Horror Movie</span>
-                            <span class="effect-target-tag scene-tag cinema-tag">Cinema</span>
-                        </button>
-                        
-                        <button type="button" class="effect-card" data-filter="quantum-horror" data-cat="experimental" data-target="scene" data-premium="true" role="gridcell" tabindex="0" aria-label="Quantum Horror - Experimental Filter (Premium)">
-                            <div class="effect-icon-box holo-box" aria-hidden="true">⚡</div>
-                            <span class="effect-name">Quantum Horror</span>
-                            <span class="effect-target-tag scene-tag experimental-tag premium-tag">Experimental · PRO</span>
-                        </button>
-                        
                     </div>
                     
                 </aside>
@@ -769,7 +623,7 @@
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.0.0"></script>
-    <script defer src="../js/halloween.js?v=3.0.0"></script>
+    <script defer src="../js/halloween.js?v=3.1.0"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>
@@ -781,20 +635,8 @@
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-studio-enhanced.js?v=3.0.0"></script>
     <script defer src="../js/er-studio-controls.js?v=3.0.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.0.0"></script>
 
     
-<!-- =====================================================
-         ENHANCED LENS FILTER SYSTEM — Section D Fix
-         Browser-safe CommonJS modules, loaded in dependency order.
-         enhanced-filter-environment.js sets window.WebZoneBW globals
-         that halloween-enhanced.js and other modules consume.
-         ===================================================== -->
-    <script defer src="../js/enhanced-filter-environment.js?v=3.0.0"></script>
-    <script defer src="../js/filter-environment-upgrade.js?v=3.0.0"></script>
-    <script defer src="../js/facefilter-enhanced.js?v=3.0.0"></script>
-    <script defer src="../js/enhanced-filter-integration.js?v=3.0.0"></script>
-    <script defer src="../js/unified-lens-integration.js?v=3.0.0"></script>
-    <script defer src="../js/unified-lens-scaling.js?v=3.0.0"></script>
-    <script defer src="../js/halloween-enhanced.js?v=3.0.0"></script>
 </body>
 </html>
