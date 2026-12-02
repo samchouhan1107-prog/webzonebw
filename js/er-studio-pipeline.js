@@ -15,6 +15,7 @@
         thumbnail: "../assets/logo.png",
         category: "Premium",
         isPremium: true,
+        filterId: "cyberpunk",
         status: "active",
         visibility: "public",
         createdAt: "2024-10-01",
@@ -31,6 +32,7 @@
         thumbnail: "../assets/logo.png",
         category: "Featured",
         isPremium: false,
+        filterId: "volcanic-lava",
         status: "active",
         visibility: "public",
         createdAt: "2024-10-01",
@@ -47,6 +49,7 @@
         thumbnail: "../assets/logo.png",
         category: "New",
         isPremium: true,
+        filterId: "glitch",
         status: "active",
         visibility: "public",
         createdAt: "2024-10-10",
@@ -63,6 +66,7 @@
         thumbnail: "../assets/logo.png",
         category: "Free",
         isPremium: false,
+        filterId: "pumpkin-pose",
         status: "active",
         visibility: "public",
         createdAt: "2024-09-15",
@@ -72,6 +76,23 @@
           "Classic Halloween jack-o-lantern glowing highlights, autumn leaf particles, and cozy warmth.",
         featurePackId: "pumpkin-patch-pack",
         effects: ["Pumpkin Glow", "Autumn Leaves"],
+      },
+      {
+        id: "cartoon-pop-lens",
+        name: "Cartoon Pop Lens",
+        thumbnail: "../assets/logo.png",
+        category: "Creative",
+        isPremium: false,
+        filterId: "cartoon",
+        status: "active",
+        visibility: "public",
+        createdAt: "2026-12-02",
+        releasedAt: "2026-12-02",
+        featured: true,
+        description:
+          "A playful, original cartoon look with color-quantized shading, bold comic framing, and action-line accents.",
+        featurePackId: "cartoon-pop-pack",
+        effects: ["Cartoon Cel shading", "Bold comic outlines"],
       },
     ],
 
@@ -131,6 +152,20 @@
         isPremium: false,
         createdAt: "2024-09-20",
         updatedAt: "2024-09-20",
+      },
+      {
+        id: "cartoon-pop-pack",
+        name: "Cartoon Pop Feature Pack",
+        lensId: "cartoon-pop-lens",
+        description:
+          "A camera-ready cartoon treatment built on the existing Anime Cel filter, with no external assets or character likenesses.",
+        assets: [],
+        effects: ["Cartoon Cel shading", "Bold comic outlines"],
+        sounds: [],
+        articles: [],
+        isPremium: false,
+        createdAt: "2026-12-02",
+        updatedAt: "2026-12-02",
       },
     ],
 
@@ -508,7 +543,7 @@
                             <div class="er-pack-section" style="margin-top:20px;">
                                 <h4>💬 Remote Assistance & Support</h4>
                                 <p style="font-size:13px; color:#94a3b8;">Eligible owners have access to scoped technical setup guidance and hardware care support.</p>
-                                <button class="btn btn-secondary" id="requestAssistanceBtn" style="margin-top:10px;">Request Lens Setup Assistance</button>
+                                <a class="btn btn-secondary" id="requestAssistanceBtn" href="../contact.html">Contact WebZoneBW support</a>
                             </div>
                         </div>
                     </div>
@@ -555,18 +590,14 @@
         if (activateBtn) {
           activateBtn.addEventListener("click", function () {
             container.style.display = "none";
-            window.WEBZONEBW_STUDIO_UI.showToast(
-              "🚀 " + lens.name + " active in Live Studio!",
-            );
-          });
-        }
-
-        var assistBtn = document.getElementById("requestAssistanceBtn");
-        if (assistBtn) {
-          assistBtn.addEventListener("click", function () {
-            alert(
-              "Support Request Submitted!\n\nOur WebZoneBW support specialist will review your hardware and lens setup configuration.",
-            );
+            var cameraNavigation = document.querySelector('[data-er-nav="camera"]');
+            if (cameraNavigation) cameraNavigation.click();
+            if (window.WEBZONEBW_ER && typeof window.WEBZONEBW_ER.applyFilter === "function") {
+              window.WEBZONEBW_ER.applyFilter(lens.filterId || "studiohd", "lens");
+              window.WEBZONEBW_STUDIO_UI.showToast("🚀 " + lens.name + " active in Live Studio!");
+            } else {
+              window.WEBZONEBW_STUDIO_UI.showToast("Live lens controls are unavailable. Please reload Studio.");
+            }
           });
         }
       }
@@ -664,6 +695,7 @@
             else if (lens.id.includes("volcanic")) icon = "🌋";
             else if (lens.id.includes("spectral") || lens.id.includes("phantom")) icon = "👻";
             else if (lens.id.includes("pumpkin")) icon = "🎃";
+            else if (lens.id.includes("cartoon")) icon = "🎨";
 
             var categoryClass = lens.isPremium ? "cat-premium" : "cat-free";
 
@@ -726,6 +758,12 @@
           })
           .join("");
 
+        var allLensCount = window.WEBZONEBW_STUDIO_REGISTRY.lenses.length;
+        var freeLensCount = window.WEBZONEBW_STUDIO_REGISTRY.lenses.filter(function (lens) {
+          return !lens.isPremium;
+        }).length;
+        var premiumLensCount = allLensCount - freeLensCount;
+
         hubDiv.innerHTML = `
                     <section class="er-section-block" id="lensDiscoveryHub">
                         <div class="er-section-header">
@@ -738,9 +776,9 @@
                             </div>
 
                             <div class="er-hub-filter-tabs" role="tablist" aria-label="Filter Lens Packs">
-                                <button type="button" class="er-hub-tab active" data-filter="all">All Packs (4)</button>
-                                <button type="button" class="er-hub-tab" data-filter="free">Free Included (2)</button>
-                                <button type="button" class="er-hub-tab" data-filter="premium">Premium Pro 💎 (2)</button>
+                                <button type="button" class="er-hub-tab active" data-filter="all">All Packs (${allLensCount})</button>
+                                <button type="button" class="er-hub-tab" data-filter="free">Free Included (${freeLensCount})</button>
+                                <button type="button" class="er-hub-tab" data-filter="premium">Premium Pro 💎 (${premiumLensCount})</button>
                             </div>
                         </div>
 
@@ -788,19 +826,19 @@
         hubDiv.querySelectorAll(".er-try-lens-btn").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var lid = btn.getAttribute("data-lens-id");
-            var filterTarget = "studiohd";
-            if (lid.includes("cyber")) filterTarget = "cyberpunk";
-            else if (lid.includes("volcanic")) filterTarget = "volcanic-lava";
-            else if (lid.includes("spectral") || lid.includes("phantom")) filterTarget = "glitch";
-            else if (lid.includes("pumpkin")) filterTarget = "pumpkin-pose";
+            var lens = window.WEBZONEBW_STUDIO_REGISTRY.lenses.find(function (item) {
+              return item.id === lid;
+            });
+            var filterTarget = lens && lens.filterId ? lens.filterId : "studiohd";
 
-            // Scroll to camera viewport smoothly
-            var cam = document.getElementById("cameraStage") || document.getElementById("cameraVideo") || document.querySelector(".er-camera-stage");
-            if (cam) {
-              cam.scrollIntoView({ behavior: "smooth", block: "center" });
+            var cameraNavigation = document.querySelector('[data-er-nav="camera"]');
+            if (cameraNavigation) {
+              cameraNavigation.click();
+            } else {
+              var camera = document.getElementById("cameraViewport");
+              if (camera) camera.scrollIntoView({ behavior: "smooth", block: "center" });
             }
 
-            // Apply filter
             if (window.WEBZONEBW_ER && typeof window.WEBZONEBW_ER.applyFilter === "function") {
               window.WEBZONEBW_ER.applyFilter(filterTarget, "lens");
             } else {

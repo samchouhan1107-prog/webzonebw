@@ -531,7 +531,6 @@ body.er-studio-body {
 .er-studio-body .effects-category-pills .cat-pill {
     scroll-snap-align: start;
     flex: 0 0 auto;
-    min-height: 44px;
 }
 
 .er-studio-body .effects-card-grid {
@@ -1846,14 +1845,6 @@ body.er-studio-body {
     scrollbar-color: rgba(242, 106, 36, 0.45) transparent;
 }
 
-.er-studio-body .effects-category-pills .cat-pill {
-    flex: 0 0 auto;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 7px 10px;
-    border-radius: 8px;
-}
-
 .er-studio-body .er-license-chip {
     flex-wrap: wrap;
     min-height: 44px;
@@ -2181,7 +2172,6 @@ body.er-studio-body {
 
 .er-studio-body .smart-cat-btn.polished-tab,
 .er-studio-body .cat-pill.polished-tab {
-    min-height: 44px;
     align-items: center;
     justify-content: center;
 }
@@ -2381,14 +2371,6 @@ body.er-studio-body {
     overscroll-behavior-inline: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(242, 106, 36, 0.45) transparent;
-}
-
-.er-studio-body .effects-category-pills .cat-pill {
-    flex: 0 0 auto;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 7px 10px;
-    border-radius: 8px;
 }
 
 .er-studio-body .er-license-chip {

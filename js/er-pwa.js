@@ -121,6 +121,12 @@
   document.getElementById("cameraStageStartBtn")?.addEventListener("click", () => {
     setCameraFocusMode(true);
   });
+  document.getElementById("cameraStageDemoBtn")?.addEventListener("click", () => {
+    setCameraFocusMode(true);
+  });
+  document.getElementById("testModeBtn")?.addEventListener("click", () => {
+    setCameraFocusMode(true);
+  });
   document.getElementById("capturePhotoBtn")?.addEventListener("click", () => {
     setCameraFocusMode(true);
   });
@@ -180,6 +186,17 @@
 
   document.getElementById("backToCameraBtn")?.addEventListener("click", returnToCamera);
   document.getElementById("closeEffectsPanelBtn")?.addEventListener("click", returnToCamera);
+  document.getElementById("browseFeaturePacksBtn")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    const featurePacks = document.getElementById("lensDiscoveryHub");
+    if (!featurePacks) {
+      showMessage("Feature Packs are unavailable right now. Please try again shortly.");
+      return;
+    }
+    setLensFocusMode(false);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    featurePacks.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  });
 
   document.getElementById("effectsPanel")?.addEventListener("click", (event) => {
     if (!cameraFocusMedia.matches || !(event.target instanceof Element)) return;

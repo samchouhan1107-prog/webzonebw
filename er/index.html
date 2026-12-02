@@ -228,12 +228,18 @@
                             <div class="camera-stage-content">
                                 <div class="camera-stage-mark" aria-hidden="true"><span>✦</span></div>
                                 <h2>Your next look.</h2>
-                                <p class="camera-stage-description">Try a live lens or Test Mode. Camera starts only when you tap.</p>
-                                <button type="button" class="camera-stage-start" id="cameraStageStartBtn" aria-label="Start the studio camera">
-                                    <span aria-hidden="true">📷</span>
-                                    <span>Start camera</span>
-                                    <span class="camera-stage-arrow" aria-hidden="true">↗</span>
-                                </button>
+                                <p class="camera-stage-description">Try a live lens or explore with a sample scene. Camera starts only when you tap.</p>
+                                <div class="camera-stage-actions">
+                                    <button type="button" class="camera-stage-start" id="cameraStageStartBtn" aria-label="Start the studio camera">
+                                        <span aria-hidden="true">📷</span>
+                                        <span>Start camera</span>
+                                        <span class="camera-stage-arrow" aria-hidden="true">↗</span>
+                                    </button>
+                                    <button type="button" class="camera-stage-demo" id="cameraStageDemoBtn" aria-label="Try Studio Test Mode with a sample scene">
+                                        <span aria-hidden="true">🎭</span>
+                                        <span>Try sample scene</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         
@@ -294,7 +300,7 @@
                             <span id="recordVideoText">Record Video</span>
                         </button>
                         
-                        <button type="button" class="er-action-pill-btn" id="testModeBtn" title="Explore Test Mode with sample images" aria-label="Explore Test Mode with sample images">
+                        <button type="button" class="er-action-pill-btn" id="testModeBtn" title="Explore Test Mode with a generated sample scene" aria-label="Explore Test Mode with a generated sample scene">
                             <span aria-hidden="true">🎭</span>
                             <span>Test Mode</span>
                         </button>
@@ -344,6 +350,9 @@
                             ✕
                         </button>
                     </div>
+                    <a class="mobile-browse-packs-btn" id="browseFeaturePacksBtn" href="#lensDiscoveryHub">
+                        Browse Feature Packs <span aria-hidden="true">↗</span>
+                    </a>
                     
                     <div class="effects-search-wrap">
                         <span class="search-icon" aria-hidden="true">🔍</span>
@@ -394,7 +403,7 @@
                     <div class="er-feature-discovery">
                         <div class="discovery-header">
                             <span class="discovery-icon">🎯</span>
-                            <h3>Feature Discovery</h3>
+                            <h3>Studio at a glance</h3>
                         </div>
                         <div class="discovery-grid">
                             <div class="discovery-item" title="Face Detection & Tracking">
@@ -707,8 +716,6 @@
     <script defer src="../js/er-studio-pipeline.js?v=3.1.0"></script>
     
     <!-- Studio interaction enhancements -->
-    <script defer src="../js/er-studio-enhanced.js?v=3.0.1"></script>
-    <script defer src="../js/er-studio-controls.js?v=3.2.1"></script>
     <script defer src="../js/er-pwa.js?v=1.5.0"></script>
 
     

@@ -289,62 +289,6 @@ function initWebZoneERStudio() {
     await initCamera();
   }
 
-  // Start demo mode
-  function startDemoMode() {
-    isDemoMode = true;
-    const placeholder = document.getElementById("cameraPlaceholder");
-    const video = document.getElementById("cameraVideo");
-    const canvas = document.getElementById("cameraCanvas");
-    
-    if (placeholder) {
-      placeholder.innerHTML = `
-        <div class="demo-mode">
-          <div class="demo-icon">🎭</div>
-          <h3>Demo Mode Active</h3>
-          <p>Experience filters with sample images</p>
-          <div class="demo-controls">
-            <button onclick="loadSampleImage('face')" class="btn">Sample Face</button>
-            <button onclick="loadSampleImage('landscape')" class="btn">Sample Landscape</button>
-            <button onclick="loadSampleImage('abstract')" class="btn">Sample Abstract</button>
-          </div>
-        </div>
-      `;
-    }
-    
-    video.style.display = 'none';
-    canvas.style.display = 'none';
-    
-    // Load default sample image
-    loadSampleImage('face');
-  }
-
-  // Load sample image for demo mode
-  function loadSampleImage(type) {
-    const canvas = document.getElementById("cameraCanvas");
-    const ctx = canvas.getContext("2d");
-    
-    // Create sample image based on type
-    const sampleImages = {
-      face: 'https://picsum.photos/seed/face-demo/640/480.jpg',
-      landscape: 'https://picsum.photos/seed/landscape-demo/640/480.jpg',
-      abstract: 'https://picsum.photos/seed/abstract-demo/640/480.jpg'
-    };
-    
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = function() {
-      canvas.width = 640;
-      canvas.height = 480;
-      ctx.drawImage(img, 0, 0, 640, 480);
-      
-      // Apply current filter to sample image
-      if (currentFilter && currentFilter !== 'none') {
-        applyFilterToCanvas(ctx, canvas.width, canvas.height);
-      }
-    };
-    img.src = sampleImages[type];
-  }
-
   // Upload photo functionality
   function uploadPhoto() {
     const imageFileInput = document.getElementById("imageFileInput");
@@ -565,23 +509,6 @@ function initWebZoneERStudio() {
         selectFilter(filter);
       });
     });
-  }
-
-  // Select filter
-  function selectFilter(filterId) {
-    currentFilter = filterId;
-    
-    // Update UI
-    const lensBubbles = document.querySelectorAll(".er-lens-bubble");
-    lensBubbles.forEach(bubble => {
-      bubble.classList.remove("active");
-      if (bubble.dataset.filter === filterId) {
-        bubble.classList.add("active");
-      }
-    });
-    
-    // Show filter change notification
-    showCanvasToast('🎨', getFilterDisplayName(filterId));
   }
 
   // Flip camera
@@ -1356,6 +1283,7 @@ function initWebZoneERStudio() {
 
   const cameraViewport = document.getElementById("cameraViewport");
   const cameraStageStartBtn = document.getElementById("cameraStageStartBtn");
+  const cameraStageDemoBtn = document.getElementById("cameraStageDemoBtn");
 
   function setCameraStageState(state) {
     if (cameraViewport) {
@@ -1365,6 +1293,12 @@ function initWebZoneERStudio() {
 
   if (cameraStageStartBtn && snapBtn) {
     cameraStageStartBtn.addEventListener("click", () => snapBtn.click());
+  }
+  if (cameraStageDemoBtn) {
+    cameraStageDemoBtn.addEventListener("click", startDemoMode);
+  }
+  if (testModeBtn) {
+    testModeBtn.addEventListener("click", startDemoMode);
   }
 
   const canvasSwipeToast = document.getElementById("canvasSwipeToast");
@@ -3440,6 +3374,9 @@ function initWebZoneERStudio() {
 
     setHighlightStep(7);
   }
+
+  window.WEBZONEBW_ER = window.WEBZONEBW_ER || {};
+  window.WEBZONEBW_ER.applyFilter = selectFilter;
 
   function slideNext() {
     const inventory = getActiveInventoryFilters();
@@ -7879,26 +7816,62 @@ function initWebZoneERStudio() {
   // CARTOON / ANIME CEL SHADER
   // ==========================================================
 
+  let cartoonBuffer = null;
+  let cartoonBufferContext = null;
+  let cartoonPixelAccessUnavailable = false;
+
   function drawCartoonCelShader(ctx, w, h, time) {
     ctx.save();
 
-    try {
-      const imgData = ctx.getImageData(0, 0, w, h);
+    const scale = Math.min(1, 320 / Math.max(w, h));
+    const bufferWidth = Math.max(1, Math.round(w * scale));
+    const bufferHeight = Math.max(1, Math.round(h * scale));
 
-      const d = imgData.data;
+    if (!cartoonBuffer) {
+      cartoonBuffer = document.createElement("canvas");
+      cartoonBufferContext = cartoonBuffer.getContext("2d", {
+        willReadFrequently: true,
+      });
+    }
 
-      const step = 48;
+    if (!cartoonBufferContext) {
+      ctx.restore();
+      console.warn("[WEBZONE ER] Cartoon lens is unavailable: canvas processing could not start.");
+      return;
+    }
 
-      for (let i = 0; i < d.length; i += 4) {
-        d[i] = Math.min(255, Math.floor(d[i] / step) * step + step / 2);
+    if (cartoonBuffer.width !== bufferWidth || cartoonBuffer.height !== bufferHeight) {
+      cartoonBuffer.width = bufferWidth;
+      cartoonBuffer.height = bufferHeight;
+    }
 
-        d[i + 1] = Math.min(255, Math.floor(d[i + 1] / step) * step + step / 2);
+    cartoonBufferContext.drawImage(ctx.canvas, 0, 0, bufferWidth, bufferHeight);
 
-        d[i + 2] = Math.min(255, Math.floor(d[i + 2] / step) * step + step / 2);
+    if (!cartoonPixelAccessUnavailable) {
+      try {
+        const imgData = cartoonBufferContext.getImageData(
+          0,
+          0,
+          bufferWidth,
+          bufferHeight,
+        );
+        const data = imgData.data;
+        const step = 48;
+
+        for (let i = 0; i < data.length; i += 4) {
+          data[i] = Math.min(255, Math.floor(data[i] / step) * step + step / 2);
+          data[i + 1] = Math.min(255, Math.floor(data[i + 1] / step) * step + step / 2);
+          data[i + 2] = Math.min(255, Math.floor(data[i + 2] / step) * step + step / 2);
+        }
+
+        cartoonBufferContext.putImageData(imgData, 0, 0);
+      } catch (error) {
+        cartoonPixelAccessUnavailable = true;
+        console.warn("[WEBZONE ER] Cartoon color quantization unavailable; using pixelated preview.", error);
       }
+    }
 
-      ctx.putImageData(imgData, 0, 0);
-    } catch (e) {}
+    ctx.drawImage(cartoonBuffer, 0, 0, w, h);
 
     // Comic frame
     ctx.strokeStyle = "#000000";
@@ -9316,40 +9289,6 @@ function initWebZoneERStudio() {
   // ==========================================================
   // MISSING FILTER FUNCTIONS
   // ==========================================================
-
-  function drawCartoonCelShader(ctx, w, h, time) {
-    // Simple cartoon effect with edge detection and cel shading
-    ctx.save();
-    
-    // Create edge detection effect
-    const imageData = ctx.getImageData(0, 0, w, h);
-    const data = imageData.data;
-    
-    // Simple edge detection (simplified for performance)
-    for (let i = 0; i < data.length; i += 4) {
-      const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
-      const celThreshold = 128;
-      
-      if (brightness > celThreshold) {
-        data[i] = Math.min(255, data[i] * 1.2);     // R
-        data[i + 1] = Math.min(255, data[i + 1] * 1.1); // G
-        data[i + 2] = Math.min(255, data[i + 2] * 0.9); // B
-      } else {
-        data[i] = data[i] * 0.8;     // R
-        data[i + 1] = data[i + 1] * 0.8; // G
-        data[i + 2] = data[i + 2] * 0.8; // B
-      }
-    }
-    
-    ctx.putImageData(imageData, 0, 0);
-    
-    // Add cartoon outline effect
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    
-    ctx.restore();
-  }
 
   function drawStudioPortraitHD(ctx, w, h, time) {
     ctx.save();
