@@ -1189,6 +1189,47 @@ app.get(["/soundbox", "/soundbox.html", "/music"], (req, res, next) => {
     });
 });
 
+// Canonical route redirects prevent duplicate extensionless/alias URLs.
+app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+        return next();
+    }
+
+    const canonicalRedirects = {
+        "/index": "/",
+        "/index.html": "/",
+        "/about": "/about.html",
+        "/about-us": "/about.html",
+        "/contact": "/contact.html",
+        "/contact-us": "/contact.html",
+        "/blog": "/blog.html",
+        "/projects": "/projects.html",
+        "/resume": "/resume.html",
+        "/privacy": "/privacy.html",
+        "/privacy-policy": "/privacy.html",
+        "/terms": "/terms.html",
+        "/terms-of-service": "/terms.html",
+        "/cookie-policy": "/cookie-policy.html",
+        "/privacy-center": "/privacy-center.html",
+        "/disclaimer": "/disclaimer.html",
+        "/soundbox": "/soundbox.html",
+        "/music": "/soundbox.html",
+        "/er": "/er/",
+        "/er/index": "/er/",
+        "/er/index.html": "/er/",
+        "/halloween": "/er/",
+        "/halloween/": "/er/"
+    };
+
+    const requestPath = (req.path || "/").replace(/\/+$/, "") || "/";
+    const destination = canonicalRedirects[requestPath];
+    if (destination) {
+        return res.redirect(301, destination);
+    }
+
+    return next();
+});
+
 // Serves Static files from Root directory
 app.use(express.static(__dirname, staticOptions()));
 
@@ -1372,14 +1413,8 @@ app.use((req, res, next) => {
         return res.status(404).send("Not Found");
     }
 
-    // 4. Default fallback to root index.html
-    const indexFile = path.join(__dirname, "index.html");
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    return res.sendFile(indexFile, (error) => {
-        if (error) {
-            next(error);
-        }
-    });
+    // 4. Unknown routes must not be served as the homepage.
+    return res.status(404).send("Not Found");
 });
 
 
