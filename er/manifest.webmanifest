@@ -12,10 +12,10 @@
   "categories": ["photo", "video", "utilities"],
   "icons": [
     {
-      "src": "/assets/favicon/er-studio-app.svg",
+      "src": "/assets/favicon/webzonebw-app.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
