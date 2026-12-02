@@ -12,10 +12,8 @@
   "categories": ["photo", "video", "utilities"],
   "icons": [
     {
-      "src": "/assets/favicon/webzonebw-app.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/assets/logo.png",
+      "type": "image/png"
     }
   ]
 }

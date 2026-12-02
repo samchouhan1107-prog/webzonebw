@@ -24,6 +24,227 @@
 }
 
 /* Elite Global Styles */
+.er-studio-body .er-live-lens-dock {
+    position: absolute;
+    z-index: 20;
+    right: 12px;
+    bottom: 14px;
+    left: 12px;
+    width: min(560px, calc(100% - 24px));
+    margin-inline: auto;
+    padding: 11px 12px 8px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(14, 17, 26, .8), rgba(9, 12, 18, .62));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .3), inset 0 1px rgba(255, 255, 255, .06);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    transform: translateZ(0);
+}
+
+.er-studio-body .camera-viewport-frame[data-camera-stage="idle"] .er-live-lens-dock {
+    display: none;
+}
+
+.er-studio-body .er-live-lens-dock-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 3px 7px;
+    color: rgba(255, 255, 255, .94);
+    font-size: 12px;
+}
+
+.er-studio-body .er-live-lens-dock-heading > div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    min-width: 0;
+}
+
+.er-studio-body .er-live-lens-eyebrow {
+    color: rgba(239, 191, 147, .8);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+
+.er-studio-body .er-live-lens-dock-heading strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.er-studio-body .er-live-lens-hint {
+    color: rgba(255, 255, 255, .54);
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-carousel-wrap {
+    gap: 4px;
+    overflow: visible;
+    padding: 0;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-track {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    overflow-x: auto;
+    padding: 2px 4px 4px;
+    scroll-behavior: smooth;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    touch-action: pan-x;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-track::-webkit-scrollbar {
+    display: none;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble {
+    flex: 0 0 64px;
+    gap: 5px;
+    min-width: 64px;
+    padding: 3px 2px;
+    scroll-snap-align: center;
+    text-decoration: none;
+}
+
+.er-studio-body .er-live-lens-dock .lens-bubble-circle {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .2);
+    background: radial-gradient(circle at 34% 25%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .045) 42%, rgba(8, 10, 15, .82) 78%);
+    color: #fff;
+    font-size: 21px;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 5px 14px rgba(0, 0, 0, .24);
+    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.er-studio-body .er-live-lens-dock .lens-bubble-label {
+    max-width: 68px;
+    overflow: hidden;
+    color: rgba(255, 255, 255, .7);
+    font-size: 9px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble:hover .lens-bubble-circle {
+    border-color: rgba(255, 232, 210, .72);
+    transform: translateY(-2px);
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble.active .lens-bubble-circle {
+    border-color: #f2c39e;
+    background: radial-gradient(circle at 35% 25%, rgba(255, 227, 197, .34), rgba(255, 164, 111, .14) 48%, rgba(8, 10, 15, .88) 82%);
+    box-shadow: 0 0 0 2px rgba(241, 183, 142, .22), 0 0 20px rgba(241, 153, 101, .26), inset 0 1px rgba(255, 255, 255, .22);
+    transform: scale(1.05);
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble.active .lens-bubble-label {
+    color: #fff4e9;
+    font-weight: 750;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble:focus-visible,
+.er-studio-body .er-live-lens-dock .carousel-arrow-btn:focus-visible,
+.er-studio-body .er-live-lens-dock .er-lens-track:focus-visible {
+    outline: 2px solid #f2c39e;
+    outline-offset: 3px;
+}
+
+.er-studio-body .er-live-lens-dock .carousel-arrow-btn {
+    flex-basis: 34px;
+    width: 34px;
+    height: 40px;
+    min-width: 34px;
+    min-height: 40px;
+    border-color: rgba(255, 255, 255, .12);
+    background: rgba(255, 255, 255, .07);
+    color: rgba(255, 255, 255, .88);
+}
+
+@media (max-width: 860px) {
+    .er-studio-body.er-camera-focus-mode .er-live-lens-dock,
+    .er-studio-body.webzonebw-er-camera-active .er-live-lens-dock {
+        position: fixed;
+        z-index: 1101;
+        right: max(8px, env(safe-area-inset-right));
+        bottom: calc(180px + env(safe-area-inset-bottom));
+        left: max(8px, env(safe-area-inset-left));
+        width: auto;
+        max-width: 560px;
+        padding: 10px 9px 7px;
+        transform: none;
+    }
+
+    .er-studio-body.er-camera-focus-mode .er-live-lens-dock .er-lens-carousel-wrap,
+    .er-studio-body.webzonebw-er-camera-active .er-live-lens-dock .er-lens-carousel-wrap {
+        position: relative;
+        inset: auto;
+        z-index: auto;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .er-studio-body .er-live-lens-dock .er-lens-track {
+        gap: 4px;
+        padding-inline: 2px;
+    }
+
+    .er-studio-body .er-live-lens-dock .er-lens-bubble {
+        flex-basis: 58px;
+        min-width: 58px;
+    }
+
+    .er-studio-body .er-live-lens-dock .lens-bubble-circle {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 19px;
+    }
+
+    .er-studio-body .er-live-lens-dock .carousel-arrow-btn {
+        flex-basis: 30px;
+        width: 30px;
+        min-width: 30px;
+    }
+}
+
+@media (max-width: 380px) {
+    .er-studio-body .er-live-lens-hint {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-studio-body .er-live-lens-dock *,
+    .er-studio-body .er-live-lens-dock *::before,
+    .er-studio-body .er-live-lens-dock *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+
 * {
     box-sizing: border-box;
     -webkit-font-smoothing: antialiased;

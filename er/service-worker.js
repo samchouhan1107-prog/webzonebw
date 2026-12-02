@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const CACHE_NAME = `${CACHE_PREFIX}v14`;
 const APP_SHELL = [
   "/er/",
   "/er/manifest.webmanifest",
@@ -25,8 +25,7 @@ const APP_SHELL = [
   "/js/er-studio-controls.js",
   "/js/er-pwa.js",
   "/assets/favicon/favicon.png",
-  "/assets/logo.png",
-  "/assets/favicon/webzonebw-app.svg"
+  "/assets/logo.png"
 ];
 
 self.addEventListener("install", (event) => {

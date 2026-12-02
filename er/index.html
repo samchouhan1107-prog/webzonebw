@@ -24,7 +24,7 @@
     <meta name="apple-mobile-web-app-title" content="ER Studio">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="../assets/favicon/favicon.png" type="image/png">
-    <link rel="apple-touch-icon" href="../assets/favicon/favicon.png">
+    <link rel="apple-touch-icon" href="../assets/logo.png">
     
     <!-- Elite Premium CSS -->
     <script src="../js/consent-bootstrap.js"></script>
@@ -263,6 +263,25 @@
                                 <span aria-hidden="true">🔄</span>
                             </button>
                         </div>
+
+                        <section class="er-live-lens-dock" id="erLiveLensDock" role="group" aria-label="Live lens selector">
+                            <div class="er-live-lens-dock-heading">
+                                <div>
+                                    <span class="er-live-lens-eyebrow">LIVE LENSES</span>
+                                    <strong id="snapLensCurrentName" aria-live="polite">Anime Cel</strong>
+                                </div>
+                                <span class="er-live-lens-hint" aria-hidden="true">Swipe to explore</span>
+                            </div>
+                            <div class="er-lens-carousel-wrap" role="group" aria-label="Choose a live lens">
+                                <button type="button" class="carousel-arrow-btn carousel-arrow-left" id="lensArrowLeft" aria-label="Scroll to earlier lenses">
+                                    <span aria-hidden="true">‹</span>
+                                </button>
+                                <div class="snap-lens-track er-lens-track" id="snapLensTrack" tabindex="0" role="group" aria-label="Available live lenses"></div>
+                                <button type="button" class="carousel-arrow-btn carousel-arrow-right" id="lensArrowRight" aria-label="Scroll to more lenses">
+                                    <span aria-hidden="true">›</span>
+                                </button>
+                            </div>
+                        </section>
                     </div>
 
                     <div class="mobile-controls-panel" role="group" aria-label="Camera quick tools">
