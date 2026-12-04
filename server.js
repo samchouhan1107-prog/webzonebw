@@ -1217,11 +1217,13 @@ app.use((req, res, next) => {
         "/er": "/er/",
         "/er/index": "/er/",
         "/er/index.html": "/er/",
+        "/er-enhanced-demo": "/er/",
+        "/er-enhanced-demo.html": "/er/",
         "/halloween": "/er/",
         "/halloween/": "/er/"
     };
 
-    const requestPath = (req.path || "/").replace(/\/+$/, "") || "/";
+    const requestPath = ((req.path || "/").replace(/\/+$/, "") || "/").toLowerCase();
     const destination = canonicalRedirects[requestPath];
     if (destination) {
         return res.redirect(301, destination);

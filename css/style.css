@@ -10079,7 +10079,7 @@ select:focus-visible {
         .playlist-info h4 {
             margin: 0 0 4px;
             font-size: 16px;
-            color: var(text-heading, var(--text-heading));
+            color: var(--text-heading);
         }
 
         .playlist-info p {
@@ -10260,7 +10260,7 @@ select:focus-visible {
         }
 
         .custom-audio-active-banner {
-            display: flex;
+            display: none;
             align-items: center;
             gap: 12px;
             padding: 12px;
@@ -10268,7 +10268,6 @@ select:focus-visible {
             border: 1px solid rgba(56, 189, 248, 0.3);
             border-radius: var(--radius-md);
             margin-bottom: 16px;
-            display: none;
         }
 
         .waveform-selector-grid {
