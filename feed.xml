@@ -42,7 +42,7 @@
         </copyright>
 
         <lastBuildDate>
-            Tue, 15 Sep 2026 00:00:00 +0530
+            Mon, 15 Dec 2026 00:00:00 +0530
         </lastBuildDate>
 
         <atom:link
@@ -57,6 +57,22 @@
             <title>WEBZONEBW</title>
             <link>https://webzonebw.in/</link>
         </image>
+
+        <!-- ====================================================
+              PAID SERVICES PAGE
+              ==================================================== -->
+
+        <item>
+            <title>Paid Services — Request-Based IT Assistance</title>
+            <link>https://webzonebw.in/paid-service.html</link>
+            <description>The authoritative listing of WEBZONEBW paid access services: computer and laptop troubleshooting, Windows and software setup, Wi-Fi and router support, printer and network setup, remote technical assistance, and scheduled appointments. Submit a request through the contact form to receive a quote before any paid work.</description>
+            <pubDate>Mon, 15 Dec 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/paid-service.html</guid>
+            <category>IT Support</category>
+            <category>Paid Services</category>
+            <category>Technical Assistance</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
 
         <!-- ====================================================
               WEB PERFORMANCE OPTIMIZATION ARTICLE
