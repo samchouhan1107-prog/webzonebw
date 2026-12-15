@@ -3439,12 +3439,22 @@ function initWebZoneERStudio() {
   async function show24HourOfferModal(filterId, filterConfig) {
     return new Promise((resolve) => {
       const renderModal = (offerData) => {
-        const offer = (offerData && offerData.offer) || { price: "0.99", duration: "24 hours" };
+        // Fallback prices must match the server-side FACEFILTER_CONFIG in paypal-routes.js
+        const FACEFILTER_FALLBACK_OFFERS = {
+          'halo': { price: 1.99, duration: 24 },
+          'witch-ritual': { price: 2.99, duration: 24 },
+          'haunted-forest': { price: 3.99, duration: 24 },
+          'vr-cyberdeck': { price: 4.99, duration: 24 },
+          'vr-mansion': { price: 5.99, duration: 24 },
+          'pumpkin-pose': { price: 1.99, duration: 24 }
+        };
+        const fallback = FACEFILTER_FALLBACK_OFFERS[filterId] || { price: 1.99, duration: 24 };
+        const offer = (offerData && offerData.offer) || fallback;
         const refundPolicy = (offerData && offerData.refundPolicy) || "24-hour passes activate immediately upon completion.";
         const parsedPrice = Number(offer.price);
         const priceLabel = Number.isFinite(parsedPrice) && parsedPrice >= 0
           ? parsedPrice.toFixed(2)
-          : "0.99";
+          : fallback.price.toFixed(2);
         const parsedDuration = Number(offer.duration);
         const durationLabel = Number.isFinite(parsedDuration) && parsedDuration > 0
           ? `${parsedDuration} hours`

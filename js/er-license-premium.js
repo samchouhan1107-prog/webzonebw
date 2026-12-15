@@ -5,7 +5,7 @@
  * proper validation, and comprehensive error handling.
  *
  * Features:
- * - Real $5.99 USD one-time purchase via PayPal (UPI for India)
+ * - Real $5.99 USD one-time purchase via PayPal
  * - Email validation with clear inline messages
  * - Complete purchase state machine
  * - Proper error handling for all failure scenarios
@@ -631,25 +631,6 @@ function escapeHTML(value) {
       '<div id="paymentButtons" class="payment-section"></div>' +
       '</div>' +
 
-      '<label class="co-option" id="coOptUpi" style="margin-top:10px;">' +
-      '<input type="radio" name="coMethod" value="upi">' +
-      '<div class="co-option-main">' +
-      '<strong>⚡ UPI / WhatsApp (₹499 — India)</strong>' +
-      '<span>Instant checkout via GPay, PhonePe, Paytm, BHIM or WhatsApp</span>' +
-      '</div>' +
-      '</label>' +
-
-      '<div class="co-method-detail" id="coDetailUpi">' +
-      '<div class="upi-info-card" style="border:1px dashed var(--border-color, #374151); border-radius:8px; padding:12px; margin-top:8px;">' +
-      '<div style="font-weight:600; font-size:0.9rem; color:var(--text-heading);">Direct UPI Payment (₹499):</div>' +
-      '<div class="upi-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px;">' +
-      '<span class="upi-id-badge" style="font-family:monospace; font-weight:700; color:#38bdf8; background:rgba(0,0,0,0.3); padding:6px 10px; border-radius:6px;">8198091036@ybl</span>' +
-      '<button type="button" class="btn-copy-upi" id="btnCopyUpi" style="padding:6px 12px; font-size:0.8rem; cursor:pointer;">📋 Copy UPI</button>' +
-      '</div>' +
-      '<p style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">Pay ₹499 to the UPI ID above or proceed to review to connect directly via WhatsApp for instant key delivery.</p>' +
-      '</div>' +
-      '</div>' +
-
       '<button type="button" class="btn btn-primary co-continue" id="coMethodContinue" style="margin-top:16px;">Continue</button>' +
       '</div>' +
       '</section>' +
@@ -759,7 +740,6 @@ function escapeHTML(value) {
 
     var methodLabels = {
       paypal: "PayPal / Card ($5.99 USD)",
-      upi: "UPI / WhatsApp (₹499 INR)",
     };
 
     function gotoStep(n) {
@@ -857,8 +837,7 @@ function escapeHTML(value) {
 
     // STEP 2: Payment method selection
     var methodOptions = {
-      paypal: { opt: modal.querySelector("#coOptPaypal"), detail: modal.querySelector("#coDetailPaypal") },
-      upi: { opt: modal.querySelector("#coOptUpi"), detail: modal.querySelector("#coDetailUpi") }
+      paypal: { opt: modal.querySelector("#coOptPaypal"), detail: modal.querySelector("#coDetailPaypal") }
     };
 
     function selectMethod(method) {
@@ -890,34 +869,11 @@ function escapeHTML(value) {
       var priceEl = modal.querySelector("#coReviewPrice");
       var totalEl = modal.querySelector("#coReviewTotal");
       var placeBtn = modal.querySelector("#coPlaceOrder");
-      if (chosenMethod === "upi") {
-        if (priceEl) priceEl.textContent = "₹499 INR";
-        if (totalEl) totalEl.textContent = "₹499 INR";
-        if (placeBtn) placeBtn.textContent = "Pay ₹499 via WhatsApp & UPI";
-      } else {
-        if (priceEl) priceEl.textContent = "$5.99 USD";
-        if (totalEl) totalEl.textContent = "$5.99 USD";
-        if (placeBtn) placeBtn.textContent = "Place your order ($5.99 USD)";
-      }
+      if (priceEl) priceEl.textContent = "$5.99 USD";
+      if (totalEl) totalEl.textContent = "$5.99 USD";
+      if (placeBtn) placeBtn.textContent = "Place your order ($5.99 USD)";
       gotoStep(3);
     });
-
-    // Copy UPI button handler
-    var copyUpiBtn = modal.querySelector("#btnCopyUpi");
-    if (copyUpiBtn) {
-      copyUpiBtn.addEventListener("click", function () {
-        var upiText = "8198091036@ybl";
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(upiText).then(function() {
-            copyUpiBtn.textContent = "✓ Copied!";
-            setTimeout(function() { copyUpiBtn.textContent = "📋 Copy UPI"; }, 2500);
-          });
-        } else {
-          copyUpiBtn.textContent = "✓ Copied!";
-          setTimeout(function() { copyUpiBtn.textContent = "📋 Copy UPI"; }, 2500);
-        }
-      });
-    }
 
     // License Key / Promo Code toggle and activation in Step 1
     var toggleKeyBtn = modal.querySelector("#coToggleKey");
@@ -1059,16 +1015,6 @@ function escapeHTML(value) {
       // Store email in state
       state.email = email;
 
-      if (chosenMethod === "upi") {
-        var msg = "Hello WebZoneBW! I want to purchase ER Studio Premium License (₹499, one-time).\n\n" +
-                  "My Email: " + email + "\n\n" +
-                  "Please send the UPI QR code and my license activation key.";
-        var waUrl = "https://wa.me/918198091036?text=" + encodeURIComponent(msg);
-        window.open(waUrl, "_blank");
-        showProcessingState("WhatsApp chat opened!", "Send your payment confirmation on WhatsApp (+91 81980 91036) to receive your instant lifetime key.");
-        return;
-      }
-      
       // PayPal checkout with specific payment link
       showProcessingState("Processing your order...", "Redirecting to PayPal secure checkout");
       setTimeout(function() {
