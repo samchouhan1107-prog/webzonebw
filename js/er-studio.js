@@ -81,8 +81,10 @@
             var toggle = document.getElementById("themeToggleSwitch");
             var icon = document.getElementById("themeModeIcon");
             var text = document.getElementById("themeModeText");
+            var switchEl = toggle ? toggle.closest(".switch-toggle") : null;
 
             if (toggle) { toggle.checked = !isLight; }
+            if (switchEl) { switchEl.classList.toggle("active", !isLight); }
             if (icon) { icon.textContent = isLight ? "☀️" : "🌙"; }
             if (text) { text.textContent = isLight ? "Light Mode" : "Dark Mode"; }
 

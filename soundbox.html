@@ -11,13 +11,23 @@
 
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
     <meta name="theme-color" content="#030712">
+
+    <!-- Mobile Performance & PWA Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="WEBZONEBW — Sound Box">
+    <meta name="application-name" content="WEBZONEBW">
+    <meta name="msapplication-TileColor" content="#030712">
 
     <title>Sound Box — 6-Phase Beatles Evolution | WEBZONEBW</title>
     <meta name="description" content="WEBZONEBW Sound Box — Play all 23 key tracks across 6 historical phases (1964–1970) with Web Audio synth, EQ console, and custom file upload.">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <link rel="canonical" href="https://webzonebw.in/soundbox.html">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/logo.png">
 
     <meta property="og:type" content="website">
     <meta property="og:title" content="Sound Box — 6-Phase Beatles Evolution | WEBZONEBW">
@@ -539,6 +549,7 @@
          SOUND BOX ENGINE — FULL 6-PHASE TRACK SUPPORT
          ===================================================== -->
     <script defer src="js/soundbox-app.js?v=2.4.0"></script>
+    <script defer src="js/root-pwa.js?v=1.0.0"></script>
 </body>
 
 </html>

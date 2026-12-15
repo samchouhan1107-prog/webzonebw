@@ -2,14 +2,24 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
     <meta name="theme-color" content="#030712">
+
+    <!-- Mobile Performance & PWA Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="WEBZONEBW — Offline">
+    <meta name="application-name" content="WEBZONEBW">
+    <meta name="msapplication-TileColor" content="#030712">
     <title>WEBZONEBW — Offline</title>
     <meta name="description" content="The WEBZONEBW website is currently unavailable because your device is offline.">
     <meta name="robots" content="noindex, follow">
     <link rel="icon" href="/assets/favicon/favicon.png" type="image/png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/logo.png">
     <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/responsive.css">
+    <script defer src="/js/root-pwa.js?v=1.0.0"></script>
 </head>
 <body>
     <main class="main-content" style="max-width: 760px; margin: 10vh auto; padding: 24px;">
