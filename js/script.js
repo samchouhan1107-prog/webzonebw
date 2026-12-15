@@ -1961,6 +1961,8 @@ function detectCurrentPage() {
 
         "contact.html",
 
+        "paid-service.html",
+
         "privacy.html",
 
         "cookie-policy.html",

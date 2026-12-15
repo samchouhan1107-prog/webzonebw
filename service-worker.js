@@ -1,11 +1,12 @@
 const CACHE_PREFIX = "webzonebw-site-";
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const APP_SHELL = [
   "/",
   "/index.html",
   "/about.html",
   "/blog.html",
   "/contact.html",
+  "/paid-service.html",
   "/cookie-policy.html",
   "/disclaimer.html",
   "/master.html",
