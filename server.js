@@ -1326,6 +1326,28 @@ app.get(["/feed.xml", "/rss.xml", "/feed", "/rss"], (req, res) => {
     }
 });
 
+// robots.txt endpoint (Ensures charset=utf-8)
+app.get(["/robots.txt"], (req, res) => {
+    const robotsPath = path.join(__dirname, "robots.txt");
+    if (fs.existsSync(robotsPath)) {
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.sendFile(robotsPath);
+    } else {
+        res.status(404).send("robots.txt not found");
+    }
+});
+
+// ads.txt endpoint (Ensures charset=utf-8 for authorized digital sellers)
+app.get(["/ads.txt"], (req, res) => {
+    const adsPath = path.join(__dirname, "ads.txt");
+    if (fs.existsSync(adsPath)) {
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.sendFile(adsPath);
+    } else {
+        res.status(404).send("ads.txt not found");
+    }
+});
+
 // HTML-based error pages
 app.get(["/500", "/500.html", "/error"], (req, res) => {
     const errorPage = path.join(__dirname, "500.html");
