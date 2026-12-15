@@ -160,21 +160,29 @@
     }
 
     .featured-card,
-    .quick-info {
+    .quick-info,
+    .services-section {
         padding: 20px 16px;
     }
 
-    .featured-card h2 {
+    .featured-card h2,
+    .services-section h2 {
         font-size: 20px;
     }
 
-    .featured-card h3 {
-        font-size: 17px;
+    .featured-card p,
+    .quick-info p,
+    .services-section p {
+        font-size: 14.5px;
     }
 
-    .featured-card p,
-    .quick-info p {
-        font-size: 14.5px;
+    .services-section .services-table {
+        font-size: 14px;
+    }
+
+    .services-section .services-table th,
+    .services-section .services-table td {
+        padding: 10px;
     }
 
     .er-workspace-grid {
