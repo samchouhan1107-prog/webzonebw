@@ -16,7 +16,7 @@ const APP_SHELL = [
   "/resume.html",
   "/soundbox.html",
   "/terms.html",
-  "/500.html",
+  "/404.html",
   "/offline.html",
   "/er/",
   "/er/manifest.webmanifest",

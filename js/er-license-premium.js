@@ -55,7 +55,7 @@ function escapeHTML(value) {
 
   var STORAGE_KEY = "wzb_er_license_v1";
   var PROMO_STORAGE_KEY = "wzb_er_promo_v1";
-  var WZB_API_BASE = "https://webzonebw.onrender.com";
+  var WZB_API_BASE = "";
   var API_BASE = (function () {
     try {
       var meta = document.querySelector('meta[name="wzb-api-base"]');
@@ -951,6 +951,7 @@ function escapeHTML(value) {
     }
 
     // 5. PayPal Checkout Flow (triggered from "Place your order")
+    // Creates a server-side PayPal order then redirects to PayPal's approval_url.
     function startPayPalCheckout() {
       var email = state.email || (emailInput.value || "").trim();
       if (!email) {
@@ -959,35 +960,49 @@ function escapeHTML(value) {
         return;
       }
 
-      showProcessingState("Redirecting to secure PayPal checkout...", "Please complete your payment");
+      showProcessingState("Creating secure PayPal order...", "Please wait");
 
-      // Use the specific PayPal payment link as required
-      const paypalPaymentUrl = "https://www.paypal.com/ncp/payment/GEEZDGBAL6B64";
-      
-      // Store purchase information for server-side verification
-      const purchaseData = {
-        filterId: "premium-er-studio", // Generic identifier for ER Studio premium
-        userEmail: email,
-        amount: 5.99,
-        currency: "USD",
-        purchaseId: "WZB-ER-" + Date.now() + "-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
-        timestamp: new Date().toISOString()
-      };
-      
-      // Store in window for server verification later
-      window.currentERStudioPurchase = purchaseData;
-
-      // For production, redirect to PayPal
       resolveAPIBase().then(function (apiBase) {
         if (apiBase === "unavailable") {
           showError("Payment service is unavailable. Please try again later.");
           return;
         }
 
-        // Production mode - redirect to PayPal
-        setTimeout(function() {
-          window.location.href = paypalPaymentUrl;
-        }, 1000);
+        return fetchJSON(apiBase + "/api/paypal/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            planId: "er-studio-premium",
+            customerEmail: email
+          })
+        })
+        .then(function (data) {
+          if (!data || !data.success || !data.orderId) {
+            showError("Failed to create PayPal order. Please try again.");
+            return;
+          }
+
+          // Store purchase info for server-side verification
+          const purchaseData = {
+            filterId: "premium-er-studio",
+            userEmail: email,
+            amount: data.amount || 5.99,
+            currency: data.currency || "USD",
+            purchaseId: data.orderId,
+            timestamp: new Date().toISOString()
+          };
+          window.currentERStudioPurchase = purchaseData;
+
+          // Redirect to PayPal approval URL
+          showProcessingState("Redirecting to PayPal...", "Complete your payment securely");
+          setTimeout(function () {
+            window.location.href = data.approvalUrl || ("https://www.paypal.com/checkoutnow?token=" + data.orderId);
+          }, 800);
+        })
+        .catch(function (error) {
+          console.error("[WEBZONEBW] PayPal order creation failed:", error);
+          showError("Payment initialization failed: " + (error.message || "Unknown error"));
+        });
       });
     }
 
@@ -1027,7 +1042,7 @@ function escapeHTML(value) {
   function logout() {
     var sessionId = sessionStorage.getItem("webzonebw_session_id");
     if (sessionId) {
-      fetch("https://webzonebw.onrender.com/api/logout", {
+      fetch("/api/logout", {
         method: "POST",
         headers: { "X-Session-Id": sessionId }
       }).catch(function (error) {

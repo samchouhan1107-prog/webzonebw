@@ -310,6 +310,17 @@ function createPayPalRouter(ctx) {
                     'Failed to create PayPal order', { paypalStatus: status, paypalData: data });
             }
 
+            // Extract PayPal approval URL from order links
+            var approvalUrl = null;
+            if (data.links && Array.isArray(data.links)) {
+                var approveLink = data.links.find(function (link) {
+                    return link.rel === "approve";
+                });
+                if (approveLink && approveLink.href) {
+                    approvalUrl = approveLink.href;
+                }
+            }
+
             licenseStore.orders.set(data.id, {
                 orderId: data.id,
                 email: email,
@@ -325,6 +336,7 @@ function createPayPalRouter(ctx) {
             res.json({
                 success: true,
                 orderId: data.id,
+                approvalUrl: approvalUrl,
                 clientId: PAYPAL_CLIENT_ID,
                 amount: ER_PREMIUM_AMOUNT,
                 amountUsd: ER_PREMIUM_AMOUNT_USD,

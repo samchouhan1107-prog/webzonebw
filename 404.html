@@ -11,11 +11,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="WEBZONEBW — 500">
+    <meta name="apple-mobile-web-app-title" content="WEBZONEBW — 404">
     <meta name="application-name" content="WEBZONEBW">
     <meta name="msapplication-TileColor" content="#030712">
-    <title>500 — Maintenance in progress | WebZoneBW</title>
-    <meta name="description" content="WebZoneBW is temporarily unavailable while we complete maintenance. Please try again shortly or return to the home page.">
+    <title>404 — Page Not Found | WebZoneBW</title>
+    <meta name="description" content="The page you're looking for doesn't exist. Return to WebZoneBW home or explore ER Studio, Projects, Blog, and more.">
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/png" href="assets/favicon/favicon.png">
     <link rel="manifest" href="/manifest.webmanifest">
@@ -37,37 +37,42 @@
 </head>
 
 <body>
-    <main class="maintenance-page" aria-labelledby="maintenance-title">
+    <main class="maintenance-page" aria-labelledby="not-found-title">
         <section class="maintenance-card">
             <div class="maintenance-brand">
                 <img src="assets/logo.png" alt="WEBZONEBW Logo">
                 <span>WEBZONEBW</span>
             </div>
 
-            <div class="maintenance-status" role="status">Maintenance in progress</div>
+            <div class="maintenance-status" role="status">Page not found</div>
 
-            <p class="maintenance-code" aria-hidden="true">500</p>
-            <h1 id="maintenance-title">We’ll be back shortly</h1>
+            <p class="maintenance-code" aria-hidden="true">404</p>
+            <h1 id="not-found-title">This page isn't here</h1>
             <p class="maintenance-message">
-                The site is temporarily unavailable while we investigate and restore the service.
-                No action is needed from you.
+                The page you're looking for may have been moved, renamed, or doesn't exist.
             </p>
 
             <div class="maintenance-plan">
-                <h2>What happens next?</h2>
-                <p>
-                    We are checking the server, applying the required fix, and verifying the site
-                    before bringing it back online. Please revisit this page in a few minutes.
-                </p>
+                <h2>Try these instead</h2>
+                <p>Explore other parts of WebZoneBW:</p>
             </div>
 
             <div class="maintenance-actions">
-                <button class="maintenance-retry" type="button" id="reloadBtn">
-                    Try again
+                <button class="maintenance-retry" type="button" id="homeBtn">
+                    Go to Home
+                </button>
+                <button class="maintenance-retry" type="button" id="studioBtn">
+                    ER Studio
                 </button>
             </div>
 
-            <p><a href="/" aria-label="Return to WebZoneBW home">Return to WebZoneBW home</a></p>
+            <nav class="footer-links" aria-label="Quick links" style="margin-top: 20px;">
+                <a href="/" aria-label="Return to WebZoneBW home">Home</a>
+                <a href="/er/" aria-label="Open ER Studio">ER Studio</a>
+                <a href="/projects" aria-label="View Projects">Projects</a>
+                <a href="/blog" aria-label="Read Blog">Blog</a>
+                <a href="/contact" aria-label="Contact WebZoneBW">Contact</a>
+            </nav>
 
             <p class="maintenance-time">
                 Last checked: <time id="errorTimestamp">Loading...</time>
@@ -77,10 +82,12 @@
 
     <script>
         const timestamp = document.getElementById("errorTimestamp");
-        const reloadButton = document.getElementById("reloadBtn");
+        const homeBtn = document.getElementById("homeBtn");
+        const studioBtn = document.getElementById("studioBtn");
 
         timestamp.textContent = new Date().toLocaleString();
-        reloadButton.addEventListener("click", () => window.location.reload());
+        homeBtn.addEventListener("click", () => { window.location.href = "/"; });
+        studioBtn.addEventListener("click", () => { window.location.href = "/er/"; });
     </script>
 </body>
 

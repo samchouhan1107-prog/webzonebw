@@ -26,6 +26,7 @@ const express = require("express");
 const crypto = require("crypto");
 const helmet = require("helmet");
 const compression = require("compression");
+const Database = require("better-sqlite3");
 
 const { createPayPalRouter } = require("./paypal-routes");
 const {
@@ -474,37 +475,206 @@ app.use((req, res, next) => {
  * ============================================================ */
 
 // Enhanced in-memory user session store with cleanup
-const userSessions = new Map();
-const SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
-const SESSION_STORE_PATH = path.join(__dirname, "data", "sessions.json");
+/* ============================================================
+ * SQLITE DATABASE & STORE INITIALIZATION
+ * ============================================================ */
 
-function loadSessionStore() {
-    try {
-        if (fs.existsSync(SESSION_STORE_PATH)) {
-            const raw = JSON.parse(fs.readFileSync(SESSION_STORE_PATH, "utf-8"));
-            (raw.sessions || []).forEach((s) => userSessions.set(s.sessionId, s));
-        }
-    } catch (error) {
-        console.error("[WEBZONEBW SESSION] Failed to load session store:", error.message);
-    }
-}
+const DB_PATH = path.join(__dirname, "data", "webzonebw.db");
 
-function saveSessionStore() {
-    try {
-        fs.mkdirSync(path.dirname(SESSION_STORE_PATH), { recursive: true });
-        fs.writeFileSync(
-            SESSION_STORE_PATH,
-            JSON.stringify({
-                sessions: [...userSessions.values()]
-            }, null, 2),
-            "utf-8"
+function initDb() {
+    const db = new Database(DB_PATH);
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+
+    // Sessions table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS sessions (
+            sessionId TEXT PRIMARY KEY,
+            data TEXT NOT NULL,
+            createdAt TEXT NOT NULL,
+            lastAccessed TEXT NOT NULL,
+            expiresAt TEXT NOT NULL
         );
-    } catch (error) {
-        console.error("[WEBZONEBW SESSION] Failed to save session store:", error.message);
+    `);
+
+    // Orders table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS orders (
+            orderId TEXT PRIMARY KEY,
+            email TEXT,
+            plan TEXT,
+            amount TEXT,
+            amountUsd TEXT,
+            currency TEXT,
+            status TEXT,
+            createdAt TEXT,
+            completedAt TEXT,
+            licenseKey TEXT,
+            paypalOrderId TEXT,
+            paypalCaptureId TEXT,
+            purchaseId TEXT,
+            filterId TEXT,
+            userId TEXT,
+            userEmail TEXT,
+            manual INTEGER DEFAULT 0
+        );
+    `);
+
+    // Licenses table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS licenses (
+            licenseKey TEXT PRIMARY KEY,
+            email TEXT,
+            orderId TEXT,
+            plan TEXT,
+            amount TEXT,
+            status TEXT,
+            issuedAt TEXT,
+            lastVerifiedAt TEXT,
+            expiresAt TEXT,
+            paymentReference TEXT,
+            paymentStatus TEXT,
+            currency TEXT
+        );
+    `);
+
+    // Face filter entitlements table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS face_filter_entitlements (
+            entitlementId TEXT PRIMARY KEY,
+            userId TEXT,
+            userEmail TEXT,
+            filterId TEXT,
+            orderId TEXT,
+            paypalOrderId TEXT,
+            paypalCaptureId TEXT,
+            purchasedAt TEXT,
+            expiresAt TEXT,
+            status TEXT,
+            offerName TEXT,
+            price TEXT,
+            currency TEXT
+        );
+    `);
+
+    return db;
+}
+
+const db = initDb();
+
+/* ============================================================
+ * SESSION STORE (SQLite-backed)
+ * ============================================================ */
+
+const SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
+
+function getUserSessions() {
+    const rows = db.prepare("SELECT * FROM sessions").all();
+    const sessions = new Map();
+    for (const row of rows) {
+        try {
+            sessions.set(row.sessionId, JSON.parse(row.data));
+        } catch (e) {}
+    }
+    return sessions;
+}
+
+const userSessions = getUserSessions();
+
+function saveSession(sessionId, session) {
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + SESSION_TIMEOUT).toISOString();
+    db.prepare(
+        `INSERT OR REPLACE INTO sessions (sessionId, data, createdAt, lastAccessed, expiresAt)
+         VALUES (?, ?, COALESCE((SELECT createdAt FROM sessions WHERE sessionId = ?), ?), ?, ?)`
+    ).run(sessionId, JSON.stringify(session), sessionId, now, now, expiresAt);
+}
+
+function deleteSession(sessionId) {
+    db.prepare("DELETE FROM sessions WHERE sessionId = ?").run(sessionId);
+}
+
+function cleanupExpiredSessions() {
+    const now = new Date().toISOString();
+    db.prepare("DELETE FROM sessions WHERE expiresAt < ?").run(now);
+}
+
+/* ============================================================
+ * LICENSE STORE (SQLite-backed)
+ * ============================================================ */
+
+const licenseStore = {
+    orders: new Map(),      // orderId -> order object
+    licenses: new Map(),    // licenseKey -> license object
+    faceFilterEntitlements: new Map()  // entitlementId -> entitlement object
+};
+
+function loadLicenseStoreFromDb() {
+    const orders = db.prepare("SELECT * FROM orders").all();
+    for (const o of orders) {
+        licenseStore.orders.set(o.orderId, o);
+    }
+    const licenses = db.prepare("SELECT * FROM licenses").all();
+    for (const l of licenses) {
+        licenseStore.licenses.set(l.licenseKey, l);
+    }
+    const entitlements = db.prepare("SELECT * FROM face_filter_entitlements").all();
+    for (const e of entitlements) {
+        licenseStore.faceFilterEntitlements.set(e.entitlementId, e);
     }
 }
 
-function parseCookies(header) {
+function saveOrderToDb(order) {
+    db.prepare(
+        `INSERT OR REPLACE INTO orders (orderId, email, plan, amount, amountUsd, currency, status, createdAt, completedAt, licenseKey, paypalOrderId, paypalCaptureId, purchaseId, filterId, userId, userEmail, manual)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+        order.orderId, order.email, order.plan, order.amount, order.amountUsd, order.currency,
+        order.status, order.createdAt, order.completedAt || null, order.licenseKey || null,
+        order.paypalOrderId || null, order.paypalCaptureId || null, order.purchaseId || null,
+        order.filterId || null, order.userId || null, order.userEmail || null,
+        order.manual ? 1 : 0
+    );
+}
+
+function saveLicenseToDb(license) {
+    db.prepare(
+        `INSERT OR REPLACE INTO licenses (licenseKey, email, orderId, plan, amount, status, issuedAt, lastVerifiedAt, expiresAt, paymentReference, paymentStatus, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+        license.licenseKey, license.email, license.orderId, license.plan, license.amount, license.status,
+        license.issuedAt, license.lastVerifiedAt || null, license.expiresAt || null,
+        license.paymentReference || null, license.paymentStatus || null, license.currency || null
+    );
+}
+
+function saveEntitlementToDb(entitlement) {
+    db.prepare(
+        `INSERT OR REPLACE INTO face_filter_entitlements (entitlementId, userId, userEmail, filterId, orderId, paypalOrderId, paypalCaptureId, purchasedAt, expiresAt, status, offerName, price, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+        entitlement.entitlementId, entitlement.userId, entitlement.userEmail, entitlement.filterId,
+        entitlement.orderId, entitlement.paypalOrderId, entitlement.paypalCaptureId,
+        entitlement.purchasedAt, entitlement.expiresAt, entitlement.status, entitlement.offerName,
+        entitlement.price, entitlement.currency
+    );
+}
+
+function deleteOrderFromDb(orderId) {
+    db.prepare("DELETE FROM orders WHERE orderId = ?").run(orderId);
+}
+
+function deleteLicenseFromDb(licenseKey) {
+    db.prepare("DELETE FROM licenses WHERE licenseKey = ?").run(licenseKey);
+}
+
+function deleteEntitlementFromDb(entitlementId) {
+    db.prepare("DELETE FROM face_filter_entitlements WHERE entitlementId = ?").run(entitlementId);
+}
+
+/* ============================================================
+ * PARSE COOKIES & SESSION HELPERS
+ * ============================================================ */
     if (!header) return {};
 
     return header.split(";").reduce((cookies, pair) => {
@@ -556,7 +726,7 @@ function createUserSession(userEmail) {
     };
     
     userSessions.set(sessionId, session);
-        saveSessionStore();
+    saveSession(sessionId, session);
     
     // Log session creation
     console.log(`[WEBZONEBW SESSION] Session created for ${userEmail}`);
@@ -590,26 +760,7 @@ function getUserSession(req) {
     return session;
 }
 
-// Clean up expired sessions every 10 minutes
-function cleanupExpiredSessions() {
-    const now = new Date();
-    let cleanedCount = 0;
-    
-    for (const [sessionId, session] of userSessions) {
-        const sessionAge = now - new Date(session.lastActivity);
-        if (sessionAge > SESSION_TIMEOUT) {
-            userSessions.delete(sessionId);
-            cleanedCount++;
-        }
-    }
-    
-    if (cleanedCount > 0) {
-        console.log(`[WEBZONEBW SESSION] Cleaned up ${cleanedCount} expired sessions`);
-        saveSessionStore();
-    }
-}
-
-// Start session cleanup interval
+// Clean up expired sessions every 10 minutes (SQLite-backed)
 setInterval(cleanupExpiredSessions, 10 * 60 * 1000).unref();
 
 // Get session statistics
@@ -640,6 +791,17 @@ function getSessionStats() {
 
 // Apply enhanced rate limiting to all API routes
 app.use("/api", enhancedRateLimiter);
+
+/* ============================================================
+ * API VERSIONING — /api/v1/ aliases /api/ endpoints
+ * Existing clients keep using /api/; new clients can use /api/v1/
+ * ============================================================ */
+
+app.use("/api/v1", (req, res, next) => {
+    // Strip /v1 prefix so downstream routes match /api/ handlers
+    req.url = req.url.replace(/^\/api\/v1/, "/api");
+    next();
+});
 
 function requireAdminDiagnostics(req, res, next) {
     const configuredKey = process.env.ADMIN_KEY;
@@ -716,7 +878,7 @@ app.post("/api/logout", (req, res) => {
     const session = getUserSession(req);
     if (session) {
         userSessions.delete(session.sessionId);
-        saveSessionStore();
+        deleteSession(session.sessionId);
     }
     clearSessionCookie(res);
     res.json({
@@ -834,6 +996,134 @@ app.get("/api/metrics", requireAdminDiagnostics, (req, res) => {
     };
 
     res.json(metrics);
+});
+
+/* ============================================================
+ * ADMIN API ENDPOINTS
+ * Require admin key authentication
+ * ============================================================ */
+
+app.get("/api/admin/licenses", requireAdminDiagnostics, (req, res) => {
+    const licenses = Array.from(licenseStore.licenses.values()).map((l) => ({
+        licenseKey: l.licenseKey,
+        email: l.email,
+        orderId: l.orderId,
+        plan: l.plan,
+        amount: l.amount,
+        status: l.status,
+        issuedAt: l.issuedAt,
+        lastVerifiedAt: l.lastVerifiedAt,
+        expiresAt: l.expiresAt,
+    }));
+
+    res.json({
+        success: true,
+        total: licenses.length,
+        licenses: licenses,
+        timestamp: new Date().toISOString(),
+    });
+});
+
+app.get("/api/admin/orders", requireAdminDiagnostics, (req, res) => {
+    const orders = Array.from(licenseStore.orders.values()).map((o) => ({
+        orderId: o.orderId,
+        email: o.email,
+        plan: o.plan,
+        amount: o.amount,
+        amountUsd: o.amountUsd,
+        currency: o.currency,
+        status: o.status,
+        createdAt: o.createdAt,
+        completedAt: o.completedAt,
+        licenseKey: o.licenseKey,
+    }));
+
+    res.json({
+        success: true,
+        total: orders.length,
+        orders: orders,
+        timestamp: new Date().toISOString(),
+    });
+});
+
+app.get("/api/admin/entitlements", requireAdminDiagnostics, (req, res) => {
+    const entitlements = Array.from(licenseStore.faceFilterEntitlements.values()).map((e) => ({
+        entitlementId: e.entitlementId,
+        userId: e.userId,
+        userEmail: e.userEmail,
+        filterId: e.filterId,
+        orderId: e.orderId,
+        paypalOrderId: e.paypalOrderId,
+        status: e.status,
+        purchasedAt: e.purchasedAt,
+        expiresAt: e.expiresAt,
+        offerName: e.offerName,
+        price: e.price,
+        currency: e.currency,
+    }));
+
+    res.json({
+        success: true,
+        total: entitlements.length,
+        entitlements: entitlements,
+        timestamp: new Date().toISOString(),
+    });
+});
+
+/* ============================================================
+ * NEWSLETTER SUBSCRIPTION
+ * ============================================================ */
+
+const newsletterSubscribers = new Map(); // email -> { email, subscribedAt, source }
+
+app.post("/api/newsletter/subscribe", (req, res) => {
+    try {
+        const { email, source } = req.body || {};
+        if (!email || typeof email !== "string") {
+            return res.status(400).json({ success: false, error: "EMAIL_REQUIRED", message: "Email address is required" });
+        }
+
+        const emailTrim = email.trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailTrim)) {
+            return res.status(400).json({ success: false, error: "INVALID_EMAIL", message: "Invalid email format" });
+        }
+
+        const existing = newsletterSubscribers.get(emailTrim);
+        if (existing) {
+            return res.json({
+                success: true,
+                message: "Already subscribed",
+                subscribedAt: existing.subscribedAt,
+                alreadySubscribed: true,
+            });
+        }
+
+        newsletterSubscribers.set(emailTrim, {
+            email: emailTrim,
+            subscribedAt: new Date().toISOString(),
+            source: source || "website",
+        });
+
+        res.json({
+            success: true,
+            message: "Subscribed successfully",
+            subscribedAt: new Date().toISOString(),
+            alreadySubscribed: false,
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: "SUBSCRIPTION_FAILED", message: err.message });
+    }
+});
+
+app.get("/api/admin/newsletter", requireAdminDiagnostics, (req, res) => {
+    const subscribers = Array.from(newsletterSubscribers.values());
+    res.json({
+        success: true,
+        total: subscribers.length,
+        subscribers: subscribers,
+        timestamp: new Date().toISOString(),
+    });
 });
 
 app.use("/api", (req, res, next) => {
@@ -956,37 +1246,24 @@ const licenseStore = {
 };
 
 function loadLicenseStore() {
-    try {
-        if (fs.existsSync(ER_LICENSE_STORE)) {
-            const raw = JSON.parse(fs.readFileSync(ER_LICENSE_STORE, "utf-8"));
-            (raw.orders || []).forEach((o) => licenseStore.orders.set(o.orderId, o));
-            (raw.licenses || []).forEach((l) => licenseStore.licenses.set(l.licenseKey, l));
-            (raw.faceFilterEntitlements || []).forEach((e) => licenseStore.faceFilterEntitlements.set(e.entitlementId, e));
-        }
-    } catch (error) {
-        console.error("[WEBZONEBW LICENSE] Failed to load license store:", error.message);
-    }
+    loadLicenseStoreFromDb();
 }
 
 function saveLicenseStore() {
-    try {
-        fs.mkdirSync(path.dirname(ER_LICENSE_STORE), { recursive: true });
-        fs.writeFileSync(
-            ER_LICENSE_STORE,
-            JSON.stringify({
-                orders: [...licenseStore.orders.values()],
-                licenses: [...licenseStore.licenses.values()],
-                faceFilterEntitlements: [...licenseStore.faceFilterEntitlements.values()]
-            }, null, 2),
-            "utf-8"
-        );
-    } catch (error) {
-        console.error("[WEBZONEBW LICENSE] Failed to save license store:", error.message);
+    // Bulk sync all Maps to SQLite on every save call
+    // Used by paypal-routes.js after each Map mutation
+    for (const [orderId, order] of licenseStore.orders) {
+        saveOrderToDb(order);
+    }
+    for (const [licenseKey, license] of licenseStore.licenses) {
+        saveLicenseToDb(license);
+    }
+    for (const [entitlementId, entitlement] of licenseStore.faceFilterEntitlements) {
+        saveEntitlementToDb(entitlement);
     }
 }
 
-loadLicenseStore();
-loadSessionStore();
+loadLicenseStoreFromDb();
 
 /* ============================================================
  * PAYPAL / LICENSE / FACEFILTER ROUTER (extracted module)
@@ -1285,7 +1562,10 @@ function resolveHtmlPageFromRoute(requestPath) {
         "/er/index": path.join(__dirname, "er", "index.html"),
         "/er/index.html": path.join(__dirname, "er", "index.html"),
         "/halloween": path.join(__dirname, "er", "index.html"),
-        "/halloween/": path.join(__dirname, "er", "index.html")
+        "/halloween/": path.join(__dirname, "er", "index.html"),
+        "/admin": path.join(__dirname, "admin.html"),
+        "/admin.html": path.join(__dirname, "admin.html"),
+        "/admin/dashboard": path.join(__dirname, "admin.html"),
     };
 
     if (explicitRoutes[routeName]) {
@@ -1348,14 +1628,257 @@ app.get(["/ads.txt"], (req, res) => {
     }
 });
 
+/* ============================================================
+ * MARKDOWN-BASED ARTICLE SYSTEM
+ * Articles stored as .md files under articles/<slug>/index.md
+ * Served as HTML via a shared article template wrapper
+ * ============================================================ */
+
+const ARTICLES_DIR = path.join(__dirname, "articles");
+
+const articleMetadata = {
+    "webzonebw-studio-lenses-creative-experience": {
+        title: "WebZoneBW Studio: Lenses, Feature Packs, Updates & the Creative Experience",
+        description: "The complete guide to WebZoneBW Studio — lenses, Feature Packs, updates, mobile and desktop experience, hardware care and ownership benefits.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-12-01",
+        category: "Studio Guide",
+        readTime: "7 min"
+    },
+    "cybersecurity-incident-response": {
+        title: "Cybersecurity Incident Response",
+        description: "A comprehensive guide to handling security incidents, from detection to post-incident review.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-15",
+        category: "Security",
+        readTime: "10 min"
+    },
+    "hardware-troubleshooting": {
+        title: "Hardware Troubleshooting",
+        description: "Step-by-step hardware diagnostics and repair procedures for common PC and server issues.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-10",
+        category: "Hardware",
+        readTime: "8 min"
+    },
+    "identity-and-access-management": {
+        title: "Identity and Access Management",
+        description: "Best practices for authentication, authorization, and identity governance in modern infrastructure.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-20",
+        category: "Security",
+        readTime": "9 min"
+    },
+    "modern-css-layout-techniques": {
+        title: "Modern CSS Layout Techniques",
+        description: "CSS Grid, Flexbox, and container queries for responsive, future-proof layouts.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-05",
+        category: "CSS",
+        readTime": "6 min"
+    },
+    "network-infrastructure-fundamentals": {
+        title: "Network Infrastructure Fundamentals",
+        description: "Core networking concepts: TCP/IP, DNS, DHCP, routing, and switching.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-08",
+        category: "Networking",
+        readTime": "11 min"
+    },
+    "network-monitoring-observability": {
+        title: "Network Monitoring & Observability",
+        description: "Monitoring, logging, tracing, and alerting for distributed systems.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-12",
+        category: "Networking",
+        readTime": "9 min"
+    },
+    "powershell-it-automation": {
+        title: "PowerShell IT Automation",
+        description: "Automating Windows and Linux administration with PowerShell scripts and modules.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-14",
+        category: "Automation",
+        readTime": "8 min"
+    },
+    "server-security-hardening": {
+        title: "Server Security Hardening",
+        description: "Securing Linux servers: SSH, firewalls, SELinux, and kernel hardening.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-16",
+        category: "Security",
+        readTime": "10 min"
+    },
+    "systems-integration-guide": {
+        title: "Systems Integration Guide",
+        description: "Connecting disparate systems: APIs, message queues, ETL, and event-driven architectures.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-18",
+        category: "Integration",
+        readTime": "12 min"
+    },
+    "web-performance-optimization": {
+        title: "Web Performance Optimization",
+        description: "Core Web Vitals, lazy loading, code splitting, and rendering performance.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-04",
+        category: "Performance",
+        readTime": "7 min"
+    },
+    "windows-network-troubleshooting": {
+        title: "Windows Network Troubleshooting",
+        description: "Diagnosing and fixing Windows networking issues: DNS, DHCP, VPN, and adapters.",
+        author: "Sameer Chouhan",
+        publishedAt: "2026-10-27",
+        updatedAt: "2026-11-09",
+        category: "Networking",
+        readTime": "8 min"
+    }
+};
+
+function readArticleMarkdown(slug) {
+    const articlePath = path.join(ARTICLES_DIR, slug, "index.md");
+    if (!fs.existsSync(articlePath)) return null;
+    return fs.readFileSync(articlePath, "utf-8");
+}
+
+function renderArticleHtml(slug, markdownContent) {
+    const meta = articleMetadata[slug] || { title: slug, description: "", author: "Sameer Chouhan", category: "Articles", readTime: "5 min" };
+    const htmlBody = marked(markdownContent || "");
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#030712">
+    <title>${meta.title} | WEBZONEBW</title>
+    <meta name="description" content="${meta.description}">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <link rel="canonical" href="https://webzonebw.in/articles/${slug}/">
+    <link rel="manifest" href="../../manifest.webmanifest">
+    <link rel="apple-touch-icon" href="../../assets/logo.png">
+    <link rel="icon" type="image/png" href="../../assets/favicon/favicon.png">
+    <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
+    <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-ZFZ54Z2997');
+    </script>
+    <style>
+        .article-body h1 { font-size: 2rem; margin-bottom: 1rem; color: var(--text-heading); }
+        .article-body h2 { font-size: 1.5rem; margin-top: 2rem; margin-bottom: 0.75rem; color: var(--text-heading); }
+        .article-body h3 { font-size: 1.25rem; margin-top: 1.5rem; margin-bottom: 0.5rem; color: var(--text-heading); }
+        .article-body p { margin-bottom: 1rem; line-height: 1.7; color: var(--text-secondary); }
+        .article-body ul, .article-body ol { margin-bottom: 1rem; padding-left: 1.5rem; line-height: 1.7; }
+        .article-body li { margin-bottom: 0.4rem; }
+        .article-body strong { color: var(--text-heading); }
+        .article-body em { color: var(--text-secondary); font-style: italic; }
+        .article-body blockquote { border-left: 4px solid var(--brand-cyan); padding-left: 1rem; margin: 1rem 0; color: var(--text-muted); font-style: italic; }
+        .article-body code { background: var(--surface-highlight); padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.9em; }
+        .article-body pre { background: var(--surface-highlight); padding: 1rem; border-radius: 8px; overflow-x: auto; margin: 1rem 0; }
+        .article-body pre code { background: none; padding: 0; }
+        .article-body a { color: var(--brand-cyan); text-decoration: underline; }
+        .article-body img { max-width: 100%; height: auto; border-radius: 8px; margin: 1rem 0; }
+        .article-body hr { border: 0; border-top: 1px solid var(--border-color); margin: 2rem 0; }
+        .article-body table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .article-body th, .article-body td { border: 1px solid var(--border-color); padding: 0.5rem 0.75rem; text-align: left; }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div class="container">
+        <div class="mobile-nav-bar">
+            <button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false">
+                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+            </button>
+            <div class="mobile-brand-title"><span class="gradient-text">WEBZONEBW</span></div>
+        </div>
+        <aside class="sidebar" id="mainSidebar" aria-label="Website sidebar">
+            <div class="logo">
+                <a href="../../index.html" aria-label="WEBZONEBW Home" class="brand-logo-link">
+                    <img src="../../assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img">
+                    <div class="brand-name-group">
+                        <span class="brand-title">WEBZONEBW</span>
+                        <span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span>
+                    </div>
+                </a>
+            </div>
+            <nav class="sidebar-nav" aria-label="Sidebar navigation links">
+                <ul>
+                    <li><a href="../../index.html"><span class="nav-icon" aria-hidden="true">🏠</span>Home</a></li>
+                    <li><a href="../../er/index.html"><span class="nav-icon" aria-hidden="true">🔮</span>WEBZONEBW-ER Studio</a></li>
+                    <li><a href="../../projects.html"><span class="nav-icon" aria-hidden="true">💼</span>Projects</a></li>
+                    <li><a href="../../resume.html"><span class="nav-icon" aria-hidden="true">📄</span>Resume</a></li>
+                    <li><a href="../../blog.html" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">📝</span>Blog</a></li>
+                    <li><a href="../../soundbox.html"><span class="nav-icon" aria-hidden="true">🎵</span>Sound Box</a></li>
+                    <li><a href="../../about.html"><span class="nav-icon" aria-hidden="true">👤</span>About Us</a></li>
+                    <li><a href="../../contact.html"><span class="nav-icon" aria-hidden="true">✉️</span>Contact Us</a></li>
+                </ul>
+            </nav>
+        </aside>
+        <main class="main-content" id="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <nav aria-label="Breadcrumb" style="font-size: 0.85rem; margin-bottom: 8px; color: var(--text-muted);">
+                        <a href="../../index.html" style="color: var(--brand-cyan); text-decoration: none;">Home</a> /
+                        <a href="../../blog.html" style="color: var(--brand-cyan); text-decoration: none;">Blog</a> /
+                        <span style="color: var(--text-secondary);">${meta.title}</span>
+                    </nav>
+                    <h1>${meta.title}</h1>
+                    <p class="header-subtitle">${meta.description}</p>
+                    <p class="article-byline"><span>By <a href="../../about.html" rel="author">${meta.author}</a></span><span>Updated <time datetime="${meta.updatedAt}">${new Date(meta.updatedAt).toLocaleDateString()}</time></span></p>
+                </div>
+                <div class="header-utilities">
+                    <a href="../../er/index.html" class="header-icon-btn" title="Launch WebZoneBW-ER Studio" aria-label="Launch WebZoneBW-ER Studio">
+                        <span aria-hidden="true">🔮</span>
+                    </a>
+                </div>
+            </header>
+            <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+                <section class="featured-card article-section" style="margin-bottom: 30px;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted);">
+                        <div>
+                            <span>📅 Published: <time datetime="${meta.publishedAt}">${new Date(meta.publishedAt).toLocaleDateString()}</time></span> ·
+                            <span>⏱️ Read Time: ${meta.readTime}</span>
+                        </div>
+                        <div>
+                            <span style="background: rgba(168, 85, 247, 0.15); color: #c084fc; padding: 4px 10px; border-radius: 9999px; font-weight: 600;">
+                                🔮 ${meta.category}
+                            </span>
+                        </div>
+                    </div>
+                </section>
+                ${htmlBody}
+            </article>
+        </main>
+    </div>
+</body>
+</html>`;
+}
+
 // HTML-based error pages
 app.get(["/500", "/500.html", "/error"], (req, res) => {
-    const errorPage = path.join(__dirname, "500.html");
+    const errorPage = path.join(__dirname, "404.html");
     if (fs.existsSync(errorPage)) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.status(500).sendFile(errorPage);
+        res.status(404).sendFile(errorPage);
     } else {
-        res.status(500).send("WEBZONEBW - Internal Server Error");
+        res.status(404).send("WEBZONEBW - Page Not Found");
     }
 });
 
@@ -1438,6 +1961,11 @@ app.use((req, res, next) => {
     }
 
     // 4. Unknown routes must not be served as the homepage.
+    const notFoundPage = path.join(__dirname, "404.html");
+    if (fs.existsSync(notFoundPage)) {
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.status(404).sendFile(notFoundPage);
+    }
     return res.status(404).send("Not Found");
 });
 
@@ -1465,14 +1993,14 @@ app.use((error, req, res, next) => {
         });
     }
 
-    const errorPage = path.join(__dirname, "500.html");
+    const errorPage = path.join(__dirname, "404.html");
     if (fs.existsSync(errorPage)) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         return res.status(statusCode).sendFile(errorPage);
     }
 
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    return res.status(statusCode).send("WEBZONEBW - Internal Server Error");
+    return res.status(statusCode).send("WEBZONEBW - Page Not Found");
 });
 
 /* ============================================================

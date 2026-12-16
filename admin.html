@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#030712">
+    <title>WEBZONEBW — Admin Dashboard</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="assets/favicon/favicon.png">
+    <link rel="stylesheet" href="css/style.css?v=2.4.0">
+    <link rel="stylesheet" href="css/responsive.css?v=2.3.0">
+    <style>
+        :root {
+            --bg: #030712;
+            --panel: #0b1120;
+            --border: #1f2937;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --accent: #06b6d4;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid var(--border);
+        }
+        .brand { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+        .brand span { color: var(--accent); }
+        .admin-actions { display: flex; gap: 12px; }
+        .btn {
+            padding: 8px 16px; border: 1px solid var(--border); background: var(--panel);
+            color: var(--text); border-radius: 6px; cursor: pointer; font-size: 0.9rem;
+        }
+        .btn:hover { border-color: var(--accent); }
+        .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+        .btn-primary:hover { background: #0891b2; }
+        .btn-danger { color: var(--danger); border-color: var(--danger); }
+        .btn-danger:hover { background: rgba(239,68,68,0.1); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px; }
+        .stat-card {
+            background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+            padding: 20px; display: flex; flex-direction: column; gap: 8px;
+        }
+        .stat-card .label { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .stat-card .value { font-size: 2rem; font-weight: 700; }
+        .stat-card .sub { color: var(--muted); font-size: 0.85rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--panel);
+                border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #0c1424; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+        tr:hover { background: rgba(6,182,212,0.05); }
+        .badge {
+            display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
+        }
+        .badge-active { background: rgba(16,185,129,0.15); color: var(--success); }
+        .badge-pending { background: rgba(245,158,11,0.15); color: var(--warning); }
+        .badge-completed { background: rgba(6,182,212,0.15); color: var(--accent); }
+        .badge-expired { background: rgba(239,68,68,0.15); color: var(--danger); }
+        .empty { text-align: center; padding: 40px; color: var(--muted); }
+        .section { margin-bottom: 32px; }
+        .section h2 { font-size: 1.1rem; margin-bottom: 16px; color: var(--text); }
+        .error { color: var(--danger); padding: 12px; background: rgba(239,68,68,0.1);
+                 border: 1px solid var(--danger); border-radius: 6px; margin-bottom: 16px; }
+        .timestamp { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+        .key { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="brand">WEBZONEBW <span>Admin</span></div>
+            <div class="admin-actions">
+                <button class="btn btn-primary" onclick="location.reload()">Refresh</button>
+                <a href="/" class="btn">Back to Site</a>
+            </div>
+        </header>
+
+        <div id="error-box" class="error" style="display:none;"></div>
+
+        <div class="grid">
+            <div class="stat-card">
+                <div class="label">Total Licenses</div>
+                <div class="value" id="stat-licenses-total">-</div>
+                <div class="sub">Active licenses issued</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Active Licenses</div>
+                <div class="value" id="stat-licenses-active">-</div>
+                <div class="sub">Currently valid</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Total Orders</div>
+                <div class="value" id="stat-orders-total">-</div>
+                <div class="sub">PayPal orders created</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Completed Orders</div>
+                <div class="value" id="stat-orders-completed">-</div>
+                <div class="sub">Payments verified</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Entitlements</div>
+                <div class="value" id="stat-entitlements-total">-</div>
+                <div class="sub">Face filter access grants</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Licenses</h2>
+            <div id="licenses-table-container">
+                <div class="empty">Loading licenses...</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Orders</h2>
+            <div id="orders-table-container">
+                <div class="empty">Loading orders...</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Face Filter Entitlements</h2>
+            <div id="entitlements-table-container">
+                <div class="empty">Loading entitlements...</div>
+            </div>
+        </div>
+
+        <p class="timestamp">Last updated: <span id="lastUpdated">-</span></p>
+    </div>
+
+    <script>
+        const API_BASE = "";
+
+        async function fetchJson(path) {
+            const res = await fetch(API_BASE + path, {
+                headers: { "X-Admin-Key": localStorage.getItem("wzb_admin_key") || "" }
+            });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+        }
+
+        function renderTable(containerId, data, columns) {
+            const container = document.getElementById(containerId);
+            if (!data || data.length === 0) {
+                container.innerHTML = '<div class="empty">No records found.</div>';
+                return;
+            }
+            let html = '<table><thead><tr>';
+            columns.forEach(c => html += '<th>' + c.label + '</th>');
+            html += '</tr></thead><tbody>';
+            data.forEach(row => {
+                html += '<tr>';
+                columns.forEach(c => {
+                    let val = row[c.key];
+                    if (c.format) val = c.format(val, row);
+                    html += '<td>' + (val == null ? '-' : val) + '</td>';
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        async function loadDashboard() {
+            try {
+                const [licensesRes, ordersRes, entitlementsRes] = await Promise.all([
+                    fetchJson("/api/admin/licenses"),
+                    fetchJson("/api/admin/orders"),
+                    fetchJson("/api/admin/entitlements"),
+                ]);
+
+                document.getElementById("stat-licenses-total").textContent = licensesRes.total;
+                document.getElementById("stat-licenses-active").textContent = licensesRes.licenses.filter(l => l.status === "ACTIVE").length;
+                document.getElementById("stat-orders-total").textContent = ordersRes.total;
+                document.getElementById("stat-orders-completed").textContent = ordersRes.orders.filter(o => o.status === "COMPLETED").length;
+                document.getElementById("stat-entitlements-total").textContent = entitlementsRes.total;
+
+                renderTable("licenses-table-container", licensesRes.licenses, [
+                    { label: "License Key", key: "licenseKey", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "Email", key: "email" },
+                    { label: "Plan", key: "plan" },
+                    { label: "Amount", key: "amount" },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Issued At", key: "issuedAt" },
+                ]);
+
+                renderTable("orders-table-container", ordersRes.orders, [
+                    { label: "Order ID", key: "orderId", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "Email", key: "email" },
+                    { label: "Plan", key: "plan" },
+                    { label: "Amount", key: "amount" },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Created At", key: "createdAt" },
+                ]);
+
+                renderTable("entitlements-table-container", entitlementsRes.entitlements, [
+                    { label: "Entitlement ID", key: "entitlementId", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "User Email", key: "userEmail" },
+                    { label: "Filter ID", key: "filterId" },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Price", key: "price" },
+                    { label: "Expires At", key: "expiresAt" },
+                ]);
+
+                document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
+            } catch (err) {
+                document.getElementById("error-box").style.display = "block";
+                document.getElementById("error-box").textContent = "Failed to load admin data: " + err.message;
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>

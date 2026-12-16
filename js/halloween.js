@@ -5,7 +5,7 @@
 
 "use strict";
 
-const WEBZONEBW_API_BASE = "https://webzonebw.onrender.com";
+const WEBZONEBW_API_BASE = "";
 const WEBZONEBW_SESSION_KEY = "webzonebw_session_id";
 
 function webzonebwApiFetch(path, options = {}) {
