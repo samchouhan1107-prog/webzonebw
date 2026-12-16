@@ -677,7 +677,13 @@ function createPayPalRouter(ctx) {
     router.post("/api/license/manual-activate", (req, res) => {
         const adminKey = req.headers["x-admin-key"];
 
-        if (!process.env.ADMIN_KEY || adminKey !== process.env.ADMIN_KEY) {
+        const configuredKey = process.env.ADMIN_KEY;
+        if (!configuredKey || typeof adminKey !== "string") {
+            return res.status(401).json({ success: false, error: "UNAUTHORIZED" });
+        }
+        const expected = Buffer.from(configuredKey, "utf8");
+        const supplied = Buffer.from(adminKey, "utf8");
+        if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
             return res.status(401).json({ success: false, error: "UNAUTHORIZED" });
         }
 

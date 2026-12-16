@@ -322,6 +322,61 @@ https://github.com/samchouhan1107-prog
 - **Modern CSS Layout Techniques**: `articles/modern-css-layout-techniques/`
 - **Standard Lens Filter Code**: `articles/code-snippets/standard-lens-filter-code.js`
 
+---
+
+# 🐳 Docker Deployment
+
+WebZoneBW includes a production-ready multi-stage Docker setup.
+
+## Build the image
+
+```bash
+docker build -t webzonebw .
+```
+
+## Run with docker-compose
+
+1. Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+2. Start the container:
+
+```bash
+docker-compose up -d
+```
+
+The app will be available at `http://localhost:3000` with health checks on `/api/health`.
+
+## Dockerfile stages
+
+- **`deps`** — Installs production dependencies with build tools for `better-sqlite3`
+- **`builder`** — Installs all dependencies and runs `npm run build` (esbuild asset bundling)
+- **`runner`** — Final production image: non-root user, built app + assets, port 3000, health check
+
+## Environment variables
+
+See `.env.example` for the full list. Key variables:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NODE_ENV` | `production` | Runtime environment |
+| `PORT` | `3000` | HTTP port |
+| `HOST` | `0.0.0.0` | Bind address |
+| `HTTPS_PORT` | `3443` | HTTPS port (requires `certs/cert.pfx`) |
+| `ADMIN_KEY` | — | Required for admin endpoints |
+| `PAYPAL_*` | — | PayPal SDK credentials |
+
+## Volumes (via docker-compose)
+
+- `./data:/app/data` — SQLite database persistence
+- `./logs:/app/logs` — Security log persistence
+- `./certs:/app/certs` — HTTPS certificate (read-only)
+
+---
+
 # 📜 License
 
 © 2026 Sameer Chouhan — WebZoneBW. All rights reserved.

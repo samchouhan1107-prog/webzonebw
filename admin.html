@@ -149,6 +149,15 @@
             return res.json();
         }
 
+        function escapeHtml(val) {
+            return String(val == null ? "" : val)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
         function renderTable(containerId, data, columns) {
             const container = document.getElementById(containerId);
             if (!data || data.length === 0) {
@@ -156,14 +165,14 @@
                 return;
             }
             let html = '<table><thead><tr>';
-            columns.forEach(c => html += '<th>' + c.label + '</th>');
+            columns.forEach(c => html += '<th>' + escapeHtml(c.label) + '</th>');
             html += '</tr></thead><tbody>';
             data.forEach(row => {
                 html += '<tr>';
                 columns.forEach(c => {
                     let val = row[c.key];
                     if (c.format) val = c.format(val, row);
-                    html += '<td>' + (val == null ? '-' : val) + '</td>';
+                    html += '<td>' + escapeHtml(val) + '</td>';
                 });
                 html += '</tr>';
             });
@@ -186,28 +195,28 @@
                 document.getElementById("stat-entitlements-total").textContent = entitlementsRes.total;
 
                 renderTable("licenses-table-container", licensesRes.licenses, [
-                    { label: "License Key", key: "licenseKey", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "License Key", key: "licenseKey", format: v => '<div class="key">' + escapeHtml(v) + '</div>' },
                     { label: "Email", key: "email" },
                     { label: "Plan", key: "plan" },
                     { label: "Amount", key: "amount" },
-                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + escapeHtml(String(v).toLowerCase()) + '">' + escapeHtml(v) + '</span>' },
                     { label: "Issued At", key: "issuedAt" },
                 ]);
 
                 renderTable("orders-table-container", ordersRes.orders, [
-                    { label: "Order ID", key: "orderId", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "Order ID", key: "orderId", format: v => '<div class="key">' + escapeHtml(v) + '</div>' },
                     { label: "Email", key: "email" },
                     { label: "Plan", key: "plan" },
                     { label: "Amount", key: "amount" },
-                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + escapeHtml(String(v).toLowerCase()) + '">' + escapeHtml(v) + '</span>' },
                     { label: "Created At", key: "createdAt" },
                 ]);
 
                 renderTable("entitlements-table-container", entitlementsRes.entitlements, [
-                    { label: "Entitlement ID", key: "entitlementId", format: v => '<div class="key">' + v + '</div>' },
+                    { label: "Entitlement ID", key: "entitlementId", format: v => '<div class="key">' + escapeHtml(v) + '</div>' },
                     { label: "User Email", key: "userEmail" },
                     { label: "Filter ID", key: "filterId" },
-                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + v.toLowerCase() + '">' + v + '</span>' },
+                    { label: "Status", key: "status", format: v => '<span class="badge badge-' + escapeHtml(String(v).toLowerCase()) + '">' + escapeHtml(v) + '</span>' },
                     { label: "Price", key: "price" },
                     { label: "Expires At", key: "expiresAt" },
                 ]);

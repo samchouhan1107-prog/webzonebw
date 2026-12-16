@@ -29,6 +29,7 @@ const compression = require("compression");
 const Database = require("better-sqlite3");
 
 const { createPayPalRouter } = require("./paypal-routes");
+const marked = require("marked");
 const {
     SECURITY_CONFIG,
     createErrorResponse,
@@ -185,9 +186,9 @@ app.use(helmet({
       scriptSrc: ["'self'", "'unsafe-inline'", "https://www.paypal.com", "https://www.google-analytics.com", "https://*.googletagmanager.com", "https://*.google.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-      imgSrc: ["'self'", "data:", "https:", "blob:"],
+      imgSrc: ["'self'", "data:", "blob:", "https://webzonebw.in", "https://www.paypal.com", "https://www.paypalobjects.com"],
       mediaSrc: ["'self'", "data:", "blob:", "https:"],
-      connectSrc: ["'self'", "https:", "wss:", "https://api-m.paypal.com", "https://api-m.sandbox.paypal.com", "https://*.google-analytics.com", "https://*.googletagmanager.com"],
+      connectSrc: ["'self'", "https://api-m.paypal.com", "https://api-m.sandbox.paypal.com", "https://*.google-analytics.com", "https://*.googletagmanager.com", "https://www.paypal.com", "wss:", "blob:"],
       frameSrc: ["'self'", "https://www.paypal.com", "https://*.google.com"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
@@ -233,12 +234,12 @@ if (TRUST_PROXY) {
  * does not byte-match and would reject valid webhooks.
  */
 app.use(express.json({
-  limit: "25mb",
+  limit: "1mb",
   verify: (req, res, buf) => {
     req.rawBody = buf;
   }
 }));
-app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 /* ============================================================
  * ENHANCED INPUT VALIDATION AND SANITIZATION MIDDLEWARE
@@ -1671,7 +1672,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-20",
         category: "Security",
-        readTime": "9 min"
+        readTime: "9 min"
     },
     "modern-css-layout-techniques": {
         title: "Modern CSS Layout Techniques",
@@ -1680,7 +1681,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-05",
         category: "CSS",
-        readTime": "6 min"
+        readTime: "6 min"
     },
     "network-infrastructure-fundamentals": {
         title: "Network Infrastructure Fundamentals",
@@ -1689,7 +1690,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-08",
         category: "Networking",
-        readTime": "11 min"
+        readTime: "11 min"
     },
     "network-monitoring-observability": {
         title: "Network Monitoring & Observability",
@@ -1698,7 +1699,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-12",
         category: "Networking",
-        readTime": "9 min"
+        readTime: "9 min"
     },
     "powershell-it-automation": {
         title: "PowerShell IT Automation",
@@ -1707,7 +1708,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-14",
         category: "Automation",
-        readTime": "8 min"
+        readTime: "8 min"
     },
     "server-security-hardening": {
         title: "Server Security Hardening",
@@ -1716,7 +1717,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-16",
         category: "Security",
-        readTime": "10 min"
+        readTime: "10 min"
     },
     "systems-integration-guide": {
         title: "Systems Integration Guide",
@@ -1725,7 +1726,7 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-18",
         category: "Integration",
-        readTime": "12 min"
+        readTime: "12 min"
     },
     "web-performance-optimization": {
         title: "Web Performance Optimization",
@@ -1734,16 +1735,16 @@ const articleMetadata = {
         publishedAt: "2026-10-27",
         updatedAt: "2026-11-04",
         category: "Performance",
-        readTime": "7 min"
+        readTime: "7 min"
     },
     "windows-network-troubleshooting": {
-        title: "Windows Network Troubleshooting",
-        description: "Diagnosing and fixing Windows networking issues: DNS, DHCP, VPN, and adapters.",
+        title: "Windows Network Troubleshooting: A Practical Field Guide",
+        description: "Diagnose connectivity in a safe, repeatable order with built-in Windows tools: adapters, DHCP, DNS, routes, VPNs, and service ports.",
         author: "Sameer Chouhan",
-        publishedAt: "2026-10-27",
-        updatedAt: "2026-11-09",
+        publishedAt: "2026-12-01",
+        updatedAt: "2026-12-01",
         category: "Networking",
-        readTime": "8 min"
+        readTime: "9 min"
     }
 };
 
@@ -1755,7 +1756,7 @@ function readArticleMarkdown(slug) {
 
 function renderArticleHtml(slug, markdownContent) {
     const meta = articleMetadata[slug] || { title: slug, description: "", author: "Sameer Chouhan", category: "Articles", readTime: "5 min" };
-    const htmlBody = marked(markdownContent || "");
+    const htmlBody = marked.parse(markdownContent || "");
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -1828,6 +1829,7 @@ function renderArticleHtml(slug, markdownContent) {
                     <li><a href="../../soundbox.html"><span class="nav-icon" aria-hidden="true">🎵</span>Sound Box</a></li>
                     <li><a href="../../about.html"><span class="nav-icon" aria-hidden="true">👤</span>About Us</a></li>
                     <li><a href="../../contact.html"><span class="nav-icon" aria-hidden="true">✉️</span>Contact Us</a></li>
+                    <li><a href="../../paid-service.html"><span class="nav-icon" aria-hidden="true">🛠️</span>Paid Services</a></li>
                 </ul>
             </nav>
         </aside>
@@ -1871,18 +1873,7 @@ function renderArticleHtml(slug, markdownContent) {
 </html>`;
 }
 
-// HTML-based error pages
-app.get(["/500", "/500.html", "/error"], (req, res) => {
-    const errorPage = path.join(__dirname, "404.html");
-    if (fs.existsSync(errorPage)) {
-        res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.status(404).sendFile(errorPage);
-    } else {
-        res.status(404).send("WEBZONEBW - Page Not Found");
-    }
-});
-
-// Server Status simple HTML page
+// Server status page
 app.get("/status", (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.status(200).send(`<!DOCTYPE html>
@@ -2063,7 +2054,6 @@ function logSecurityError(type, error) {
     if (IS_PRODUCTION) {
         try {
             const logPath = path.join(__dirname, 'logs', 'security.log');
-            const fs = require('fs');
             const logDir = path.dirname(logPath);
             
             if (!fs.existsSync(logDir)) {

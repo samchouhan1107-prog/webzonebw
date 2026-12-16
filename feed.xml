@@ -198,6 +198,18 @@
             <dc:creator>Sameer Chouhan</dc:creator>
         </item>
 
+        <item>
+            <title>Windows Network Troubleshooting — A Practical Field Guide</title>
+            <link>https://webzonebw.in/articles/windows-network-troubleshooting/</link>
+            <description>Diagnose connectivity in a safe, repeatable order with built-in Windows tools: adapters, DHCP, DNS, routes, VPNs, and service ports.</description>
+            <pubDate>Mon, 01 Dec 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/articles/windows-network-troubleshooting/</guid>
+            <category>Networking</category>
+            <category>Windows</category>
+            <category>Troubleshooting</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
+
     </channel>
 
 </rss>
