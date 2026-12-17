@@ -1,0 +1,30 @@
+{
+  "name": "@webzonebw/lens-standard",
+  "version": "1.0.0",
+  "description": "WEBZONEBW-ER Studio Standard Lens Package — canonical lens naming, catalog schema, and registration contract for ER Studio lenses.",
+  "main": "lens-catalog.js",
+  "module": "lens-catalog.js",
+  "exports": {
+    ".": "./lens-catalog.js",
+    "./schema": "./lens-schema.json"
+  },
+  "scripts": {
+    "validate": "node validate-lenses.js"
+  },
+  "keywords": [
+    "webzonebw",
+    "er-studio",
+    "lens",
+    "ar-filters",
+    "standard"
+  ],
+  "author": "WEBZONEBW",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webzonebw/webzonebw.in"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

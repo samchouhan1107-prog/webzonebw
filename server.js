@@ -558,6 +558,28 @@ function initDb() {
         );
     `);
 
+    // Newsletter subscribers table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+            email TEXT PRIMARY KEY,
+            subscribedAt TEXT NOT NULL,
+            source TEXT
+        );
+    `);
+
+    // Admin accounts table (server-side controlled, no public signup)
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS admin_accounts (
+            id TEXT PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'admin',
+            is_active INTEGER DEFAULT 1,
+            created_at TEXT NOT NULL,
+            last_login TEXT
+        );
+    `);
+
     return db;
 }
 
@@ -822,6 +844,121 @@ function requireAdminDiagnostics(req, res, next) {
 }
 
 /* ============================================================
+ * ADMIN SESSION AUTHENTICATION (session-based, replaces header-only)
+ * ============================================================ */
+
+const ADMIN_SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
+
+function hashPassword(password) {
+    return crypto.createHash("sha256").update(password).digest("hex");
+}
+
+function requireAdminSession(req, res, next) {
+    const session = getUserSession(req);
+    if (!session || session.role !== "admin") {
+        // Return 401 so the frontend knows to redirect to login
+        return res.status(401).json({ success: false, error: "ADMIN_AUTH_REQUIRED", message: "Admin authentication required" });
+    }
+    return next();
+}
+
+/* Seed default admin account from env on first boot (controlled setup only) */
+function seedDefaultAdmin() {
+    const defaultEmail = process.env.ADMIN_EMAIL || "admin@webzonebw.in";
+    const defaultPassword = process.env.ADMIN_PASSWORD || "WebzoneBWAdmin2026!";
+    const existing = db.prepare("SELECT id FROM admin_accounts WHERE email = ?").get(defaultEmail);
+    if (!existing) {
+        const id = crypto.randomBytes(16).toString("hex");
+        db.prepare(
+            "INSERT INTO admin_accounts (id, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+        ).run(id, defaultEmail, hashPassword(defaultPassword), "admin", new Date().toISOString());
+        console.log(`[WEBZONEBW ADMIN] Default admin account created: ${defaultEmail}`);
+    }
+}
+
+// Seed on startup
+seedDefaultAdmin();
+
+/* Admin login endpoint */
+app.post("/api/admin/login", (req, res) => {
+    try {
+        const { email, password } = req.body || {};
+        if (!email || !password) {
+            return res.status(400).json({ success: false, error: "MISSING_CREDENTIALS", message: "Email and password are required" });
+        }
+
+        const row = db.prepare("SELECT * FROM admin_accounts WHERE email = ? AND is_active = 1").get(email.trim().toLowerCase());
+        if (!row) {
+            return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
+        }
+
+        const expectedHash = hashPassword(password);
+        if (expectedHash !== row.password_hash) {
+            return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
+        }
+
+        // Create or reuse session with admin role
+        let session = null;
+        for (const [sessionId, sess] of userSessions) {
+            if (sess.userEmail === row.email && sess.role === "admin") {
+                session = sess;
+                session.lastActivity = new Date().toISOString();
+                break;
+            }
+        }
+
+        if (!session) {
+            const sessionId = crypto.randomBytes(32).toString("base64url");
+            session = {
+                sessionId,
+                userEmail: row.email,
+                userId: `admin-${row.email.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase()}-${Date.now()}`,
+                role: "admin",
+                createdAt: new Date().toISOString(),
+                lastActivity: new Date().toISOString(),
+                expiresAt: new Date(Date.now() + ADMIN_SESSION_TIMEOUT).toISOString()
+            };
+            userSessions.set(sessionId, session);
+            saveSession(sessionId, session);
+        }
+
+        db.prepare("UPDATE admin_accounts SET last_login = ? WHERE id = ?").run(new Date().toISOString(), row.id);
+        setSessionCookie(res, session.sessionId);
+
+        res.json({
+            success: true,
+            message: "Admin login successful",
+            user: { email: row.email, role: row.role },
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, error: "LOGIN_FAILED", message: error.message });
+    }
+});
+
+/* Admin session check endpoint */
+app.get("/api/admin/session", requireAdminSession, (req, res) => {
+    const session = getUserSession(req);
+    res.json({
+        success: true,
+        authenticated: true,
+        user: { email: session.userEmail, role: session.role },
+        timestamp: new Date().toISOString()
+    });
+});
+
+/* Admin logout endpoint */
+app.post("/api/admin/logout", (req, res) => {
+    const session = getUserSession(req);
+    if (session) {
+        userSessions.delete(session.sessionId);
+        deleteSession(session.sessionId);
+    }
+    clearSessionCookie(res);
+    res.json({ success: true, message: "Admin logged out", timestamp: new Date().toISOString() });
+});
+
+/* ============================================================
  * USER AUTHENTICATION ENDPOINTS
  * ============================================================ */
 
@@ -954,7 +1091,7 @@ app.post("/api/security-csp-report", (req, res) => {
 });
 
 /* Enhanced Metrics Endpoint */
-app.get("/api/metrics", requireAdminDiagnostics, (req, res) => {
+app.get("/api/metrics", requireAdminSession, (req, res) => {
     const memoryUsage = process.memoryUsage();
     const now = Date.now();
     
@@ -983,8 +1120,8 @@ app.get("/api/metrics", requireAdminDiagnostics, (req, res) => {
             },
             orders: {
                 total: licenseStore.orders.size,
-                completed: Array.from(licenseStore.orders.values()).filter(o => o.status === "COMPLETED").size,
-                pending: Array.from(licenseStore.orders.values()).filter(o => o.status === "CREATED").size
+                completed: Array.from(licenseStore.orders.values()).filter(o => o.status === "COMPLETED").length,
+                pending: Array.from(licenseStore.orders.values()).filter(o => o.status === "CREATED").length
             }
         },
         security: {
@@ -1004,7 +1141,7 @@ app.get("/api/metrics", requireAdminDiagnostics, (req, res) => {
  * Require admin key authentication
  * ============================================================ */
 
-app.get("/api/admin/licenses", requireAdminDiagnostics, (req, res) => {
+app.get("/api/admin/licenses", requireAdminSession, (req, res) => {
     const licenses = Array.from(licenseStore.licenses.values()).map((l) => ({
         licenseKey: l.licenseKey,
         email: l.email,
@@ -1025,7 +1162,7 @@ app.get("/api/admin/licenses", requireAdminDiagnostics, (req, res) => {
     });
 });
 
-app.get("/api/admin/orders", requireAdminDiagnostics, (req, res) => {
+app.get("/api/admin/orders", requireAdminSession, (req, res) => {
     const orders = Array.from(licenseStore.orders.values()).map((o) => ({
         orderId: o.orderId,
         email: o.email,
@@ -1047,7 +1184,7 @@ app.get("/api/admin/orders", requireAdminDiagnostics, (req, res) => {
     });
 });
 
-app.get("/api/admin/entitlements", requireAdminDiagnostics, (req, res) => {
+app.get("/api/admin/entitlements", requireAdminSession, (req, res) => {
     const entitlements = Array.from(licenseStore.faceFilterEntitlements.values()).map((e) => ({
         entitlementId: e.entitlementId,
         userId: e.userId,
@@ -1076,6 +1213,11 @@ app.get("/api/admin/entitlements", requireAdminDiagnostics, (req, res) => {
  * ============================================================ */
 
 const newsletterSubscribers = new Map(); // email -> { email, subscribedAt, source }
+
+// Load subscribers from SQLite at boot so they survive restarts
+for (const row of db.prepare("SELECT email, subscribedAt, source FROM newsletter_subscribers").all()) {
+    newsletterSubscribers.set(row.email, row);
+}
 
 app.post("/api/newsletter/subscribe", (req, res) => {
     try {
@@ -1106,6 +1248,10 @@ app.post("/api/newsletter/subscribe", (req, res) => {
             source: source || "website",
         });
 
+        db.prepare(
+            "INSERT OR REPLACE INTO newsletter_subscribers (email, subscribedAt, source) VALUES (?, ?, ?)"
+        ).run(emailTrim, newsletterSubscribers.get(emailTrim).subscribedAt, newsletterSubscribers.get(emailTrim).source);
+
         res.json({
             success: true,
             message: "Subscribed successfully",
@@ -1117,7 +1263,7 @@ app.post("/api/newsletter/subscribe", (req, res) => {
     }
 });
 
-app.get("/api/admin/newsletter", requireAdminDiagnostics, (req, res) => {
+app.get("/api/admin/newsletter", requireAdminSession, (req, res) => {
     const subscribers = Array.from(newsletterSubscribers.values());
     res.json({
         success: true,
@@ -1292,7 +1438,7 @@ const { getPayPalToken, verifyPayPalWebhook, isLicenseValid } = paypalModule.hel
 // Health check (used by deployment platforms + readiness tests)
 
 // Security audit endpoint
-app.get("/api/security-audit", requireAdminDiagnostics, (req, res) => {
+app.get("/api/security-audit", requireAdminSession, (req, res) => {
     const securityAudit = {
         timestamp: new Date().toISOString(),
         server: PROJECT_NAME,
@@ -1329,7 +1475,7 @@ app.get("/api/security-audit", requireAdminDiagnostics, (req, res) => {
 });
 
 // Status API
-app.get("/api/status", requireAdminDiagnostics, (req, res) => {
+app.get("/api/status", requireAdminSession, (req, res) => {
     const memory = process.memoryUsage();
     res.status(200).json({
         success: true,
@@ -1403,6 +1549,14 @@ function staticOptions() {
             // Cache control for static assets in production
             if (IS_PRODUCTION && !mustRevalidate) {
                 res.setHeader("Cache-Control", "public, max-age=86400, immutable");
+            } else if (!IS_PRODUCTION && !mustRevalidate) {
+                /* PERFORMANCE — binary/font assets are safe to cache between
+                   deploys even in development, cutting repeat-request
+                   latency for the ER Studio lens package and imagery. */
+                const cacheableDevAsset = fileName.endsWith(".png") || fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") || fileName.endsWith(".webp") || fileName.endsWith(".woff2") || fileName.endsWith(".ico");
+                if (cacheableDevAsset) {
+                    res.setHeader("Cache-Control", "public, max-age=3600");
+                }
             }
         }
     };
@@ -1415,6 +1569,8 @@ app.use("/er/js", express.static(path.join(__dirname, "js"), staticOptions()));
 
 // Never expose server-side source, deployment tooling, or private runtime data
 // through the public root static-file handler.
+// NOTE: /lens-standard/ stays public on purpose — lens-standard/lens-catalog.js
+// is loaded by er/index.html as the standard lens package.
 const PRIVATE_STATIC_PATHS = new Set([
     "/server.js",
     "/paypal-routes.js",
@@ -1498,7 +1654,11 @@ app.use((req, res, next) => {
         "/er-enhanced-demo": "/er/",
         "/er-enhanced-demo.html": "/er/",
         "/halloween": "/er/",
-        "/halloween/": "/er/"
+        "/halloween/": "/er/",
+        "/admin": "/index.html/admin103.html",
+        "/admin.html": "/index.html/admin103.html",
+        "/admin103": "/index.html/admin103.html",
+        "/admin103.html": "/index.html/admin103.html"
     };
 
     const requestPath = ((req.path || "/").replace(/\/+$/, "") || "/").toLowerCase();
@@ -1564,9 +1724,8 @@ function resolveHtmlPageFromRoute(requestPath) {
         "/er/index.html": path.join(__dirname, "er", "index.html"),
         "/halloween": path.join(__dirname, "er", "index.html"),
         "/halloween/": path.join(__dirname, "er", "index.html"),
-        "/admin": path.join(__dirname, "admin.html"),
-        "/admin.html": path.join(__dirname, "admin.html"),
-        "/admin/dashboard": path.join(__dirname, "admin.html"),
+        "/admin103": path.join(__dirname, "admin103.html"),
+        "/admin103.html": path.join(__dirname, "admin103.html"),
     };
 
     if (explicitRoutes[routeName]) {

@@ -7,6 +7,32 @@
 (function () {
   "use strict";
 
+  /* STANDARD LENS CALL —
+   * Resolve lens entries through the standard lens package
+   * (lens-standard/lens-catalog.js) when it is loaded, so ids,
+   * names and filterIds always come from the canonical catalog. */
+  function getStandardLens(lensId) {
+    if (
+      window.WebZoneBW &&
+      window.WebZoneBW.StandardLens &&
+      typeof window.WebZoneBW.StandardLens.get === "function"
+    ) {
+      return window.WebZoneBW.StandardLens.get(lensId) || null;
+    }
+    return null;
+  }
+
+  function getStandardLensByFilter(filterId) {
+    if (
+      window.WebZoneBW &&
+      window.WebZoneBW.StandardLens &&
+      typeof window.WebZoneBW.StandardLens.getByFilter === "function"
+    ) {
+      return window.WebZoneBW.StandardLens.getByFilter(filterId) || null;
+    }
+    return null;
+  }
+
   window.WEBZONEBW_STUDIO_REGISTRY = {
     lenses: [
       {
@@ -369,6 +395,10 @@
 
   /* Comprehensive Studio UI Controller */
   window.WEBZONEBW_STUDIO_UI = {
+    /* STANDARD LENS CALL exposed for all studio modules */
+    getStandardLens: getStandardLens,
+    getStandardLensByFilter: getStandardLensByFilter,
+
     showToast: function (msg) {
       var toast = document.getElementById("canvasSwipeToast");
       if (toast) {
@@ -609,6 +639,15 @@
         // Build Lenses Discovery & Marketplace Slabs with Wise Layout
         var lensesHtml = window.WEBZONEBW_STUDIO_REGISTRY.lenses
           .map(function (lens) {
+            /* STANDARD NAME LOOKUP — prefer canonical name/id from the
+               standard lens package, fall back to the registry entry. */
+            var standardLens = getStandardLens(lens.id) || {};
+            var lensName = standardLens.name || lens.name;
+            var lensCategory = standardLens.category || lens.category;
+            var lens = Object.assign({}, lens, {
+              name: lensName,
+              category: lensCategory
+            });
             var owned = window.WEBZONEBW_ENTITLEMENT_MANAGER.isLensOwned(
               lens.id,
             );
@@ -763,7 +802,10 @@
             var lens = window.WEBZONEBW_STUDIO_REGISTRY.lenses.find(function (item) {
               return item.id === lid;
             });
-            var filterTarget = lens && lens.filterId ? lens.filterId : "studiohd";
+            /* STANDARD CALL — resolve filterId via the standard lens package */
+            var standardLens = getStandardLens(lid);
+            var filterTarget = (standardLens && standardLens.filterId) ||
+              (lens && lens.filterId) || "studiohd";
 
             var cameraNavigation = document.querySelector('[data-er-nav="camera"]');
             if (cameraNavigation) {
@@ -780,8 +822,11 @@
               if (effCard) effCard.click();
             }
 
+            /* STANDARD NAME — canonical name from the lens package */
             if (window.WEBZONEBW_STUDIO_UI && window.WEBZONEBW_STUDIO_UI.showToast) {
-              window.WEBZONEBW_STUDIO_UI.showToast("⚡ Activated " + lid.replace(/-/g, " ").toUpperCase() + " in Studio!");
+              var toastLens = getStandardLens(lid);
+              var toastName = (toastLens && toastLens.name) || lid.replace(/-/g, " ").toUpperCase();
+              window.WEBZONEBW_STUDIO_UI.showToast("⚡ Activated " + toastName + " in Studio!");
             }
           });
         });

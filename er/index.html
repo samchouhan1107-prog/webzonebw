@@ -24,6 +24,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="ER Studio">
     <link rel="manifest" href="manifest.webmanifest">
+    <!-- PERFORMANCE HINTS — early connection setup for third-party origins -->
+    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+    <link rel="dns-prefetch" href="https://www.googletagmanager.com">
+    <link rel="preload" href="../css/er-studio.css?v=3.4.0" as="style">
     <link rel="icon" href="../assets/favicon/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="../assets/logo.png">
     
@@ -698,7 +702,9 @@
     
     <!-- Theme, camera stability, and lens catalog controllers -->
     <script defer src="../js/er-studio.js?v=3.0.0"></script>
-    <script defer src="../js/er-studio-pipeline.js?v=3.1.0"></script>
+    <!-- STANDARD LENS PACKAGE — canonical lens names/ids (must load before pipeline) -->
+    <script defer src="../lens-standard/lens-catalog.js?v=1.0.0"></script>
+    <script defer src="../js/er-studio-pipeline.js?v=3.2.0"></script>
     
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-pwa.js?v=1.5.0"></script>

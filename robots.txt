@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /admin103
+Disallow: /admin103.html
 
 Sitemap: https://webzonebw.in/sitemap.xml

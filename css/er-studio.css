@@ -3865,6 +3865,37 @@ body.er-studio-body {
     gap: 22px;
 }
 
+/* STANDARD LENS CARD REFINEMENTS — layout lens pass */
+@supports (grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr))) {
+    .er-hub-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+    }
+}
+
+.er-hub-card:focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.7);
+    outline-offset: 2px;
+}
+
+.er-hub-card-title-row h4 {
+    overflow-wrap: anywhere;
+}
+
+.er-hub-card-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-hub-card,
+    .er-hub-card:hover {
+        transition: none;
+        transform: none;
+    }
+}
+
 .er-hub-card {
     background: rgba(30, 41, 59, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.08);

@@ -1473,3 +1473,21 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* STANDARD LENS CARD — small-screen layout lens */
+@media (max-width: 560px) {
+    .er-studio-body .er-hub-card-desc {
+        min-height: 0;
+        -webkit-line-clamp: 2;
+    }
+
+    .er-studio-body .er-hub-card-topbar .er-owner-status {
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .er-studio-body .er-lens-icon {
+        font-size: 22px;
+        padding: 8px;
+    }
+}
