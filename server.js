@@ -446,13 +446,24 @@ app.use((req, res, next) => {
         /\b(\-\-|\#|\/\*|\*\/)\b/i
     ];
 
-    const checkForSqlInjection = (value) => {
+    /* AUDIT FIX — credential fields are exempt from the SQL-injection
+       pattern scan. Random passwords legitimately contain characters like
+       #, -- or /* and must never be rejected by this heuristic.
+       (SQL injection safety itself is unaffected: all queries use
+       prepared statements.) */
+    const CREDENTIAL_FIELDS = new Set(["password", "adminpassword", "newpassword", "confirmpassword"]);
+
+    const checkForSqlInjection = (value, key) => {
         if (typeof value !== 'string') return false;
+        if (key && CREDENTIAL_FIELDS.has(String(key).toLowerCase())) return false;
         return sqlInjectionPatterns.some(pattern => pattern.test(value));
     };
 
+    const scanValues = (obj) =>
+        obj && Object.entries(obj).some(([key, value]) => checkForSqlInjection(value, key));
+
     // Check body, query, and params for SQL injection
-    if (req.body && Object.values(req.body).some(checkForSqlInjection)) {
+    if (scanValues(req.body)) {
         console.warn("[WEBZONEBW SECURITY] SQL injection attempt detected in body");
         return res.status(400).json({
             success: false,
@@ -460,7 +471,7 @@ app.use((req, res, next) => {
         });
     }
 
-    if (req.query && Object.values(req.query).some(checkForSqlInjection)) {
+    if (scanValues(req.query)) {
         console.warn("[WEBZONEBW SECURITY] SQL injection attempt detected in query");
         return res.status(400).json({
             success: false,
@@ -698,6 +709,8 @@ function deleteEntitlementFromDb(entitlementId) {
 /* ============================================================
  * PARSE COOKIES & SESSION HELPERS
  * ============================================================ */
+
+function parseCookies(header) {
     if (!header) return {};
 
     return header.split(";").reduce((cookies, pair) => {
@@ -849,8 +862,29 @@ function requireAdminDiagnostics(req, res, next) {
 
 const ADMIN_SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
 
-function hashPassword(password) {
-    return crypto.createHash("sha256").update(password).digest("hex");
+/* AUDIT FIX — scrypt with per-user random salt (replaces bare SHA-256).
+   Stored format: scrypt$<saltHex>$<hashHex> */
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_COST = { N: 16384, r: 8, p: 1 }; // OWASP-recommended baseline
+
+function hashPassword(password, salt) {
+    const saltHex = salt || crypto.randomBytes(16).toString("hex");
+    const hashHex = crypto
+        .scryptSync(String(password), saltHex, SCRYPT_KEYLEN, SCRYPT_COST)
+        .toString("hex");
+    return `scrypt$${saltHex}$${hashHex}`;
+}
+
+/* Constant-time verification of a stored scrypt hash. */
+function verifyPassword(password, stored) {
+    if (typeof stored !== "string" || !stored.startsWith("scrypt$")) {
+        return false;
+    }
+    const [, saltHex, expectedHex] = stored.split("$");
+    if (!saltHex || !expectedHex) return false;
+    const actual = crypto.scryptSync(String(password), saltHex, SCRYPT_KEYLEN, SCRYPT_COST);
+    const expected = Buffer.from(expectedHex, "hex");
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
 function requireAdminSession(req, res, next) {
@@ -862,22 +896,79 @@ function requireAdminSession(req, res, next) {
     return next();
 }
 
-/* Seed default admin account from env on first boot (controlled setup only) */
+/* Seed default admin account from env on first boot (controlled setup only).
+   AUDIT FIX — no hardcoded password fallback. If ADMIN_PASSWORD is not
+   configured, seeding is skipped and a loud warning is printed instead of
+   silently creating an account with a publicly-known credential. */
 function seedDefaultAdmin() {
-    const defaultEmail = process.env.ADMIN_EMAIL || "admin@webzonebw.in";
-    const defaultPassword = process.env.ADMIN_PASSWORD || "WebzoneBWAdmin2026!";
-    const existing = db.prepare("SELECT id FROM admin_accounts WHERE email = ?").get(defaultEmail);
+    const defaultEmail = process.env.ADMIN_EMAIL;
+    const defaultPassword = process.env.ADMIN_PASSWORD;
+
+    if (!defaultEmail || !defaultPassword) {
+        console.warn(
+            "[WEBZONEBW ADMIN] ADMIN_EMAIL / ADMIN_PASSWORD not set — " +
+            "no admin account seeded. Admin login will be unavailable " +
+            "until credentials are configured in the environment."
+        );
+        return;
+    }
+
+    if (String(defaultPassword).length < 12) {
+        console.error(
+            "[WEBZONEBW ADMIN] ADMIN_PASSWORD is weaker than the 12-character " +
+            "minimum — refusing to seed the admin account."
+        );
+        return;
+    }
+
+    /* AUDIT FIX — seed/update against the normalized login key so the
+       seeded row always matches what /api/admin/login looks up. */
+    const emailKey = String(defaultEmail).trim().toLowerCase();
+
+    const existing = db.prepare("SELECT id FROM admin_accounts WHERE email = ?").get(emailKey);
     if (!existing) {
         const id = crypto.randomBytes(16).toString("hex");
         db.prepare(
             "INSERT INTO admin_accounts (id, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)"
-        ).run(id, defaultEmail, hashPassword(defaultPassword), "admin", new Date().toISOString());
-        console.log(`[WEBZONEBW ADMIN] Default admin account created: ${defaultEmail}`);
+        ).run(id, emailKey, hashPassword(defaultPassword), "admin", new Date().toISOString());
+        console.log(`[WEBZONEBW ADMIN] Default admin account created: ${emailKey}`);
     }
 }
 
 // Seed on startup
 seedDefaultAdmin();
+
+/* AUDIT FIX — per-account brute-force lockout for admin login.
+   5 failed attempts within 15 minutes locks the account for 15 minutes. */
+const ADMIN_LOCKOUT = { maxAttempts: 5, windowMs: 15 * 60 * 1000, lockMs: 15 * 60 * 1000 };
+const adminLoginAttempts = new Map(); // email -> { count, firstAt, lockedUntil }
+
+function isAdminLocked(email) {
+    const entry = adminLoginAttempts.get(email);
+    if (!entry) return false;
+    if (entry.lockedUntil && Date.now() < entry.lockedUntil) return true;
+    if (entry.lockedUntil && Date.now() >= entry.lockedUntil) {
+        adminLoginAttempts.delete(email); // lock expired — reset
+    }
+    return false;
+}
+
+function recordFailedLogin(email) {
+    const now = Date.now();
+    const entry = adminLoginAttempts.get(email) || { count: 0, firstAt: now, lockedUntil: 0 };
+
+    if (now - entry.firstAt > ADMIN_LOCKOUT.windowMs) {
+        entry.count = 0;
+        entry.firstAt = now;
+    }
+
+    entry.count += 1;
+    if (entry.count >= ADMIN_LOCKOUT.maxAttempts) {
+        entry.lockedUntil = now + ADMIN_LOCKOUT.lockMs;
+        console.warn(`[WEBZONEBW SECURITY] Admin account temporarily locked: ${email}`);
+    }
+    adminLoginAttempts.set(email, entry);
+}
 
 /* Admin login endpoint */
 app.post("/api/admin/login", (req, res) => {
@@ -887,15 +978,49 @@ app.post("/api/admin/login", (req, res) => {
             return res.status(400).json({ success: false, error: "MISSING_CREDENTIALS", message: "Email and password are required" });
         }
 
-        const row = db.prepare("SELECT * FROM admin_accounts WHERE email = ? AND is_active = 1").get(email.trim().toLowerCase());
+        const emailKey = String(email).trim().toLowerCase();
+
+        if (isAdminLocked(emailKey)) {
+            return res.status(429).json({
+                success: false,
+                error: "ACCOUNT_LOCKED",
+                message: "Too many failed attempts. Try again in 15 minutes."
+            });
+        }
+
+        const row = db.prepare("SELECT * FROM admin_accounts WHERE email = ? AND is_active = 1").get(emailKey);
         if (!row) {
+            recordFailedLogin(emailKey);
             return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
         }
 
-        const expectedHash = hashPassword(password);
-        if (expectedHash !== row.password_hash) {
+        /* AUDIT FIX — constant-time password verification. Also handles
+           legacy SHA-256 rows (no 'scrypt$' prefix) by transparently
+           re-hashing to scrypt on successful login. */
+        const stored = row.password_hash || "";
+        let passwordOk = false;
+        if (stored.startsWith("scrypt$")) {
+            passwordOk = verifyPassword(password, stored);
+        } else {
+            const legacyHash = crypto.createHash("sha256").update(String(password)).digest("hex");
+            const a = Buffer.from(legacyHash, "hex");
+            const b = Buffer.from(stored, "hex");
+            passwordOk = a.length === b.length && crypto.timingSafeEqual(a, b);
+        }
+
+        if (!passwordOk) {
+            recordFailedLogin(emailKey);
             return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
         }
+
+        // Successful login — upgrade legacy hash to scrypt if needed
+        if (!stored.startsWith("scrypt$")) {
+            db.prepare("UPDATE admin_accounts SET password_hash = ? WHERE id = ?")
+                .run(hashPassword(password), row.id);
+            console.log(`[WEBZONEBW ADMIN] Password hash upgraded to scrypt for ${row.email}`);
+        }
+
+        adminLoginAttempts.delete(emailKey);
 
         // Create or reuse session with admin role
         let session = null;

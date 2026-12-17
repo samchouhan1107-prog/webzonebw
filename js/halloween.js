@@ -364,103 +364,13 @@ function initWebZoneERStudio() {
     const filterConfig = allFilterConfigs.find(f => f.id === currentFilter);
     if (!filterConfig) return;
     
-    // Apply filter based on type
-    switch (currentFilter) {
-      case 'cartoon':
-        drawCartoonShader(ctx, w, h, time);
-        break;
-      case 'hershey':
-      case 'hershey-milk':
-        drawHersheyGlow(ctx, w, h, time, 'milk');
-        break;
-      case 'hershey-dark':
-        drawHersheyGlow(ctx, w, h, time, 'dark');
-        break;
-      case 'hershey-caramel':
-        drawHersheyGlow(ctx, w, h, time, 'caramel');
-        break;
-      case 'sunglasses':
-        drawSunglasses(ctx, w, h, time);
-        break;
-      case 'halo':
-        drawAngelHalo(ctx, w, h, time);
-        break;
-      case 'goldenhour':
-        drawGoldenHour(ctx, w, h, time);
-        break;
-      case 'cinematic':
-        drawCinematic35mm(ctx, w, h, time);
-        break;
-      case 'noir':
-        drawCinematic35mm(ctx, w, h, time); // Noir uses same as cinematic but different colors
-        break;
-      case 'vintage90s':
-        drawVintage90s(ctx, w, h, time);
-        break;
-      case 'volcanic-lava':
-        drawVolcanicLava(ctx, w, h, time);
-        break;
-      case 'glitch':
-        drawDigitalGlitch(ctx, w, h, time);
-        break;
-      case 'space':
-        drawSpaceExplorer(ctx, w, h, time);
-        break;
-      case 'cyberpunk':
-        drawCyberpunk(ctx, w, h, time);
-        break;
-      case 'popart':
-        drawPopArt(ctx, w, h, time);
-        break;
-      case 'studiohd':
-        drawStudioHD(ctx, w, h, time);
-        break;
-      case 'ai-background':
-        drawAIBackground(ctx, w, h, time);
-        break;
-      case 'ghost-pose':
-      case 'ghost-aura':
-        drawGhostAura(ctx, w, h, time);
-        break;
-      case 'pose-frame':
-        drawPoseFrame(ctx, w, h, time);
-        break;
-      case 'pumpkin-pose':
-        drawPumpkinPose(ctx, w, h, time);
-        break;
-      case 'witch-ritual':
-        drawWitchRitualPose(ctx, w, h, time);
-        break;
-      case 'vr-nebula':
-        drawVRNebula(ctx, w, h, time);
-        break;
-      case 'haunted-forest':
-        drawHauntedForestVR(ctx, w, h, time);
-        break;
-      case 'vr-cyberdeck':
-        drawVRCyberdeck(ctx, w, h, time);
-        break;
-      case 'vr-mansion':
-        drawVRMansion(ctx, w, h, time);
-        break;
-      case 'zombie-virus':
-      case 'undead-plague':
-      case 'walking-dead':
-        drawZombieVirus(ctx, w, h, time);
-        break;
-      case 'dollar-rain':
-        drawDollarRain(ctx, w, h, time);
-        break;
-      case 'celebrity-spotlight':
-        drawCelebritySpotlight(ctx, w, h, time);
-        break;
-      case 'mother_care':
-        drawMotherCare(ctx, w, h, time);
-        break;
-      default:
-        // Default filter - no additional processing
-        break;
-    }
+    /* UI/UX AUDIT FIX —
+     * This path used a duplicated switch that referenced shader
+     * functions that no longer exist (drawVintage90s, drawSunglasses,
+     * drawCartoonShader, …), which crashed photo-upload rendering.
+     * Route through the canonical master shader router instead so the
+     * upload path renders exactly the same as the live camera path. */
+    applyArtThemeShader(ctx, w, h, currentFilter, time);
   }
 
   // Event Listeners for Camera Controls
@@ -2683,9 +2593,13 @@ function initWebZoneERStudio() {
 
     const currentList = getActiveInventoryFilters();
 
-    const displayLimit = 7;
-
-    const visibleLenses = currentList.slice(0, displayLimit);
+    /* UI/UX AUDIT FIX —
+     * The dock previously showed only 7 lenses and pushed the rest
+     * behind the "More" panel, forcing users through 3+ taps to reach
+     * scene filters like Retro 90s. The dock is a horizontal scroller,
+     * so show ALL category lenses in one tappable strip. One tap from
+     * the camera now applies any lens — no panel detour. */
+    const visibleLenses = currentList.slice();
 
     // Make sure currentFilter is included
     if (!visibleLenses.some((f) => f.id === currentFilter)) {
@@ -2741,7 +2655,9 @@ function initWebZoneERStudio() {
       snapLensTrack.appendChild(btn);
     });
 
-    // Add "••• More" button at the end
+    /* UI/UX AUDIT — the "More" bubble stays as a search entry point,
+       but every lens itself is now directly in the dock, so it is no
+       longer the only way to reach scene/pose filters. */
     const moreBtn = document.createElement("button");
 
     moreBtn.type = "button";
@@ -2750,11 +2666,11 @@ function initWebZoneERStudio() {
 
     moreBtn.id = "openAllEffectsBtn";
 
-    moreBtn.title = "View All 30+ Effects in Studio Panel";
+    moreBtn.title = "Search all effects";
 
     moreBtn.innerHTML = `
-            <div class="lens-bubble-circle">•••</div>
-            <span class="lens-bubble-label">More</span>
+            <div class="lens-bubble-circle">🔍</div>
+            <span class="lens-bubble-label">Search</span>
         `;
 
     moreBtn.addEventListener("click", () => {

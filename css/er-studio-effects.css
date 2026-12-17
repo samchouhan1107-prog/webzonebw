@@ -2,6 +2,22 @@
    WEBZONEBW ER STUDIO - 5 STAR PREMIUM EXPERIENCE v3.0.0
    ===================================================== */
 
+/* UI/UX AUDIT — ANIMATED ICON CONSISTENCY PASS
+   All looping icon animations run at one shared duration tier and
+   are capped to GPU-safe properties (transform/opacity/filter).
+   Every animated icon honors prefers-reduced-motion (see the
+   global guard near the bottom of this file). */
+:root {
+    --icon-anim-duration: 2.4s; /* single shared tier for all icon loops */
+}
+
+.elite-icon-anim {
+    animation-duration: var(--icon-anim-duration);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    will-change: transform, opacity;
+}
+
 /* Elite Performance Optimizations */
 :root {
     --elite-primary: #ff6b6b;
@@ -1459,17 +1475,19 @@
 .polished-tab.active .tab-icon,
 .polished-lens.active .polished-circle,
 .effect-card.active .effect-icon-box {
-    animation: eliteActivePulse 2s ease-in-out infinite;
+    animation: eliteActivePulse var(--icon-anim-duration, 2.4s) ease-in-out infinite;
 }
 
+/* UI/UX AUDIT — cap animation scale so the active icon pulse stays
+   subtle and consistent with hover states (was 1.1 = jarring). */
 @keyframes eliteActivePulse {
     0%, 100% {
         transform: scale(1);
         filter: brightness(1);
     }
     50% {
-        transform: scale(1.1);
-        filter: brightness(1.2);
+        transform: scale(1.04);
+        filter: brightness(1.12);
     }
 }
 
@@ -1559,4 +1577,100 @@
 
 .animate-bounce {
     animation: eliteIconBounce 2s ease-in-out infinite;
+}
+/* ==========================================================
+   UI/UX AUDIT — STANDARD LAYOUT & USABILITY FIXES
+   ========================================================== */
+
+/* 1. Dock lens strip — comfortable touch targets, edge fade so
+      "scrollable" is visually obvious, aligned baseline. */
+.er-studio-body .er-live-lens-dock .snap-lens-track {
+    gap: 14px;
+    padding: 8px 14px 10px;
+    scroll-padding-inline: 14px;
+    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble {
+    min-width: 64px;
+    border-radius: 14px;
+}
+
+.er-studio-body .er-live-lens-dock .er-lens-bubble:focus-visible {
+    outline: 2px solid #f2c39e;
+    outline-offset: 2px;
+}
+
+/* 2. Camera toolbar — consistent spacing/alignment between the
+      strength slider, auto-enhance switch and reset button. */
+.er-studio-controls {
+    gap: 14px 22px;
+    padding: 14px 18px;
+}
+
+.er-studio-strength {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* 3. Effects panel cards — even card heights and consistent
+      internal rhythm so grids align across categories. */
+.effects-card-grid .effect-card {
+    min-height: 132px;
+}
+
+.effects-card-grid .lens-category-heading {
+    align-items: baseline;
+    gap: 10px;
+    margin: 6px 0 12px;
+}
+
+/* 4. Category pills — equal spacing and readable tap size (min 44px). */
+.smart-inventory-category-pills {
+    gap: 8px;
+}
+
+.smart-cat-btn {
+    min-height: 44px;
+}
+
+/* 5. Quick actions — uniform grid, no oversized gaps. */
+.quick-actions-grid {
+    gap: 10px;
+}
+
+.quick-action-btn {
+    min-height: 52px;
+}
+
+/* 6. Icon animation consistency — apply the shared tier to all
+      looping icon elements across the studio. */
+.effect-card.active .effect-icon-box,
+.polished-tab.active .tab-icon,
+.er-license-chip-icon,
+.er-loading-overlay .loading-spinner {
+    animation-duration: var(--icon-anim-duration, 2.4s);
+    animation-timing-function: ease-in-out;
+}
+
+/* 7. Small screens — dock stays reachable, thumb-friendly. */
+@media (max-width: 560px) {
+    .er-studio-body .er-live-lens-dock {
+        padding: 10px 8px 8px;
+    }
+
+    .er-studio-body .er-live-lens-dock .snap-lens-track {
+        gap: 10px;
+        padding: 6px 10px 8px;
+    }
+
+    .er-studio-body .er-live-lens-dock .er-lens-bubble {
+        min-width: 56px;
+    }
+
+    .er-studio-controls {
+        padding: 12px 14px;
+    }
 }

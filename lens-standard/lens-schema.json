@@ -1,4 +1,4 @@
-{
+eaate {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WEBZONEBW ER Studio Standard Lens Definition",
   "type": "object",
