@@ -190,6 +190,31 @@
         gap: 16px;
     }
 
+    /* Paid service tiles — mobile/PWA touch optimization */
+    .service-tile-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin: 16px 0;
+    }
+
+    .service-tile {
+        min-height: 150px;
+        padding: 16px 12px;
+        min-height: 44px;
+        touch-action: manipulation;
+    }
+
+    .service-tile-img {
+        width: 48px;
+        height: 48px;
+    }
+
+    .service-tile span {
+        font-size: 12px;
+        max-width: 130px;
+        margin-top: 4px;
+    }
+
     .er-camera-card {
         padding: 12px;
         border-radius: 16px;

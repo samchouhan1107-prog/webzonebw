@@ -38,9 +38,9 @@ if (typeof window.WebZoneBW !== 'undefined' &&
 
 function initWebZoneERStudio() {
   // Buttons & Controls
-  const startBtn = document.getElementById("startExperienceBtn");
-  const demoBtn = document.getElementById("startDemoBtn");
-  const stopBtn = document.getElementById("stopExperienceBtn");
+  const startBtn = document.getElementById("cameraStageStartBtn") || document.getElementById("startExperienceBtn");
+  const demoBtn = document.getElementById("cameraStageDemoBtn") || document.getElementById("startDemoBtn");
+  const stopBtn = document.getElementById("cameraStageStopBtn") || document.getElementById("stopExperienceBtn");
   const snapBtn =
     document.getElementById("capturePhotoBtn") ||
     document.getElementById("snapPhotoBtn");
@@ -4811,3 +4811,1120 @@ function initWebZoneERStudio() {
     }
 
   });
+
+// ==========================================================
+// CAMERA SETTINGS UI (mobile drawer) - appended from halloween.js
+// ==========================================================
+
+const mobileCameraSettingsBtn = document.getElementById("mobileCameraSettingsBtn");
+
+const quickCameraSettingsBtn = document.getElementById("quickCameraSettingsBtn");
+
+function setCameraSettingsOpen(open) {
+    if (!cameraViewport) {
+      return;
+    }
+
+    cameraViewport.classList.toggle("camera-settings-open", open);
+    [mobileCameraSettingsBtn, quickCameraSettingsBtn].forEach((button) => {
+      if (button) {
+        button.setAttribute("aria-expanded", String(open));
+      }
+    });
+  }
+
+  if (mobileCameraSettingsBtn) {
+    mobileCameraSettingsBtn.addEventListener("click", () => {
+      setCameraSettingsOpen(!cameraViewport?.classList.contains("camera-settings-open"));
+    });
+  }
+
+  if (quickCameraSettingsBtn) {
+    quickCameraSettingsBtn.addEventListener("click", () => {
+      cameraViewport?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+      if (window.innerWidth <= 860) {
+        setCameraSettingsOpen(true);
+      }
+    });
+  }
+
+  document.querySelectorAll("#cameraSettingsDrawer button").forEach((button) => {
+    button.addEventListener("click", () => setCameraSettingsOpen(false));
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 860) {
+      setCameraSettingsOpen(false);
+    }
+  });
+
+  function toggleEffectsPanel() {
+    if (!effectsPanel) {
+      return;
+    }
+
+    setCameraSettingsOpen(false);
+    effectsPanel.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+  }
+
+  if (openAllEffectsBtn) {
+    openAllEffectsBtn.addEventListener("click", toggleEffectsPanel);
+  }
+
+  if (mobileEffectsToggleBtn) {
+    mobileEffectsToggleBtn.addEventListener("click", toggleEffectsPanel);
+  }
+
+  if (mobileEffectsBtn) {
+    mobileEffectsBtn.addEventListener("click", () => {
+      const lensesNavigation = document.querySelector('[data-er-nav="lenses"]');
+      if (lensesNavigation) {
+        lensesNavigation.click();
+      } else {
+        toggleEffectsPanel();
+      }
+    });
+  }
+
+  if (quickLensGalleryBtn && effectsPanel) {
+    quickLensGalleryBtn.addEventListener("click", () => {
+      effectsPanel.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+    });
+  }
+
+  if (closeEffectsPanelBtn && effectsPanel) {
+    closeEffectsPanelBtn.addEventListener("click", () => {
+      if (window.innerWidth <= 1199) {
+        cameraViewport?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+          block: "start",
+        });
+      }
+    });
+  }
+
+  // ==========================================================
+  // BACK TO CAMERA / UPLOADED PHOTO
+  // ==========================================================
+
+  const backToCameraBtn = document.getElementById("backToCameraBtn");
+
+  if (backToCameraBtn && effectsPanel) {
+    backToCameraBtn.addEventListener("click", () => {
+      cameraViewport?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+
+      if (video) {
+        video.style.display = "block";
+      }
+      if (canvas) {
+        canvas.style.display = "block";
+      }
+      if (capturePhotoText) {
+        capturePhotoText.textContent = mediaStream || isDemoMode || studioMode === "upload"
+          ? "Capture Photo"
+          : "Start Camera";
+      }
+    });
+  }
+
+  // ==========================================================
+  // HELP
+  // ==========================================================
+
+  const helpModalBtn = document.getElementById("helpModalBtn");
+
+  if (helpModalBtn) {
+    helpModalBtn.addEventListener("click", () => {
+      const howToCard = document.querySelector(".how-to-use-card");
+
+      if (howToCard) {
+        howToCard.scrollIntoView({
+          behavior: "smooth",
+        });
+      }
+
+      showSwipeToast("❔", "Swipe left/right to change effects!");
+    });
+  }
+
+  // ==========================================================
+  // FILE UPLOAD
+  // ==========================================================
+
+  const fileInput = document.getElementById("fileInput");
+
+  if (modeUploadBtn && fileInput) {
+    modeUploadBtn.addEventListener("click", () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleUploadedFile(e.target.files[0]);
+
+        studioMode = "upload";
+
+        stopCameraFeed();
+      }
+    });
+  }
+
+  // ==========================================================
+  // VIEW ALL CATALOG
+  // ==========================================================
+
+  const viewAllCatalogBtn = document.getElementById("viewAllCatalogBtn");
+
+  if (viewAllCatalogBtn) {
+    viewAllCatalogBtn.addEventListener("click", () => {
+      applySmartCategory("all");
+
+      showSwipeToast("⊞", "Showing all 30+ Effects");
+    });
+  }
+
+  // ==========================================================
+  // FLOATING CAMERA BUTTONS
+  // ==========================================================
+
+  if (flipBtnFloating) {
+    flipBtnFloating.addEventListener("click", () => {
+      if (flipBtn) {
+        flipBtn.click();
+      } else if (window.flipCamera) {
+        window.flipCamera();
+      }
+    });
+  }
+
+  if (studioLightBtnFloating) {
+    studioLightBtnFloating.addEventListener("click", () => {
+      if (studioLightBtn) {
+        studioLightBtn.click();
+
+        studioLightBtnFloating.classList.toggle("active", isStudioLightEnabled);
+      }
+    });
+  }
+
+  if (autoHdBtnFloating) {
+    autoHdBtnFloating.classList.toggle("active", isAutoHdEnabled);
+
+    autoHdBtnFloating.addEventListener("click", () => {
+      isAutoHdEnabled = !isAutoHdEnabled;
+
+      if (autoHdBtn) {
+        autoHdBtn.classList.toggle("active", isAutoHdEnabled);
+      }
+
+      autoHdBtnFloating.classList.toggle("active", isAutoHdEnabled);
+      showSwipeToast("✨", isAutoHdEnabled ? "Auto-HD ON" : "Auto-HD OFF");
+    });
+  }
+
+  if (faceHudToggleFloating) {
+    faceHudToggleFloating.addEventListener("click", () => {
+      showFaceHud = !showFaceHud;
+
+      faceHudToggleFloating.classList.toggle("active", showFaceHud);
+
+      if (faceHudToggle) {
+        faceHudToggle.classList.toggle("active", showFaceHud);
+      }
+
+      showSwipeToast(
+        "👤",
+        showFaceHud ? "Face Reticle ON" : "Face Reticle OFF",
+      );
+    });
+  }
+
+  // ==========================================================
+  // FILTER BUTTONS
+  // ==========================================================
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectFilter(btn.dataset.filter);
+    });
+  });
+
+  // ==========================================================
+  // CAMERA / PERMISSION SYSTEM
+  // ==========================================================
+
+function showPermissionAlert(err) {
+    if (!permissionAlertModal) {
+      return;
+    }
+
+    const errorName = err ? err.name || "" : "";
+
+    let title = "Camera Access Required";
+
+    let badge = "Camera Access";
+
+    let message =
+      "WEBZONEBW ER Studio needs access to your <strong>camera</strong> to start the live Extended Reality experience.";
+
+    let icon = "📷";
+
+    // ======================================================
+    // CAMERA PERMISSION DENIED
+    // ======================================================
+
+    if (
+      errorName === "NotAllowedError" ||
+      errorName === "PermissionDeniedError"
+    ) {
+      title = "Camera Permission Blocked";
+
+      badge = "Access Denied";
+
+      /*
+       * Platform-aware guidance so mobile users are not
+       * sent to Windows settings.
+       */
+      const isTouchDevice =
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent));
+
+      if (isTouchDevice) {
+        message =
+          "Your browser blocked the camera for this site. Tap the <strong>lock / camera icon</strong> in the address bar (or open Safari/Chrome site settings), set <strong>Camera → Allow</strong>, then reload the page. On iOS also check Settings → Safari/Chrome → Camera.";
+      } else {
+        message =
+          "Chrome has blocked the camera for this site (the camera icon with a red line in the address bar). Click that icon, choose <strong>Allow</strong>, then press <strong>Allow Camera Access</strong> here. Also check Windows Settings → Privacy &amp; security → Camera.";
+      }
+
+      icon = "🚫";
+
+      // ======================================================
+      // NO CAMERA FOUND
+      // ======================================================
+    } else if (
+      errorName === "NotFoundError" ||
+      errorName === "DevicesNotFoundError"
+    ) {
+      title = "No Camera Found";
+
+      badge = "Camera Missing";
+
+      message =
+        "WEBZONEBW ER could not find a usable camera on this device. Check that your camera is connected and available.";
+
+      icon = "📷";
+
+      // ======================================================
+      // CAMERA ALREADY IN USE
+      // ======================================================
+    } else if (
+      errorName === "NotReadableError" ||
+      errorName === "TrackStartError"
+    ) {
+      title = "Camera Is Busy";
+
+      badge = "Device Busy";
+
+      message =
+        "Your camera appears to be in use by another application, browser tab, Zoom, Teams, Meet, or similar software. Close it and retry.";
+
+      icon = "🔒";
+
+      // ======================================================
+      // CAMERA CONSTRAINT ERROR
+      // ======================================================
+    } else if (
+      errorName === "OverconstrainedError" ||
+      errorName === "ConstraintNotSatisfiedError"
+    ) {
+      title = "Camera Settings Unsupported";
+
+      badge = "Constraint Error";
+
+      message =
+        "This device could not satisfy the requested camera settings. WEBZONEBW ER will retry using simpler mobile-compatible settings.";
+
+      icon = "⚙️";
+
+      // ======================================================
+      // SECURITY / HTTPS ERROR
+      // ======================================================
+    } else if (errorName === "SecurityError") {
+      title = "Camera Security Restriction";
+
+      badge = "Security";
+
+      message =
+        "The browser blocked camera access because this page is not running in an allowed secure context. Use <strong>HTTPS</strong> or <strong>localhost</strong>.";
+
+      icon = "🔐";
+
+      // ======================================================
+      // CAMERA STARTUP INTERRUPTED
+      // ======================================================
+    } else if (errorName === "AbortError") {
+      title = "Camera Startup Interrupted";
+
+      badge = "Retry Required";
+
+      message =
+        "The camera startup was interrupted by the browser or device. Please press <strong>Retry Camera</strong>.";
+
+      icon = "🔄";
+
+      // ======================================================
+      // CAMERA API UNAVAILABLE
+      // ======================================================
+    } else if (errorName === "TypeError") {
+      title = "Camera API Unavailable";
+
+      badge = "Browser Support";
+
+      message =
+        "This browser could not initialize the camera interface. Please use a current browser and open WEBZONEBW ER through <strong>HTTPS</strong> or <strong>localhost</strong>.";
+
+      icon = "🌐";
+
+      // ======================================================
+      // UNKNOWN CAMERA ERROR
+      // ======================================================
+    } else if (err) {
+      title = "Camera Could Not Start";
+
+      badge = "Camera Error";
+
+      message =
+        "WEBZONEBW ER could not start the device camera. Please check your camera permission and try again.";
+
+      icon = "⚠️";
+    }
+
+    // ======================================================
+    // UPDATE PERMISSION MODAL
+    // ======================================================
+
+    if (permAlertTitle) {
+      permAlertTitle.textContent = title;
+    }
+
+    if (permAlertBadge) {
+      permAlertBadge.textContent = badge;
+    }
+
+    if (permAlertMessage) {
+      permAlertMessage.innerHTML = message;
+    }
+
+    if (permAlertIcon) {
+      permAlertIcon.textContent = icon;
+    }
+
+    if (permAlertIconWrap) {
+      permAlertIconWrap.classList.toggle("error", !!err);
+    }
+
+    // ======================================================
+    // SHOW MODAL
+    // ======================================================
+
+    permissionAlertModal.classList.add("is-open");
+
+    permissionAlertModal.style.display = "flex";
+  }
+
+  // ==========================================================
+  // CLOSE CAMERA PERMISSION ALERT
+  // ==========================================================
+
+  function closePermissionAlert() {
+    if (permissionAlertModal) {
+      permissionAlertModal.classList.remove("is-open");
+
+      permissionAlertModal.style.display = "none";
+    }
+  }
+
+  window.closePermissionAlert = closePermissionAlert;
+
+  // ==========================================================
+  // CLOSE BUTTON
+  // ==========================================================
+
+  if (permAlertCloseBtn) {
+    permAlertCloseBtn.addEventListener("click", closePermissionAlert);
+  }
+
+  if (permAllowBtn) {
+    permAllowBtn.addEventListener("click", () => {
+      closePermissionAlert();
+      startCamera();
+    });
+  }
+
+  if (permDismissBtn) {
+    permDismissBtn.addEventListener("click", closePermissionAlert);
+  }
+
+  // ==========================================================
+  // RETRY CAMERA
+  // ==========================================================
+
+  if (permRetryBtn) {
+    permRetryBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      setTimeout(() => {
+        startCamera();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // DEMO MODE
+  // ==========================================================
+
+  if (permDemoBtn) {
+    permDemoBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      startDemoMode();
+    });
+  }
+
+  // ==========================================================
+  // UPLOAD MODE
+  // ==========================================================
+
+  if (permUploadBtn) {
+    permUploadBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      if (modeUploadBtn) {
+        modeUploadBtn.click();
+      }
+    });
+  }
+
+  function waitForCameraRelease(ms) {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  async function queryCameraPermissionState() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const status = await navigator.permissions.query({
+          name: "camera",
+        });
+
+        return status.state || "unknown";
+      }
+    } catch (e) {
+      /* Some browsers reject Permissions.query({ name: "camera" }). */
+    }
+
+    return "unknown";
+  }
+
+  function isFatalCameraError(err) {
+    const name = err && err.name ? err.name : "";
+
+    return (
+      name === "NotAllowedError" ||
+      name === "PermissionDeniedError" ||
+      name === "SecurityError"
+    );
+  }
+
+  async function pickCameraDeviceId(facingUser) {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+
+      const cameras = devices.filter((device) => device.kind === "videoinput");
+
+      if (!cameras.length) {
+        return null;
+      }
+
+      const frontCam = cameras.find((device) =>
+        /front|user|face|integrated/i.test(device.label),
+      );
+
+      const rearCam = cameras.find((device) =>
+        /back|rear|environment|world/i.test(device.label),
+      );
+
+      if (facingUser && frontCam) {
+        return frontCam.deviceId;
+      }
+
+      if (!facingUser && rearCam) {
+        return rearCam.deviceId;
+      }
+
+      if (!facingUser && cameras.length > 1) {
+        return cameras[cameras.length - 1].deviceId;
+      }
+
+      return cameras[0].deviceId;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function requestCameraStream(facingUser) {
+    const facingMode = facingUser ? "user" : "environment";
+
+    const attempts = [
+      {
+        audio: false,
+        video: {
+          facingMode: {
+            ideal: facingMode,
+          },
+          width: {
+            ideal: 1280,
+          },
+          height: {
+            ideal: 720,
+          },
+        },
+      },
+      {
+        audio: false,
+        video: {
+          facingMode: facingMode,
+        },
+      },
+    ];
+
+    const deviceId = await pickCameraDeviceId(facingUser);
+
+    if (deviceId) {
+      attempts.push({
+        audio: false,
+        video: {
+          deviceId: {
+            ideal: deviceId,
+          },
+        },
+      });
+    }
+
+    attempts.push({
+      audio: false,
+      video: true,
+    });
+
+    let lastError = null;
+
+    for (let i = 0; i < attempts.length; i += 1) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(attempts[i]);
+      } catch (err) {
+        lastError = err;
+
+        if (isFatalCameraError(err)) {
+          throw err;
+        }
+
+        console.warn(
+          "[WEBZONE ER] Camera constraint attempt failed. Trying a simpler request.",
+          err,
+        );
+      }
+    }
+
+    throw (
+      lastError ||
+      new Error(
+        "Camera permission was granted, but no video track was returned.",
+      )
+    );
+  }
+
+  function attachLiveCameraFeed() {
+    if (placeholder) {
+      placeholder.style.display = "none";
+    }
+
+    canvas.style.display = "block";
+    setCameraStageState("live");
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Capture Photo";
+    }
+
+    resizeProcessingCanvas(video.videoWidth || 640, video.videoHeight || 480);
+
+    setImmersiveCameraMode(isERMobile() || isERTablet());
+
+    video.dataset.facingMode = isFacingUser ? "user" : "environment";
+
+    video.dataset.cameraMode = isFacingUser ? "front" : "back";
+
+    canvas.classList.toggle("camera-mirrored", isFacingUser);
+
+    video.classList.toggle("camera-mirrored", isFacingUser);
+
+    setHighlightStep(6);
+
+    startRenderLoop();
+
+    // Detect camera capabilities (zoom, flash, resolution, switching)
+    erDetectCameraCapabilities().then((caps) => {
+      console.log("[WEBZONE ER] Camera capabilities:", caps);
+      // Hide zoom button if hardware zoom unsupported
+      const zoomBtn = document.getElementById("zoomLevelBtn");
+      if (zoomBtn) {
+        zoomBtn.style.display = caps.hasZoom ? "inline-block" : "none";
+      }
+      const flashBtn = document.getElementById("flashLightBtn");
+      if (flashBtn) {
+        flashBtn.style.display = caps.hasTorch ? "inline-block" : "none";
+      }
+    });
+
+    // Listen for camera disconnection / reconnection
+    erSetupDeviceChangeListener();
+
+    console.log("[WEBZONE ER] Camera started successfully:", {
+      width: video.videoWidth,
+      height: video.videoHeight,
+      facingMode: isFacingUser ? "user" : "environment",
+    });
+  }
+
+  // ==========================================================
+  // CAMERA STARTUP
+  //
+  // IMPORTANT:
+  // Camera is requested independently from microphone.
+  // This prevents a missing/blocked microphone from stopping
+  // the WebZoneBW ER camera experience.
+  // ==========================================================
+
+  async function startCamera() {
+    if (isCameraStarting) {
+      return;
+    }
+
+    isCameraStarting = true;
+
+    /*
+     * SECURE CONTEXT CHECK
+     * Camera / microphone require HTTPS or localhost.
+     * If the user opened via plain HTTP (e.g. http://192.168.x.x:3000),
+     * show a clear upgrade message instead of a silent error.
+     */
+    if (
+      !window.isSecureContext &&
+      location.hostname !== "localhost" &&
+      location.hostname !== "127.0.0.1" &&
+      location.hostname !== "::1"
+    ) {
+      isCameraStarting = false;
+
+      const permModal = document.getElementById("permissionAlertModal");
+      if (permModal) {
+        const titleEl = permModal.querySelector(".perm-title, h3, h2");
+        const descEl = permModal.querySelector(".perm-desc, p");
+        if (titleEl) titleEl.textContent = "🔒 HTTPS Required";
+        if (descEl)
+          descEl.textContent =
+            "Your browser blocks camera access on plain HTTP. " +
+            "Open this page via https://" +
+            location.host +
+            "/er/ " +
+            "or use localhost for local development.";
+        permModal.style.display = "flex";
+      } else {
+        alert(
+          "🔒 HTTPS Required for Camera\n\n" +
+            "Your browser blocks camera/microphone access on plain HTTP.\n\n" +
+            "✔ Open via: https://" +
+            location.host +
+            "/er/\n" +
+            "✔ Or use: https://localhost:3443/er/ (for local dev)\n\n" +
+            "This is a browser security requirement — not a site bug.",
+        );
+      }
+
+      return;
+    }
+
+    studioMode = "camera";
+
+    isDemoMode = false;
+
+    if (modeCameraBtn) {
+      modeCameraBtn.classList.add("active");
+    }
+
+    if (modeUploadBtn) {
+      modeUploadBtn.classList.remove("active");
+    }
+
+    if (uploadDropzone) {
+      uploadDropzone.style.display = "none";
+    }
+
+    setHighlightStep(4);
+
+    closePermissionAlert();
+
+    try {
+      // Browser support check
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const unsupportedError = new Error(
+          "Camera API is not available in this browser/context.",
+        );
+
+        unsupportedError.name = "SecurityError";
+
+        throw unsupportedError;
+      }
+
+      // Secure context check.
+      // localhost is allowed by modern browsers.
+      if (
+        !window.isSecureContext &&
+        location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1" &&
+        location.hostname !== "::1"
+      ) {
+        const securityError = new Error("Camera requires HTTPS or localhost.");
+
+        securityError.name = "SecurityError";
+
+        throw securityError;
+      }
+
+      const permissionState = await queryCameraPermissionState();
+
+      if (permissionState === "denied") {
+        const deniedError = new Error(
+          "Camera permission is blocked in the browser.",
+        );
+
+        deniedError.name = "NotAllowedError";
+
+        throw deniedError;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+
+        mediaStream = null;
+      }
+
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+      setCameraStageState("idle");
+
+      /*
+       * Windows often keeps the webcam locked for a
+       * short time after track.stop(). Requesting a
+       * new stream immediately causes NotReadableError.
+       */
+      await waitForCameraRelease(280);
+
+      mediaStream = await requestCameraStream(isFacingUser);
+
+      // Verify an actual video track exists
+      const videoTracks = mediaStream.getVideoTracks();
+
+      if (!videoTracks || videoTracks.length === 0) {
+        throw new Error(
+          "Camera permission was granted, but no video track was returned.",
+        );
+      }
+
+      setHighlightStep(5);
+
+      video.setAttribute("playsinline", "true");
+      video.setAttribute("webkit-playsinline", "true");
+      video.muted = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.srcObject = mediaStream;
+
+      // Video error / stall recovery — automatic recovery on media failure
+      video.addEventListener("error", () => {
+        console.warn("[WEBZONE ER] Video element error:", video.error?.message);
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { once: true });
+      video.addEventListener("stalled", () => {
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { passive: true });
+
+      isDemoMode = false;
+
+      if (micStatusIndicator) {
+        micStatusIndicator.style.display = "none";
+      }
+
+      video.onloadedmetadata = () => {
+        attachLiveCameraFeed();
+      };
+
+      try {
+        await video.play();
+      } catch (playError) {
+        console.warn(
+          "[WEBZONE ER] video.play() was delayed by browser policy.",
+          playError,
+        );
+      }
+
+      if (video.readyState >= 2) {
+        attachLiveCameraFeed();
+      }
+    } catch (err) {
+      console.warn("[WEBZONE ER] Camera access error:", err);
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+
+        mediaStream = null;
+      }
+
+      if (micStatusIndicator) {
+        micStatusIndicator.style.display = "none";
+      }
+
+      showPermissionAlert(err);
+    } finally {
+      isCameraStarting = false;
+    }
+  }
+
+  window.webzoneStartERCamera = startCamera;
+
+  // ==========================================================
+  // DEMO MODE
+  // ==========================================================
+
+  function startDemoMode() {
+    isDemoMode = true;
+
+    setHighlightStep(5);
+
+    stopCameraFeed();
+
+    if (placeholder) {
+      placeholder.style.display = "none";
+    }
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Capture Preview";
+    }
+
+    canvas.style.display = "block";
+    setCameraStageState("preview");
+
+    resizeProcessingCanvas(640, 480);
+
+    setHighlightStep(6);
+
+    startRenderLoop();
+  }
+
+  // ==========================================================
+  // STOP CAMERA
+  // ==========================================================
+
+  function stopCameraFeed() {
+    erPerf.running = false;
+    setCameraStageState("idle");
+
+    erCancelCameraRecovery();
+
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+
+    setImmersiveCameraMode(false);
+
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((track) => track.stop());
+
+      mediaStream = null;
+    }
+
+    if (video) {
+      video.pause();
+
+      video.srcObject = null;
+    }
+
+    isDemoMode = false;
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Start Camera";
+    }
+
+    isFaceDetected = false;
+    detectionMethod = "scanning";
+    faceDetectionConfidence = 0;
+    UnifiedFaceTracker.resetDetection();
+  }
+
+  // ==========================================================
+  // PAGE CLEANUP — release camera stream when leaving the page
+  // ==========================================================
+
+  function releaseCameraOnUnload() {
+    stopCameraFeed();
+  }
+
+  window.addEventListener("beforeunload", releaseCameraOnUnload, { passive: true });
+
+  // ==========================================================
+  // START BUTTON
+  // ==========================================================
+
+  if (startBtn) {
+    startBtn.addEventListener("click", () => {
+      setHighlightStep(3);
+
+      setTimeout(() => {
+        startCamera();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // DEMO BUTTON
+  // ==========================================================
+
+  if (demoBtn) {
+    demoBtn.addEventListener("click", () => {
+      setHighlightStep(3);
+
+      setTimeout(() => {
+        startDemoMode();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // STOP BUTTON
+  // ==========================================================
+
+  if (stopBtn) {
+    stopBtn.addEventListener("click", () => {
+      stopCameraFeed();
+
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+
+        animFrameId = null;
+      }
+
+      placeholder.style.display = "flex";
+
+      canvas.style.display = "none";
+
+      setHighlightStep(2);
+    });
+  }
+
+  // ==========================================================
+  // CAMERA FLIP
+  // ==========================================================
+
+  if (flipBtn) {
+    flipBtn.addEventListener("click", async () => {
+      await flipCamera();
+    });
+  }
+
+  // ==========================================================
+  // SNAPSHOT
+  // ==========================================================
+
+  if (snapBtn) {
+    snapBtn.addEventListener("click", () => {
+      if (!mediaStream && !isDemoMode && studioMode !== "upload") {
+        startCamera();
+        return;
+      }
+
+      if (!canvas) {
+        return;
+      }
+
+      if (shutterFlashOverlay) {
+        shutterFlashOverlay.classList.add("flash");
+
+        setTimeout(() => {
+          shutterFlashOverlay.classList.remove("flash");
+        }, 120);
+      }
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+        if (AudioCtx) {
+          const actx = new AudioCtx();
+
+          const osc = actx.createOscillator();
+
+          const gain = actx.createGain();
+
+          osc.type = "sine";
+
+          osc.frequency.setValueAtTime(800, actx.currentTime);
+
+          osc.frequency.exponentialRampToValueAtTime(
+            200,
+            actx.currentTime + 0.08,
+          );
+
+          gain.gain.setValueAtTime(0.3, actx.currentTime);
+
+          gain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 0.08);
+
+          osc.connect(gain);
+
+          gain.connect(actx.destination);
+
+          osc.start();
+
+          osc.stop(actx.currentTime + 0.09);
+        }
+      } catch (e) {}
+
+      captureSnapshot(canvas, currentFilter);
+    });
+  }

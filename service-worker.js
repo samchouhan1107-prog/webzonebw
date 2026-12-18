@@ -60,7 +60,14 @@ const APP_SHELL = [
   "/assets/favicon.ico",
   "/assets/favicon/favicon.png",
   "/assets/logo.png",
-  "/assets/favicon/er-studio-app.svg"
+  "/assets/favicon/er-studio-app.svg",
+  "/assets/Paid-services/WindowsSoftware.png",
+  "/assets/Paid-services/Wi-FiRouter.png",
+  "/assets/Paid-services/PrinterNetwork.png",
+  "/assets/Paid-services/Remote%20technical%20assistance.png",
+  "/assets/Paid-services/AppointmentFollow-up.png",
+  "/assets/Paid-services/Router,%20Gateway%20%26%20Traffic%20Management.jpg",
+  "/assets/Paid-services/sidebars.png"
 ];
 
 function isCacheableAsset(pathname) {
