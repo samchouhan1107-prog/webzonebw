@@ -14,7 +14,7 @@ services:
       - key: ADMIN_EMAIL
         value: admin@webzonebw.in
       - key: ADMIN_PASSWORD
-        value: CHANGE_ME_MIN_12_CHARS
+        value: Webzonebw!2026
       - key: ADMIN_KEY
         value: QU-6mipeXL2-PRpMcQlpAwM-N1eeVrM9_Xzam4J0PBo
       - key: ALLOWED_ORIGINS
