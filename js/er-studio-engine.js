@@ -742,13 +742,98 @@ function initWebZoneERStudio() {
   };
 
   // Initialize everything when DOM is ready
+  // ==========================================================
+  // URL-PARAM FILTER AUTO-SELECTION
+  // Allows shareable lens links: /er/index.html?filter=halo
+  // ==========================================================
+  function readUrlFilterParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('filter') || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  let urlFilterApplied = false;
+
+  function applyUrlFilterIfPresent() {
+    if (urlFilterApplied) return;
+    const urlFilter = readUrlFilterParam();
+    if (urlFilter && allFilterConfigs.some((f) => f.id === urlFilter)) {
+      selectFilter(urlFilter);
+      urlFilterApplied = true;
+      console.log(`[WEBZONE ER] URL filter auto-applied: ${urlFilter}`);
+    }
+  }
+
+  // ==========================================================
+  // AUTO CAMERA POSE ASSIST
+  // Auto-centers framing guidance when a face is detected.
+  // Computes face offset from canvas center each frame so the
+  // UI can nudge the user ("move closer / step back / center").
+  // ==========================================================
+  const poseAssist = {
+    enabled: true,
+    lastHintTime: 0,
+    hintCooldownMs: 2500,
+    centerThreshold: 0.10, // 10% of canvas dimension before hinting
+    sizeThreshold: 0.18,   // face must occupy at least 18% of canvas height
+    update(video, now) {
+      if (!this.enabled || isDemoMode || !video || video.readyState < 2) return;
+      if (faceBox.confidence === undefined || faceBox.faces.length === 0) return;
+
+      const cx = faceBox.x;   // 0..1
+      const cy = faceBox.y;   // 0..1
+      const fh = faceBox.h;   // 0..1 face height ratio
+
+      const dx = cx - 0.5;
+      const dy = cy - 0.5;
+
+      let hint = null;
+      if (Math.abs(dx) > this.centerThreshold) {
+        hint = dx > 0 ? 'move-left' : 'move-right';
+      } else if (Math.abs(dy) > this.centerThreshold) {
+        hint = dy > 0 ? 'move-up' : 'move-down';
+      } else if (fh < this.sizeThreshold) {
+        hint = 'move-closer';
+      }
+
+      const el = document.getElementById('poseAssistHint');
+      if (hint) {
+        const labels = {
+          'move-left': '👈 Move left',
+          'move-right': 'Move right 👉',
+          'move-up': '👆 Move up',
+          'move-down': 'Move down 👇',
+          'move-closer': '📷 Move closer',
+        };
+        if (!el) {
+          const hintEl = document.createElement('div');
+          hintEl.id = 'poseAssistHint';
+          hintEl.className = 'pose-assist-hint';
+          hintEl.setAttribute('aria-live', 'polite');
+          const viewport = document.getElementById('cameraViewport') || document.body;
+          viewport.appendChild(hintEl);
+          hintEl.textContent = labels[hint] || hint;
+          this.lastHintTime = now;
+        } else if (now - this.lastHintTime > this.hintCooldownMs) {
+          el.textContent = labels[hint] || hint;
+          this.lastHintTime = now;
+        }
+      } else if (el) {
+        el.remove();
+      }
+    },
+  };
+
   function initializeStudio() {
     console.log('[WEBZONE ER] Initializing studio...');
     
     // Set up event listeners
     setupCameraEventListeners();
     
-    // Set initial filter
+    // Set initial filter (may be overridden by URL param once camera starts)
     currentFilter = 'cartoon';
     
     console.log('[WEBZONE ER] Studio initialized successfully');
