@@ -266,11 +266,15 @@ function renderTrackTable() {
 
     tbody.innerHTML = filtered.map((track, idx) => {
         const isActive = state.currentTrack && state.currentTrack.id === track.id;
+        const hasMp3 = track.audioFile && !state.useSynth;
+        const typeBadge = hasMp3
+            ? '<span class="track-type-badge track-type-badge--mp3" title="Actual MP3 audio file">💿 MP3</span>'
+            : '<span class="track-type-badge track-type-badge--synth" title="Web Audio synth (no MP3 file)">⚡ Synth</span>';
         return `
             <tr class="${isActive ? "active-track" : ""}" data-track-id="${track.id}">
                 <td><span class="track-num">${track.num}</span></td>
                 <td>
-                    <div class="track-title">${track.title}</div>
+                    <div class="track-title">${track.title}${typeBadge}</div>
                     <div style="font-size: 11px; color: var(--text-muted); font-family: monospace;">${track.chords.join(" • ")}</div>
                 </td>
                 <td><span class="track-album">${track.album}</span></td>

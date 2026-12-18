@@ -202,6 +202,74 @@
         </section>
 
         <!-- =================================================
+             CONTACT MESSAGE FORM
+             ================================================= -->
+
+        <section
+            class="contact-form-section"
+            aria-labelledby="contact-form-title">
+
+            <div class="contact-form-container" id="contactFormContainer">
+
+                <h2 id="contact-form-title">Send a Message</h2>
+                <p class="contact-form-subtitle">
+                    Fill out the form below to reach us. We respond to all messages
+                    within 1-2 business days.
+                </p>
+
+                <form id="contactMessageForm" novalidate>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="contactName">Full Name <span class="required" aria-hidden="true">*</span></label>
+                            <input type="text" id="contactName" name="name" required minlength="2" maxlength="100" placeholder="John Doe" aria-required="true">
+                        </div>
+
+                        <div class="form-field">
+                            <label for="contactEmail">Email Address <span class="required" aria-hidden="true">*</span></label>
+                            <input type="email" id="contactEmail" name="email" required maxlength="254" placeholder="you@example.com" aria-required="true">
+                        </div>
+                    </div>
+
+                    <div class="form-field full-width">
+                        <label for="contactSubject">Subject <span class="required" aria-hidden="true">*</span></label>
+                        <input type="text" id="contactSubject" name="subject" required minlength="3" maxlength="200" placeholder="What is this about?" aria-required="true">
+                    </div>
+
+                    <div class="form-field full-width">
+                        <label for="contactService">Service (optional)</label>
+                        <select id="contactService" name="service">
+                            <option value="">— Select a service —</option>
+                            <option value="computer-repair">Computer / Laptop Troubleshooting</option>
+                            <option value="software-setup">Windows / Software Setup</option>
+                            <option value="wifi-router">Wi-Fi / Router Troubleshooting</option>
+                            <option value="printer-network">Printer / Network Setup</option>
+                            <option value="remote-assistance">Remote Technical Assistance</option>
+                            <option value="appointment-followup">Appointment &amp; Follow-up</option>
+                            <option value="er-studio">ER Studio / Lens Package Inquiry</option>
+                            <option value="general-inquiry">General Inquiry</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field full-width">
+                        <label for="contactMessage">Message <span class="required" aria-hidden="true">*</span></label>
+                        <textarea id="contactMessage" name="message" required minlength="10" maxlength="2000" rows="6" placeholder="Tell us about your project or how we can help..." aria-required="true"></textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" id="contactSubmitBtn" class="btn btn-primary">
+                            <span id="contactSubmitText">Send Message</span>
+                            <span id="contactSubmitSpinner" style="display:none; margin-left:8px;">⏳</span>
+                        </button>
+                    </div>
+
+                    <div id="contactFormResult" role="status" aria-live="polite" class="form-result hidden"></div>
+                </form>
+
+            </div>
+
+        </section>
+
+        <!-- =================================================
              PAID ACCESS SERVICES (REQUEST-BASED)
              ================================================= -->
 
@@ -395,5 +463,10 @@
 <script defer src="js/root-pwa.js?v=1.0.0"></script>
 
 </body>
+
+<!-- Global Compact Music Control (minimized by default) -->
+<nav class="global-audio-dock minimized" id="globalAudioDock" aria-label="WEBZONEBW Music Player">
+    <button type="button" class="global-dock-music-btn main-play" id="globalMusicBtn" aria-label="Play Music" aria-pressed="false">▶</button>
+</nav>
 
 </html>

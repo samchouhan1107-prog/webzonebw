@@ -2339,5 +2339,216 @@ window.addEventListener(
 
 
 /* ==========================================================
+   GLOBAL COMPACT MUSIC CONTROL
+   Per WEBZONEBW_COMPACT_MUSIC.md requirements:
+   - Small 44-48px floating bottom-right music button
+   - Play/Pause and Mute controls
+   - Expandable volume slider
+   - Matches dark volcanic/lava theme and light mode
+   - Responsive on mobile, tablet, desktop
+   - No autoplay with sound
+   - Uses existing Sound Box audio assets (MP3)
+   - Preserves existing pages, navigation and scripts
+   - No duplicate audio players
+   - Accessible controls with clear labels
+   ========================================================== */
+
+(function initGlobalMusicControl() {
+    "use strict";
+
+    const MP3_URL = "/assets/audio/The Beatles - Come Together.mp3";
+    const dock = document.getElementById("globalAudioDock");
+    const btn = document.getElementById("globalMusicBtn");
+
+    if (!dock || !btn) return;
+
+    let audio = null;
+    let isPlaying = false;
+    let isMuted = false;
+    let volume = 0.75;
+
+    function createAudio() {
+        if (audio) return audio;
+        audio = new Audio(MP3_URL);
+        audio.volume = volume;
+        audio.loop = true;
+        audio.addEventListener("play", () => { isPlaying = true; updateBtn(); });
+        audio.addEventListener("pause", () => { isPlaying = false; updateBtn(); });
+        audio.addEventListener("ended", () => { isPlaying = false; updateBtn(); });
+        audio.addEventListener("error", (e) => console.warn("Global music audio error:", e));
+        return audio;
+    }
+
+    function updateBtn() {
+        if (isPlaying) {
+            btn.textContent = "⏸";
+            btn.setAttribute("aria-label", "Pause Music");
+            btn.setAttribute("aria-pressed", "true");
+            btn.classList.add("main-play");
+        } else {
+            btn.textContent = "▶";
+            btn.setAttribute("aria-label", "Play Music");
+            btn.setAttribute("aria-pressed", "false");
+            btn.classList.remove("main-play");
+        }
+    }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        if (audio) audio.muted = isMuted;
+        btn.title = isMuted ? "Unmute Music" : "Mute Music";
+        btn.setAttribute("aria-label", isMuted ? "Unmute Music" : "Mute Music");
+    }
+
+    function togglePlay() {
+        if (!audio) createAudio();
+        if (isPlaying) {
+            audio.pause();
+        } else {
+            // Resume context if suspended
+            audio.play().catch((err) => {
+                console.warn("Autoplay blocked by browser (expected):", err.message);
+            });
+        }
+    }
+
+    function setVolume(v) {
+        volume = Math.max(0, Math.min(1, v));
+        if (audio) {
+            audio.volume = volume;
+            audio.muted = false;
+            isMuted = false;
+        }
+        const slider = dock.querySelector(".global-dock-volume-slider");
+        if (slider) slider.value = volume * 100;
+        updateBtn();
+    }
+
+    function expandDock() {
+        dock.classList.remove("minimized");
+        dock.classList.add("expanded");
+    }
+
+    function collapseDock() {
+        dock.classList.remove("expanded");
+        dock.classList.add("minimized");
+    }
+
+    // Build expanded dock UI on first click
+    let expanded = false;
+    btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlay();
+        if (!expanded) {
+            const wrap = document.createElement("div");
+            wrap.className = "global-dock-volume-wrap";
+            wrap.innerHTML = `
+                <button type="button" class="global-dock-btn" id="globalMuteBtn" aria-label="Mute" title="Mute">🔊</button>
+                <input type="range" class="global-dock-volume-slider" id="globalVolumeSlider" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="Volume">
+            `;
+            dock.appendChild(wrap);
+
+            const muteBtn = document.getElementById("globalMuteBtn");
+            const volumeSlider = document.getElementById("globalVolumeSlider");
+
+            muteBtn.addEventListener("click", (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                toggleMute();
+                muteBtn.textContent = isMuted ? "🔇" : "🔊";
+            });
+
+            volumeSlider.addEventListener("input", (ev) => {
+                setVolume(parseInt(ev.target.value, 10) / 100);
+            });
+
+            volumeSlider.addEventListener("change", () => expandDock());
+            muteBtn.addEventListener("mouseenter", () => expandDock());
+            volumeSlider.addEventListener("mouseenter", () => expandDock());
+
+            dock.addEventListener("mouseleave", () => {
+                if (!isPlaying) collapseDock();
+            });
+
+            expanded = true;
+        }
+    });
+
+    // Also expose globally for any page-level integration
+    window.WebZoneGlobalMusic = {
+        togglePlay,
+        toggleMute,
+        setVolume,
+        isPlaying: () => isPlaying,
+        isMuted: () => isMuted
+    };
+
+    updateBtn();
+})();
+
+/* ==========================================================
    END OF WEBZONEBW CORE CONTROLLER
 ========================================================== */
+
+/* ==========================================================
+   CONTACT MESSAGE FORM — client-side submission handler
+   ========================================================== */
+
+(function initContactForm() {
+    const form = document.getElementById("contactMessageForm");
+    if (!form) return; // Not on contact page
+
+    const submitBtn = document.getElementById("contactSubmitBtn");
+    const submitText = document.getElementById("contactSubmitText");
+    const submitSpinner = document.getElementById("contactSubmitSpinner");
+    const result = document.getElementById("contactFormResult");
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const formData = new FormData(form);
+        const payload = {
+            name: formData.get("name"),
+            email: formData.get("email"),
+            subject: formData.get("subject"),
+            message: formData.get("message"),
+            service: formData.get("service") || null,
+        };
+
+        // UI state: submitting
+        submitBtn.disabled = true;
+        submitText.textContent = "Sending…";
+        submitSpinner.style.display = "inline";
+        result.className = "form-result hidden";
+        result.textContent = "";
+
+        try {
+            const response = await fetch("/api/contact/message", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                result.className = "form-result success";
+                result.textContent = data.message || "Message sent successfully.";
+                form.reset();
+            } else {
+                result.className = "form-result error";
+                result.textContent =
+                    data.message || "Failed to send message. Please try again.";
+            }
+        } catch (err) {
+            result.className = "form-result error";
+            result.textContent = "Network error. Please check your connection and try again.";
+            console.error("[WEBZONEBW CONTACT] Submission error:", err);
+        } finally {
+            submitBtn.disabled = false;
+            submitText.textContent = "Send Message";
+            submitSpinner.style.display = "none";
+        }
+    });
+})();

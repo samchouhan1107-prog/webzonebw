@@ -594,6 +594,22 @@ function initDb() {
         );
     `);
 
+    // Contact messages table (public inquiry / message storage)
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            service TEXT,
+            status TEXT DEFAULT 'new',
+            createdAt TEXT NOT NULL,
+            ip TEXT,
+            userAgent TEXT
+        );
+    `);
+
     return db;
 }
 
@@ -1546,6 +1562,86 @@ app.post("/api/newsletter/subscribe", (req, res) => {
         });
     } catch (err) {
         res.status(500).json({ success: false, error: "SUBSCRIPTION_FAILED", message: err.message });
+    }
+});
+
+/* ============================================================
+ * CONTACT MESSAGE SUBMISSION
+ * ============================================================ */
+
+const crypto = require("crypto");
+
+app.post("/api/contact/message", (req, res) => {
+    try {
+        const { name, email, subject, message, service } = req.body || {};
+
+        if (!name || typeof name !== "string" || name.trim().length < 2) {
+            return createErrorResponse(res, 400, "INVALID_NAME", "Name is required (min 2 characters)");
+        }
+
+        if (!email || typeof email !== "string") {
+            return createErrorResponse(res, 400, "MISSING_EMAIL", "Email address is required");
+        }
+
+        const emailTrim = email.trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailTrim)) {
+            return createErrorResponse(res, 400, "INVALID_EMAIL", "Invalid email format");
+        }
+
+        if (!subject || typeof subject !== "string" || subject.trim().length < 3) {
+            return createErrorResponse(res, 400, "INVALID_SUBJECT", "Subject is required (min 3 characters)");
+        }
+
+        if (!message || typeof message !== "string" || message.trim().length < 10) {
+            return createErrorResponse(res, 400, "INVALID_MESSAGE", "Message is required (min 10 characters)");
+        }
+
+        const serviceList = [
+            "computer-repair",
+            "software-setup",
+            "wifi-router",
+            "printer-network",
+            "remote-assistance",
+            "appointment-followup",
+            "er-studio",
+            "general-inquiry",
+            null,
+        ];
+        if (!serviceList.includes(service)) {
+            return createErrorResponse(res, 400, "INVALID_SERVICE", "Invalid service selection");
+        }
+
+        const id = `MSG-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+        const now = new Date().toISOString();
+        const ip = req.ip || req.connection.remoteAddress || null;
+        const userAgent = req.get("User-Agent") || null;
+
+        db.prepare(
+            `INSERT INTO contact_messages (id, name, email, subject, message, service, status, createdAt, ip, userAgent)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+            id,
+            name.trim(),
+            emailTrim,
+            subject.trim(),
+            message.trim(),
+            service || null,
+            "new",
+            now,
+            ip,
+            userAgent
+        );
+
+        res.json({
+            success: true,
+            messageId: id,
+            message: "Message received successfully. We'll get back to you soon.",
+            status: "new",
+            createdAt: now,
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: "MESSAGE_FAILED", message: err.message });
     }
 });
 
