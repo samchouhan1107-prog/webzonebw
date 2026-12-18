@@ -130,6 +130,24 @@
                 </div>
             </header>
             <p class="er-offline-status" id="erOfflineStatus" role="status" aria-live="polite" hidden></p>
+
+            <!-- Camera Device Verification Status -->
+            <div class="er-cam-verify" id="erCamVerify" role="status" aria-live="polite">
+                <span class="er-verify-dot" aria-hidden="true"></span>
+                <span id="erCamVerifyText">Checking camera support…</span>
+            </div>
+
+            <!-- PWA Install Prompt Banner -->
+            <div class="er-pwa-install-banner" id="erPwaInstallBanner" role="status" aria-live="polite">
+                <div class="er-pwa-text">
+                    <strong>Install ER Studio</strong>
+                    <span>Add to home screen for full camera app experience</span>
+                </div>
+                <button type="button" class="er-pwa-install-btn" id="erPwaInstallBtn" aria-label="Install ER Studio app">
+                    <span aria-hidden="true">⬇️</span> Install App
+                </button>
+            </div>
+
             
             <!-- Elite Workspace Grid -->
             <div class="er-workspace-grid">
@@ -317,26 +335,30 @@
                     <!-- Elite Camera Action Buttons -->
                     <div class="er-action-controls">
                         
-                        <button type="button" class="er-action-pill-btn" id="capturePhotoBtn" title="Start the live camera or capture a photo" aria-label="Start Camera or Capture Photo">
+                        <button type="button" class="er-call-btn" id="capturePhotoBtn" title="Start the live camera or capture a photo" aria-label="Start Camera or Capture Photo">
                             <span aria-hidden="true">📷</span>
                             <span id="capturePhotoText">Start Camera</span>
                         </button>
                         
-                        <div class="shutter-outer-glow">
-                            <div class="shutter-inner-core"></div>
+                        <div class="er-shutter-wrap">
+                            <button type="button" class="er-shutter-btn" id="shutterBtn" title="Capture Photo" aria-label="Capture Photo">
+                                <span aria-hidden="true">📸</span>
+                                <span class="er-shutter-ring" aria-hidden="true"></span>
+                            </button>
+                            <span class="er-shutter-label" id="shutterLabel">Capture Photo</span>
                         </div>
                         
-                        <button type="button" class="er-action-pill-btn" id="modeUploadBtn" title="Upload Photo from Device" aria-label="Upload Photo from Device">
+                        <button type="button" class="er-call-btn" id="modeUploadBtn" title="Upload Photo from Device" aria-label="Upload Photo from Device">
                             <span aria-hidden="true">📁</span>
                             <span>Upload Photo</span>
                         </button>
                         
-                        <button type="button" class="er-action-pill-btn er-record-btn" id="recordVideoBtn" title="Record Video with Live Effects (Premium)" aria-label="Record Video with Live Effects (Premium)">
+                        <button type="button" class="er-call-btn er-call-btn--stop" id="recordVideoBtn" title="Record Video with Live Effects" aria-label="Record Video">
                             <span aria-hidden="true" id="recordVideoIcon">⏺</span>
                             <span id="recordVideoText">Record Video</span>
                         </button>
                         
-                        <button type="button" class="er-action-pill-btn" id="testModeBtn" title="Explore Test Mode with a generated sample scene" aria-label="Explore Test Mode with a generated sample scene">
+                        <button type="button" class="er-call-btn" id="testModeBtn" title="Explore Test Mode with a generated sample scene" aria-label="Explore Test Mode">
                             <span aria-hidden="true">🎭</span>
                             <span>Test Mode</span>
                         </button>
@@ -846,6 +868,7 @@
     
     <!-- Studio interaction enhancements -->
     <script defer src="../js/er-pwa.js?v=1.5.0"></script>
+<script defer src="../js/beatles-playlists.js?v=2.0.0"></script>
 
     
 </body>

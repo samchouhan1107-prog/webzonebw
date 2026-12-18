@@ -2391,13 +2391,26 @@ window.addEventListener(
             btn.setAttribute("aria-pressed", "false");
             btn.classList.remove("main-play");
         }
+        updateDockState();
+    }
+
+    function updateDockState() {
+        if (isPlaying) {
+            dock.classList.add("playing");
+        } else {
+            dock.classList.remove("playing");
+        }
     }
 
     function toggleMute() {
         isMuted = !isMuted;
         if (audio) audio.muted = isMuted;
-        btn.title = isMuted ? "Unmute Music" : "Mute Music";
-        btn.setAttribute("aria-label", isMuted ? "Unmute Music" : "Mute Music");
+        const muteBtn = document.getElementById("globalMuteBtn");
+        if (muteBtn) {
+            muteBtn.title = isMuted ? "Unmute Music" : "Mute Music";
+            muteBtn.setAttribute("aria-label", isMuted ? "Unmute Music" : "Mute Music");
+            muteBtn.textContent = isMuted ? "🔇" : "🔊";
+        }
     }
 
     function togglePlay() {
@@ -2421,6 +2434,8 @@ window.addEventListener(
         }
         const slider = dock.querySelector(".global-dock-volume-slider");
         if (slider) slider.value = volume * 100;
+        const muteBtn = document.getElementById("globalMuteBtn");
+        if (muteBtn) muteBtn.textContent = isMuted ? "🔇" : "🔊";
         updateBtn();
     }
 
@@ -2440,6 +2455,7 @@ window.addEventListener(
         e.preventDefault();
         e.stopPropagation();
         togglePlay();
+        expandDock();
         if (!expanded) {
             const wrap = document.createElement("div");
             wrap.className = "global-dock-volume-wrap";
@@ -2456,7 +2472,6 @@ window.addEventListener(
                 ev.preventDefault();
                 ev.stopPropagation();
                 toggleMute();
-                muteBtn.textContent = isMuted ? "🔇" : "🔊";
             });
 
             volumeSlider.addEventListener("input", (ev) => {

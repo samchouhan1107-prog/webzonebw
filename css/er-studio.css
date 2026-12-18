@@ -5081,3 +5081,404 @@ body.er-studio-body {
     position: relative;
     padding-right: 34px !important;
 }
+
+/* ==========================================================
+   ER STUDIO — PINK HIGHLIGHT SHUTTER & MAJOR CALL BUTTONS
+   Standard serious styling for desktop / mobile / PWA.
+   Pink accent highlight on primary action (shutter/record).
+   ========================================================== */
+
+:root {
+    /* Pink highlight accent — primary action brand color */
+    --er-pink-highlight: #ff4d94;
+    --er-pink-highlight-hover: #ff2e72;
+    --er-pink-glow: rgba(255, 77, 148, 0.45);
+    --er-pink-shadow: 0 0 24px rgba(255, 77, 148, 0.35);
+}
+
+/* ---------- Standardized Major Call Buttons ---------- */
+.er-studio-body .er-call-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 20px;
+    border: 1px solid var(--studio-line);
+    border-radius: 14px;
+    background: var(--studio-surface-raised);
+    color: var(--studio-text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+}
+
+.er-studio-body .er-call-btn:focus-visible {
+    outline: 2px solid var(--er-pink-highlight);
+    outline-offset: 2px;
+}
+
+.er-studio-body .er-call-btn:hover {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: #1f1812;
+    color: var(--studio-text);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+}
+
+.er-studio-body .er-call-btn:active {
+    transform: scale(0.96);
+    transition-duration: 0.1s;
+}
+
+/* Pink highlight primary action — shutter / record */
+.er-studio-body .er-call-btn--pink,
+.er-studio-body .er-call-btn.pink {
+    background: linear-gradient(135deg, var(--er-pink-highlight), var(--er-pink-highlight-hover));
+    border: 1px solid rgba(255, 77, 148, 0.55);
+    color: #ffffff;
+    box-shadow: var(--er-pink-shadow);
+}
+
+.er-studio-body .er-call-btn--pink:hover,
+.er-studio-body .er-call-btn.pink:hover {
+    background: linear-gradient(135deg, var(--er-pink-highlight-hover), #d41c5a);
+    border-color: rgba(255, 77, 148, 0.8);
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 32px rgba(255, 77, 148, 0.55);
+}
+
+.er-studio-body .er-call-btn--pink:active,
+.er-studio-body .er-call-btn.pink:active {
+    transform: scale(0.94);
+}
+
+/* Danger / stop recording variant */
+.er-studio-body .er-call-btn--stop {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #ffffff;
+    box-shadow: 0 0 24px rgba(239, 68, 68, 0.35);
+}
+
+.er-studio-body .er-call-btn--stop:hover {
+    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+    border-color: rgba(239, 68, 68, 0.8);
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 32px rgba(239, 68, 68, 0.55);
+}
+
+/* ---------- Pink Highlight Shutter Button ---------- */
+.er-studio-body .er-shutter-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 14px 0 6px;
+}
+
+.er-studio-body .er-shutter-btn {
+    width: 72px;
+    height: 72px;
+    min-width: 72px;
+    min-height: 72px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, var(--er-pink-highlight), var(--er-pink-highlight-hover));
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: var(--er-pink-shadow), inset 0 2px 4px rgba(255,255,255,0.3);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.er-studio-body .er-shutter-btn:focus-visible {
+    outline: 3px solid var(--er-pink-highlight);
+    outline-offset: 4px;
+}
+
+.er-studio-body .er-shutter-btn:hover {
+    transform: translateY(-3px) scale(1.06);
+    box-shadow: 0 0 40px rgba(255, 77, 148, 0.6), inset 0 2px 4px rgba(255,255,255,0.3);
+}
+
+.er-studio-body .er-shutter-btn:active {
+    transform: scale(0.92);
+    transition-duration: 0.1s;
+}
+
+/* Shutter recording pulse state */
+.er-studio-body .er-shutter-btn--recording {
+    animation: erShutterPulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes erShutterPulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 77, 148, 0.5); }
+    50% { box-shadow: 0 0 0 14px rgba(255, 77, 148, 0.18); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 77, 148, 0); }
+}
+
+.er-studio-body .er-shutter-ring {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 77, 148, 0.35);
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+}
+
+.er-studio-body .er-shutter-btn:active .er-shutter-ring {
+    opacity: 1;
+    transform: scale(0.85);
+}
+
+/* Shutter label */
+.er-studio-body .er-shutter-label {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--studio-muted);
+    text-align: center;
+    letter-spacing: 0.2px;
+}
+
+.er-studio-body .er-shutter-btn--recording ~ .er-shutter-label,
+.er-studio-body .er-shutter-btn.recording ~ .er-shutter-label {
+    color: var(--er-pink-highlight);
+    font-weight: 700;
+}
+
+/* ---------- Camera Viewport — Device Support & Safe Areas ---------- */
+.er-studio-body .camera-viewport-frame {
+    position: relative;
+    overflow: hidden;
+    background: #050403;
+    /* PWA safe-area support for notches / home indicators */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.er-studio-body .camera-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* ---------- Camera Device Verification Status ---------- */
+.er-studio-body .er-cam-verify {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: var(--studio-muted);
+    margin: 10px 0;
+    backdrop-filter: blur(8px);
+}
+
+.er-studio-body .er-cam-verify--ok {
+    border-color: rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.08);
+    color: #86efac;
+}
+
+.er-studio-body .er-cam-verify--denied {
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.08);
+    color: #fca5a5;
+}
+
+.er-studio-body .er-cam-verify--unsupported {
+    border-color: rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+    color: #fcd34d;
+}
+
+.er-studio-body .er-cam-verify .er-verify-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.9;
+    box-shadow: 0 0 8px currentColor;
+}
+
+.er-studio-body .er-cam-verify--ok .er-verify-dot { background: #22c55e; }
+.er-studio-body .er-cam-verify--denied .er-verify-dot { background: #ef4444; }
+.er-studio-body .er-cam-verify--unsupported .er-verify-dot { background: #f59e0b; }
+
+/* ---------- PWA Install Prompt ---------- */
+.er-studio-body .er-pwa-install-banner {
+    display: none; /* hidden by default, shown via JS when installable */
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--studio-surface-raised);
+    border: 1px solid var(--studio-line);
+    color: var(--studio-text);
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    margin: 12px 0;
+    animation: erPwaSlideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes erPwaSlideDown {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.er-studio-body .er-pwa-install-banner .er-pwa-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.er-studio-body .er-pwa-install-banner .er-pwa-text strong {
+    color: var(--studio-lava);
+}
+
+.er-studio-body .er-pwa-install-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--studio-line);
+    background: var(--studio-surface);
+    color: var(--studio-text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.er-studio-body .er-pwa-install-btn:hover {
+    background: #1f1812;
+    border-color: rgba(255,255,255,0.25);
+    transform: translateY(-1px);
+}
+
+/* ---------- Desktop Layout Action Controls ---------- */
+.er-studio-body .er-action-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0 0;
+}
+
+.er-studio-body .er-action-controls .er-call-btn {
+    width: auto;
+    min-width: 150px;
+}
+
+.er-studio-body .er-action-controls .er-shutter-wrap {
+    margin: 12px 0;
+}
+
+/* ---------- Mobile Layout Action Controls ---------- */
+@media (max-width: 768px) {
+    .er-studio-body .er-action-controls {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 0 0;
+    }
+
+    .er-studio-body .er-call-btn {
+        min-height: 46px;
+        padding: 0 14px;
+        font-size: 13px;
+        border-radius: 12px;
+        flex: 1 1 calc(50% - 8px);
+        min-width: 0;
+    }
+
+    .er-studio-body .er-shutter-btn {
+        width: 64px;
+        height: 64px;
+        min-width: 64px;
+        min-height: 64px;
+        font-size: 20px;
+    }
+
+    .er-studio-body .er-shutter-wrap {
+        margin: 10px 0 4px;
+    }
+
+    .er-studio-body .er-action-controls .er-call-btn {
+        width: auto;
+        min-width: 120px;
+        flex: 1 1 calc(50% - 8px);
+    }
+}
+
+@media (max-width: 480px) {
+    .er-studio-body .er-call-btn {
+        flex: 1 1 calc(50% - 6px);
+        min-height: 44px;
+        font-size: 12.5px;
+        padding: 0 12px;
+    }
+
+    .er-studio-body .er-shutter-btn {
+        width: 60px;
+        height: 60px;
+        min-width: 60px;
+        min-height: 60px;
+        font-size: 18px;
+    }
+}
+
+/* ---------- PWA Standalone Display Adjustments ---------- */
+@media all and (display-mode: standalone) {
+    .er-studio-body {
+        padding-top: env(safe-area-inset-top);
+        padding-right: env(safe-area-inset-right);
+        padding-bottom: env(safe-area-inset-bottom);
+        padding-left: env(safe-area-inset-left);
+    }
+
+    .er-studio-body .er-top-header,
+    .er-studio-body .er-main-content {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+
+    .er-studio-body .er-pwa-install-banner {
+        display: none; /* hide install prompt when already installed */
+    }
+}
+
+/* Show install banner when JS adds .er-pwa-install--show */
+.er-studio-body .er-pwa-install-banner.er-pwa-install--show {
+    display: flex;
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .er-studio-body .er-shutter-btn,
+    .er-studio-body .er-call-btn,
+    .er-studio-body .er-shutter-ring,
+    .er-studio-body .er-pwa-install-banner {
+        transition: none;
+        animation: none;
+        transform: none;
+    }
+    .er-studio-body .er-shutter-btn--recording {
+        box-shadow: var(--er-pink-shadow);
+    }
+}

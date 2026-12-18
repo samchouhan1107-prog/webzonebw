@@ -6164,6 +6164,168 @@ function initWebZoneERStudio() {
   setTimeout(updateLicenseChip, 2500);
 
   // ==========================================================
+  // CAMERA DEVICE SUPPORT VERIFICATION
+  // ==========================================================
+
+  function updateCameraVerify(status, message) {
+    const verify = document.getElementById("erCamVerify");
+    const dot = document.querySelector(".er-verify-dot");
+    const text = document.getElementById("erCamVerifyText");
+
+    if (!verify || !text) return;
+
+    verify.className = "er-cam-verify";
+    text.textContent = message;
+
+    if (status === "ok") {
+      verify.classList.add("er-cam-verify--ok");
+      if (dot) dot.style.background = "#22c55e";
+    } else if (status === "denied") {
+      verify.classList.add("er-cam-verify--denied");
+      if (dot) dot.style.background = "#ef4444";
+    } else if (status === "unsupported") {
+      verify.classList.add("er-cam-verify--unsupported");
+      if (dot) dot.style.background = "#f59e0b";
+    } else {
+      verify.classList.add("er-cam-verify--unsupported");
+      if (dot) dot.style.background = "#f59e0b";
+    }
+  }
+
+  async function verifyCameraSupport() {
+    const verify = document.getElementById("erCamVerify");
+    const text = document.getElementById("erCamVerifyText");
+    if (!verify) return;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      updateCameraVerify("unsupported", "Camera not supported in this browser");
+      return;
+    }
+
+    if (!window.isSecureContext &&
+        location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1" &&
+        location.hostname !== "::1") {
+      updateCameraVerify("denied", "Camera requires HTTPS or localhost");
+      return;
+    }
+
+    try {
+      const state = await navigator.mediaDevices.permissions.query({ name: "camera" });
+      if (state.state === "denied") {
+        updateCameraVerify("denied", "Camera permission blocked");
+      } else if (state.state === "granted") {
+        updateCameraVerify("ok", "Camera ready — tap Start Camera");
+      } else {
+        updateCameraVerify("unsupported", "Camera permission not yet granted");
+      }
+    } catch (e) {
+      // Permissions API not supported — try enumerateDevices as a soft check
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const hasVideo = devices.some(d => d.kind === "videoinput");
+        if (hasVideo) {
+          updateCameraVerify("unsupported", "Camera detected — tap Start Camera");
+        } else {
+          updateCameraVerify("unsupported", "No camera device found");
+        }
+      } catch (e2) {
+        updateCameraVerify("unsupported", "Camera support could not be verified");
+      }
+    }
+  }
+
+  verifyCameraSupport();
+
+  // ==========================================================
+  // PWA INSTALL PROMPT
+  // ==========================================================
+
+  let deferredInstallPrompt = null;
+  const pwaBanner = document.getElementById("erPwaInstallBanner");
+  const pwaInstallBtn = document.getElementById("erPwaInstallBtn");
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (pwaBanner && pwaInstallBtn) {
+      pwaBanner.classList.add("er-pwa-install--show");
+    }
+  });
+
+  if (pwaInstallBtn) {
+    pwaInstallBtn.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        if (pwaBanner) pwaBanner.style.display = "none";
+      }
+      deferredInstallPrompt = null;
+    });
+  }
+
+  // Hide install banner if already running as standalone PWA
+  if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+    if (pwaBanner) pwaBanner.style.display = "none";
+  }
+
+  // ==========================================================
+  // SHUTTER BUTTON — CAPTURE PHOTO
+  // ==========================================================
+
+  const shutterBtn = document.getElementById("shutterBtn");
+  const shutterLabel = document.getElementById("shutterLabel");
+
+  if (shutterBtn) {
+    shutterBtn.addEventListener("click", () => {
+      if (!mediaStream && !isDemoMode && studioMode !== "upload") {
+        startCamera();
+        return;
+      }
+      if (!canvas) return;
+
+      const ring = shutterBtn.querySelector(".er-shutter-ring");
+      if (ring) {
+        ring.style.transform = "scale(0)";
+        setTimeout(() => { ring.style.transform = ""; }, 300);
+      }
+
+      try {
+        const osc = new (window.AudioContext || window.webkitAudioContext)();
+        const o = osc.createOscillator();
+        const g = osc.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(900, osc.currentTime);
+        o.frequency.exponentialRampToValueAtTime(200, osc.currentTime + 0.08);
+        g.gain.setValueAtTime(0.3, osc.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, osc.currentTime + 0.08);
+        o.connect(g); g.connect(osc.destination);
+        o.start(); o.stop(osc.currentTime + 0.09);
+      } catch (e) {}
+
+      captureSnapshot(canvas, currentFilter);
+
+      if (shutterLabel) {
+        const old = shutterLabel.textContent;
+        shutterLabel.textContent = "Captured!";
+        setTimeout(() => { shutterLabel.textContent = old; }, 1400);
+      }
+    });
+  }
+
+  // Wire capturePhotoBtn to also trigger snapshot if not starting camera
+  const capBtn = document.getElementById("capturePhotoBtn");
+  if (capBtn) {
+    capBtn.addEventListener("click", (e) => {
+      if (mediaStream || isDemoMode || studioMode === "upload") {
+        e.preventDefault();
+        if (shutterBtn) shutterBtn.click();
+      }
+    });
+  }
+
+  // ==========================================================
   // AUDIO
   // ==========================================================
 
