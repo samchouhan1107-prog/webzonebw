@@ -1506,8 +1506,9 @@ body.light-mode .sidebar-close-btn:hover {
         padding: 20px 12px;
         font-size: 14px;
     }
-    .service-tile span:first-child {
-        font-size: 28px;
+    .service-tile-img {
+        width: 40px;
+        height: 40px;
     }
 }
 
