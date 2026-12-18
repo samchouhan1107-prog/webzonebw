@@ -70,7 +70,7 @@
 
     <url>
         <loc>https://webzonebw.in/blog.html</loc>
-        <lastmod>2026-11-01</lastmod>
+        <lastmod>2026-12-18</lastmod>
     </url>
 
 
@@ -90,14 +90,14 @@
 
     <url>
         <loc>https://webzonebw.in/privacy.html</loc>
-        <lastmod>2026-11-01</lastmod>
+        <lastmod>2026-12-18</lastmod>
     </url>
 
     <!-- Paid Services -->
 
     <url>
         <loc>https://webzonebw.in/paid-service.html</loc>
-        <lastmod>2026-12-15</lastmod>
+        <lastmod>2026-12-18</lastmod>
     </url>
 
     <!-- Privacy Center -->
@@ -112,7 +112,7 @@
 
     <url>
         <loc>https://webzonebw.in/cookie-policy.html</loc>
-        <lastmod>2026-11-01</lastmod>
+        <lastmod>2026-12-18</lastmod>
     </url>
 
 
@@ -120,7 +120,7 @@
 
     <url>
         <loc>https://webzonebw.in/terms.html</loc>
-        <lastmod>2026-11-01</lastmod>
+        <lastmod>2026-12-18</lastmod>
     </url>
 
 
@@ -243,6 +243,14 @@
     <url>
         <loc>https://webzonebw.in/articles/windows-network-troubleshooting/</loc>
         <lastmod>2026-12-01</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+    <!-- Router, Gateway & Traffic Management -->
+    <url>
+        <loc>https://webzonebw.in/articles/router-gateway-traffic-management.html</loc>
+        <lastmod>2026-12-18</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
