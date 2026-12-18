@@ -1569,8 +1569,6 @@ app.post("/api/newsletter/subscribe", (req, res) => {
  * CONTACT MESSAGE SUBMISSION
  * ============================================================ */
 
-const crypto = require("crypto");
-
 app.post("/api/contact/message", (req, res) => {
     try {
         const { name, email, subject, message, service } = req.body || {};
