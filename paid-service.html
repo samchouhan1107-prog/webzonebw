@@ -137,11 +137,45 @@
                         "@type": "Service",
                         "name": "Appointment and customer follow-up service",
                         "description": "Scheduled service appointments and post-service follow-up.",
-                        "provider": { "@id": "https://webzonebw.in/about.html#person" }
+                        "provider": { "@id": "https://webzonebw.in/about.html#person" },
+                        "offers": {
+                            "@type": "Offer",
+                            "name": "Paid service request",
+                            "description": "Request-based paid service. Quote provided before any work begins.",
+                            "priceCurrency": "INR",
+                            "price": "0.00",
+                            "availability": "https://schema.org/InStock",
+                            "seller": { "@id": "https://webzonebw.in/about.html#person" }
+                        }
                     }
                 }
             ]
         }
+    }
+    </script>
+
+    <!-- =====================================================
+         STRUCTURED DATA — BREADCRUMB
+         ===================================================== -->
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://webzonebw.in/index.html"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Paid Services",
+                "item": "https://webzonebw.in/paid-service.html"
+            }
+        ]
     }
     </script>
 

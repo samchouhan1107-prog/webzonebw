@@ -2878,3 +2878,1936 @@ function initWebZoneERStudio() {
     applyEnv: applyEffectEnvironment,
     resetEnv: teardownStudioEnvironment
   };
+
+  // ==========================================================
+  // STUDIO CONTROL WIRING (Effect / Animation / Strength /
+  // Background / Reset) — strength drives REAL rendering.
+  // ==========================================================
+
+  erLoadStudioState();
+  isFaceTrackingEnabled = studioState.faceTrackingEnabled;
+  isStudioLightEnabled = studioState.studioLightEnabled;
+  isAutoHdEnabled = studioState.autoHdEnabled;
+  isDenoiseEnabled = studioState.denoiseEnabled;
+  isFacingUser = studioState.cameraFacingUser;
+  erSyncCameraFacingLabel();
+  [
+    [autoHdBtn, isAutoHdEnabled],
+    [autoHdBtnFloating, isAutoHdEnabled],
+    [denoiseBtn, isDenoiseEnabled],
+    [studioLightBtn, isStudioLightEnabled],
+    [studioLightBtnFloating, isStudioLightEnabled],
+  ].forEach(([button, enabled]) => {
+    if (button) button.classList.toggle("active", enabled);
+  });
+  if (studioState.selectedFilter && studioState.selectedFilter !== "cartoon") {
+    setTimeout(() => {
+      const savedConfig = allFilterConfigs.find(
+        (config) => config.id === studioState.selectedFilter,
+      );
+      if (!savedConfig) {
+        studioState.selectedFilter = "cartoon";
+        erSaveStudioState();
+        return;
+      }
+
+      const restoreFilter = () => selectFilter(savedConfig.id);
+      if (savedConfig.isPremium) {
+        isFeatureAvailable(savedConfig.id).then((available) => {
+          if (available) restoreFilter();
+        });
+      } else {
+        restoreFilter();
+      }
+    }, 0);
+  }
+
+  function erSyncStudioControlsUI() {
+    const tE = document.getElementById("erToggleEffect");
+    const tA = document.getElementById("erToggleAnimation");
+    const tB = document.getElementById("erToggleBackground");
+    const sR = document.getElementById("erStrengthRange");
+    const sL = document.getElementById("erStrengthValue");
+    if (tE) tE.checked = studioState.effectEnabled;
+    if (tA) tA.checked = studioState.animationEnabled;
+    if (tB) tB.checked = studioState.backgroundEnabled;
+    if (sR) sR.value = Math.round(studioState.strength * 100);
+    if (sL) sL.textContent = Math.round(studioState.strength * 100) + "%";
+  }
+
+  function erBindStudioControls() {
+    const tE = document.getElementById("erToggleEffect");
+    const tA = document.getElementById("erToggleAnimation");
+    const tB = document.getElementById("erToggleBackground");
+    const sR = document.getElementById("erStrengthRange");
+    const rB = document.getElementById("erResetStudioBtn");
+
+    if (tE && tE.dataset.erBound !== "1") {
+      tE.dataset.erBound = "1";
+      tE.addEventListener("change", () => {
+        studioState.effectEnabled = tE.checked;
+        erSaveStudioState();
+        showSwipeToast(tE.checked ? "✨" : "⛔", tE.checked ? "Effect ON" : "Effect OFF");
+      });
+    }
+    if (tA && tA.dataset.erBound !== "1") {
+      tA.dataset.erBound = "1";
+      tA.addEventListener("change", () => {
+        studioState.animationEnabled = tA.checked;
+        erSaveStudioState();
+        showSwipeToast(tA.checked ? "🎬" : "⏸", tA.checked ? "Animation ON" : "Animation Frozen");
+      });
+    }
+    if (tB && tB.dataset.erBound !== "1") {
+      tB.dataset.erBound = "1";
+      tB.addEventListener("change", () => {
+        studioState.backgroundEnabled = tB.checked;
+        if (!tB.checked) teardownStudioEnvironment(); // clean removal, no fog/frame leftovers
+        erSaveStudioState();
+        showSwipeToast(tB.checked ? "🌍" : "🚫", tB.checked ? "Environment ON" : "Environment OFF");
+      });
+    }
+    if (sR && sR.dataset.erBound !== "1") {
+      sR.dataset.erBound = "1";
+      sR.addEventListener("input", () => {
+        erSetStrength(sR.value / 100);
+        erSyncStudioControlsUI();
+      });
+    }
+    if (rB && rB.dataset.erBound !== "1") {
+      rB.dataset.erBound = "1";
+      rB.addEventListener("click", () => {
+        studioState = {
+          ...studioState,
+          effectEnabled: true,
+          animationEnabled: true,
+          backgroundEnabled: true,
+          strength: 1.0,
+          selectedFilter: "cartoon"
+        };
+        erSaveStudioState();
+        teardownStudioEnvironment();
+        selectFilter("cartoon");
+        erSyncStudioControlsUI();
+        showSwipeToast("♻️", "Studio Reset");
+      });
+    }
+
+    erSyncStudioControlsUI();
+  }
+
+  window.WEBZONEBW_ER_UTIL.onReady(erBindStudioControls);
+  setTimeout(erBindStudioControls, 600); // late-mounted safety
+
+  /*
+   * IMPORTANT:
+   * snapLensTrack was already declared near the top of this
+   * function. Do NOT redeclare it here.
+   */
+
+  const smartStatusIcon = document.getElementById("smartStatusIcon");
+
+  const smartStatusText = document.getElementById("smartStatusText");
+
+  const smartInventoryBadge = document.getElementById("smartInventoryBadge");
+
+  const faceChipDot = document.getElementById("faceChipDot");
+
+  const faceChipStatus = document.getElementById("faceChipStatus");
+
+  const faceProximityMetric = document.getElementById("faceProximityMetric");
+
+  const faceLightingMetric = document.getElementById("faceLightingMetric");
+
+  const touchTargetCrosshair = document.getElementById("touchTargetCrosshair");
+
+  // Dynamic Filter Inventory Manager
+  // based on Face Detection & Active Category
+  function getCuratedFilterConfigs() {
+    const visibleIds = new Set(
+      Array.from(document.querySelectorAll("#effectsCardGrid .effect-card"),
+        (card) => card.dataset.filter),
+    );
+    return allFilterConfigs.filter((filter) => visibleIds.has(filter.id));
+  }
+
+  function getActiveInventoryFilters() {
+    const curatedFilters = getCuratedFilterConfigs();
+    if (activeSmartCategory === "face") {
+      return curatedFilters.filter((f) => f.category === "face");
+    }
+
+    if (activeSmartCategory === "scene") {
+      return curatedFilters.filter((f) => f.category === "scene");
+    }
+
+    if (activeSmartCategory !== "smart" && activeSmartCategory !== "all") {
+      const byCat = curatedFilters.filter(
+        (f) => f.category === activeSmartCategory,
+      );
+
+      if (byCat.length > 0) {
+        return byCat;
+      }
+    }
+
+    if (activeSmartCategory === "all") {
+      return curatedFilters;
+    }
+
+    // "smart" category:
+    // Auto-prioritize based on real-time face detection
+    if (isFaceDetected) {
+      const faceFilters = curatedFilters.filter((f) => f.category === "face");
+
+      const otherFilters = curatedFilters.filter(
+        (f) => f.category !== "face",
+      );
+
+      return [...faceFilters, ...otherFilters];
+    } else {
+      const sceneFilters = curatedFilters.filter(
+        (f) => f.category === "scene" || f.category === "magazine",
+      );
+
+      const otherFilters = curatedFilters.filter(
+        (f) => f.category !== "scene" && f.category !== "magazine",
+      );
+
+      return [...sceneFilters, ...otherFilters];
+    }
+  }
+
+  // Render / Update Snapchat Circular Lens Carousel Dynamically
+  function renderSmartLensTrack() {
+    if (!snapLensTrack) return;
+
+    const currentList = getActiveInventoryFilters();
+
+    /* UI/UX AUDIT FIX —
+     * The dock previously showed only 7 lenses and pushed the rest
+     * behind the "More" panel, forcing users through 3+ taps to reach
+     * scene filters like Retro 90s. The dock is a horizontal scroller,
+     * so show ALL category lenses in one tappable strip. One tap from
+     * the camera now applies any lens — no panel detour. */
+    const visibleLenses = currentList.slice();
+
+    // Make sure currentFilter is included
+    if (!visibleLenses.some((f) => f.id === currentFilter)) {
+      const currentCfg = getCuratedFilterConfigs().find((f) => f.id === currentFilter);
+
+      if (currentCfg) {
+        visibleLenses.unshift(currentCfg);
+      }
+    }
+
+    snapLensTrack.innerHTML = "";
+
+    visibleLenses.forEach((config) => {
+      const btn = document.createElement("button");
+
+      btn.type = "button";
+
+      btn.className = `er-lens-bubble ${
+        config.id === currentFilter ? "active" : ""
+      }`;
+
+      btn.dataset.filter = config.id;
+
+      btn.title = `${config.name} (${config.category.toUpperCase()}${
+        config.isPremium && !isUserPremium() ? " • Premium 🔒" : ""
+      })`;
+
+      const circle = document.createElement("div");
+
+      circle.className = `lens-bubble-circle ${
+        config.id === currentFilter ? "active-glow" : ""
+      }`;
+
+      circle.textContent = config.icon;
+
+      if (config.isPremium && !isUserPremium()) {
+        circle.classList.add("premium-locked");
+      }
+
+      const label = document.createElement("span");
+
+      label.className = "lens-bubble-label";
+
+      label.textContent = config.name.split(" ")[0];
+
+      btn.appendChild(circle);
+      btn.appendChild(label);
+
+      btn.addEventListener("click", () => {
+        selectFilter(config.id);
+      });
+
+      snapLensTrack.appendChild(btn);
+    });
+
+    /* UI/UX AUDIT — the "More" bubble stays as a search entry point,
+       but every lens itself is now directly in the dock, so it is no
+       longer the only way to reach scene/pose filters. */
+    const moreBtn = document.createElement("button");
+
+    moreBtn.type = "button";
+
+    moreBtn.className = "er-lens-bubble more-lens-btn";
+
+    moreBtn.id = "openAllEffectsBtn";
+
+    moreBtn.title = "Search all effects";
+
+    moreBtn.innerHTML = `
+            <div class="lens-bubble-circle">🔍</div>
+            <span class="lens-bubble-label">Search</span>
+        `;
+
+    moreBtn.addEventListener("click", () => {
+      const effectsPanel = document.getElementById("effectsPanel");
+
+      if (effectsPanel) {
+        effectsPanel.classList.add("open");
+      }
+    });
+
+    snapLensTrack.appendChild(moreBtn);
+  }
+
+  // Update Telemetry & Status Badges
+  function updateSmartInventoryUI() {
+    const inventory = getActiveInventoryFilters();
+
+    const curatedFilters = getCuratedFilterConfigs();
+    const faceCount = curatedFilters.filter(
+      (f) => f.category === "face",
+    ).length;
+
+    const sceneCount = curatedFilters.filter(
+      (f) => f.category === "scene",
+    ).length;
+
+    if (smartStatusText && smartStatusIcon) {
+      if (isTouchLocked) {
+        smartStatusIcon.textContent = "🎯";
+
+        smartStatusText.textContent = "Touch-Locked AR Active";
+      } else if (isFaceDetected) {
+        smartStatusIcon.textContent = "👤";
+
+        smartStatusText.textContent = detectionMethod === "native"
+          ? "Smart Face ER: Face detected"
+          : "Smart Face ER: Face estimate";
+      } else {
+        smartStatusIcon.textContent = "🌍";
+
+        smartStatusText.textContent = "Smart Scene Shaders: Active";
+      }
+    }
+
+    if (smartInventoryBadge) {
+      if (
+        activeSmartCategory === "face" ||
+        (activeSmartCategory === "smart" && isFaceDetected)
+      ) {
+        smartInventoryBadge.textContent = `👤 ${faceCount} Face ER Lenses Ready`;
+
+        smartInventoryBadge.classList.remove("scene-mode");
+      } else if (
+        activeSmartCategory === "scene" ||
+        activeSmartCategory === "magazine"
+      ) {
+        smartInventoryBadge.textContent = `🌍 ${sceneCount} Scene Shaders Active`;
+
+        smartInventoryBadge.classList.add("scene-mode");
+      } else {
+        smartInventoryBadge.textContent = `✨ ${inventory.length} Effects Available`;
+
+        smartInventoryBadge.classList.remove("scene-mode");
+      }
+    }
+
+    // Mobile Telemetry Top Bar
+    if (faceChipDot && faceChipStatus) {
+      faceChipDot.className = "face-chip-dot";
+
+      if (isTouchLocked) {
+        faceChipDot.classList.add("touch-locked");
+
+        faceChipStatus.textContent = "🎯 Touch Lock Anchored";
+      } else if (!isFaceTrackingEnabled) {
+        faceChipDot.classList.add("idle");
+
+        faceChipStatus.textContent = "Face Tracking Off";
+      } else if (isFaceDetected) {
+        faceChipDot.classList.add("locked");
+
+        faceChipStatus.textContent = detectionMethod === "native"
+          ? "👤 Face Detected"
+          : "👤 Face Estimate";
+      } else if (!mediaStream && !isDemoMode && studioMode !== "upload") {
+        faceChipDot.classList.add("idle");
+
+        faceChipStatus.textContent = "Camera Off";
+      } else if (isDemoMode) {
+        faceChipDot.classList.add("idle");
+
+        faceChipStatus.textContent = "Preview Mode · No live face data";
+      } else {
+        faceChipDot.classList.add("scanning");
+
+        faceChipStatus.textContent = "👤 Auto-Scanning Face...";
+      }
+    }
+
+    if (faceProximityMetric) {
+      if (!mediaStream && !isDemoMode) {
+        faceProximityMetric.textContent = "🎯 Face Engine Idle";
+      } else if (currentProximity === "close") {
+        faceProximityMetric.textContent = "📐 Move Back";
+      } else if (currentProximity === "far") {
+        faceProximityMetric.textContent = "🔍 Step Closer";
+      } else {
+        faceProximityMetric.textContent = "🎯 Optimal Range";
+      }
+    }
+
+    if (faceLightingMetric) {
+      if (!mediaStream && !isDemoMode) {
+        faceLightingMetric.textContent = "⚡ Light Check Off";
+      } else if (currentLighting === "low") {
+        faceLightingMetric.textContent = "🌙 Low Light";
+      } else if (currentLighting === "bright") {
+        faceLightingMetric.textContent = "☀️ High Lumens";
+      } else {
+        faceLightingMetric.textContent = "⚡ Studio Light";
+      }
+    }
+  }
+
+  let toastTimeout = null;
+
+  function showSwipeToast(icon, title) {
+    if (!canvasSwipeToast) return;
+
+    if (canvasSwipeIcon) {
+      canvasSwipeIcon.textContent = icon;
+    }
+
+    if (canvasSwipeText) {
+      canvasSwipeText.textContent = title;
+    }
+
+    canvasSwipeToast.classList.add("visible");
+
+    if (toastTimeout) {
+      clearTimeout(toastTimeout);
+    }
+
+    toastTimeout = setTimeout(() => {
+      canvasSwipeToast.classList.remove("visible");
+    }, 1200);
+  }
+
+  function isUserPremium() {
+    /*
+     * Premium access can come from:
+     * 1. A verified WebZoneBW ER Studio license ($5.99 USD purchase verified server-side)
+     * 2. Halloween promotional access (server-validated temporary access)
+     * No localStorage shortcuts can unlock premium lenses.
+     */
+    if (
+      window.WEBZONEBW_LICENSE &&
+      typeof window.WEBZONEBW_LICENSE.hasActiveLicense === "function"
+    ) {
+      return window.WEBZONEBW_LICENSE.hasActiveLicense();
+    }
+
+    return false;
+  }
+
+  async function isFeatureAvailable(featureId) {
+    /*
+     * Check if a feature is available through:
+     * 1. Paid license
+     * 2. Promotional access (Halloween promotion)
+     * 3. 24-hour FaceFilter entitlement
+     */
+    // Check 24-hour entitlement first
+    const has24HourAccess = await checkFaceFilterAccess(featureId);
+    if (has24HourAccess) {
+      return true;
+    }
+
+    if (
+      window.WEBZONEBW_LICENSE &&
+      typeof window.WEBZONEBW_LICENSE.isPromoFeatureAvailable === "function"
+    ) {
+      // Check promotional access first
+      if (window.WEBZONEBW_LICENSE.isPromoFeatureAvailable(featureId)) {
+        return true;
+      }
+    }
+
+    // Fall back to regular premium check
+    return isUserPremium();
+  }
+
+  // Initialize user session
+  async function initializeUserSession() {
+    try {
+      // Check if we already have a session
+      const response = await webzonebwApiFetch("/api/session");
+      if (response.ok) {
+        const session = await response.json();
+        if (session.success) {
+          if (session.sessionId) {
+            sessionStorage.setItem(WEBZONEBW_SESSION_KEY, session.sessionId);
+          }
+          return session;
+        }
+      }
+
+      // Create new session
+      const userEmail = "demo@example.com"; // Default demo user
+      const loginResponse = await webzonebwApiFetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: userEmail })
+      });
+
+      if (loginResponse.ok) {
+        const session = await loginResponse.json();
+        if (session.sessionId) {
+          sessionStorage.setItem(WEBZONEBW_SESSION_KEY, session.sessionId);
+        }
+        return session;
+      }
+    } catch (error) {
+      console.error("[WEBZONEBW] Session initialization failed:", error);
+      return null;
+    }
+  }
+
+  // Direct PayPal checkout for FaceFilter purchases
+  async function launchFaceFilterPayPalCheckout(filterId, purchaseId, paypalOrderId) {
+    try {
+      // Get PayPal client ID
+      const clientResponse = await webzonebwApiFetch("/api/paypal/client-id");
+      if (!clientResponse.ok) {
+        throw new Error("PayPal client ID not available");
+      }
+
+      const clientData = await clientResponse.json();
+      const clientId = clientData.clientId;
+
+      // Load PayPal SDK
+      if (!window.paypal) {
+        const script = document.createElement('script');
+        script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=${clientData.currency}`;
+        script.async = true;
+        script.onload = () => initializeFaceFilterPayPal(clientId, filterId, purchaseId, paypalOrderId);
+        document.head.appendChild(script);
+      } else {
+        initializeFaceFilterPayPal(clientId, filterId, purchaseId, paypalOrderId);
+      }
+    } catch (error) {
+      console.error("[WEBZONEBW] PayPal checkout initialization failed:", error);
+      showSwipeToast("❌", "Failed to initialize PayPal checkout");
+    }
+  }
+
+  // Initialize PayPal buttons for FaceFilter purchase
+  function initializeFaceFilterPayPal(clientId, filterId, purchaseId, paypalOrderId) {
+    if (!window.paypal || !window.paypal.Buttons) {
+      console.error("[WEBZONEBW] PayPal SDK not loaded");
+      showSwipeToast("❌", "PayPal checkout unavailable");
+      return;
+    }
+
+    // Create PayPal buttons
+    const paypalContainer = document.createElement('div');
+    paypalContainer.id = 'facefilter-paypal-container';
+    paypalContainer.style.position = 'fixed';
+    paypalContainer.style.top = '0';
+    paypalContainer.style.left = '0';
+    paypalContainer.style.width = '100%';
+    paypalContainer.style.height = '100%';
+    paypalContainer.style.backgroundColor = 'rgba(0,0,0,0.8)';
+    paypalContainer.style.zIndex = '9999';
+    paypalContainer.style.display = 'flex';
+    paypalContainer.style.alignItems = 'center';
+    paypalContainer.style.justifyContent = 'center';
+
+    paypalContainer.innerHTML = `
+      <div style="background: white; border-radius: 12px; padding: 24px; max-width: 500px; width: 90%;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h3 style="margin: 0 0 8px 0;">Complete Your Purchase</h3>
+          <p style="color: #6b7280; margin: 0;">24-hour access to ${getFilterDisplayName(filterId)}</p>
+        </div>
+        <div id="paypal-buttons-container"></div>
+        <div style="text-align: center; margin-top: 16px;">
+          <button id="cancel-paypal-btn" style="background: #6b7280; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(paypalContainer);
+
+    // Cancel button handler
+    paypalContainer.querySelector('#cancel-paypal-btn').addEventListener('click', () => {
+      paypalContainer.remove();
+      showSwipeToast("❌", "Payment cancelled");
+    });
+
+    // Create PayPal buttons
+    window.paypal.Buttons({
+      style: {
+        layout: 'vertical',
+        color: 'gold',
+        shape: 'pill',
+        height: 50,
+        label: 'pay',
+        tagline: false
+      },
+
+      createOrder: function() {
+        console.log(`[WEBZONEBW] Creating PayPal order for FaceFilter purchase: ${purchaseId}`);
+        return paypalOrderId;
+      },
+
+      onApprove: function(data) {
+        console.log(`[WEBZONEBW] PayPal approved: ${data.orderID}`);
+
+        // Show processing state
+        paypalContainer.querySelector('#paypal-buttons-container').innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <div style="width: 50px; height: 50px; border: 3px solid #3b82f6; border-top: 3px solid transparent; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 16px;"></div>
+            <p style="margin: 0; color: #6b7280;">Processing payment...</p>
+          </div>
+        `;
+
+        // Capture the payment
+        webzonebwApiFetch("/api/paypal/capture", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: data.orderID,
+            email: window.currentFaceFilterPurchase?.userEmail || "user@example.com"
+          })
+        })
+        .then(response => response.json())
+        .then(result => {
+          if (result.success && result.status === "COMPLETED") {
+            // Payment successful - wait for webhook to process
+            paypalContainer.querySelector('#paypal-buttons-container').innerHTML = `
+              <div style="text-align: center; padding: 20px;">
+                <div style="font-size: 48px; margin-bottom: 16px;">✅</div>
+                <p style="margin: 0; color: #10b981; font-weight: 600;">Payment Successful!</p>
+                <p style="margin: 8px 0 0 0; color: #6b7280; font-size: 14px;">Activating your 24-hour access...</p>
+              </div>
+            `;
+
+            // Wait for webhook to process and refresh FaceFilter state
+            setTimeout(() => {
+              refreshFaceFilterAccess();
+              paypalContainer.remove();
+              showSwipeToast("✅", "24-hour access activated!");
+            }, 3000);
+          } else {
+            throw new Error(result.error || "Payment verification failed");
+          }
+        })
+        .catch(error => {
+          console.error("[WEBZONEBW] Payment capture failed:", error);
+          paypalContainer.querySelector('#paypal-buttons-container').innerHTML = `
+            <div style="text-align: center; padding: 20px;">
+              <div style="font-size: 48px; margin-bottom: 16px;">❌</div>
+              <p style="margin: 0; color: #ef4444; font-weight: 600;">Payment Failed</p>
+              <p id="paypal-payment-error" style="margin: 8px 0 0 0; color: #6b7280; font-size: 14px;"></p>
+            </div>
+          `;
+          paypalContainer.querySelector("#paypal-payment-error").textContent =
+            (error && error.message) || "Payment could not be verified. Please try again.";
+        });
+      },
+
+      onCancel: function() {
+        console.log("[WEBZONEBW] PayPal payment cancelled");
+        paypalContainer.remove();
+        showSwipeToast("❌", "Payment cancelled");
+      },
+
+      onError: function(err) {
+        console.error("[WEBZONEBW] PayPal error:", err);
+        paypalContainer.remove();
+        showSwipeToast("❌", "Payment error occurred");
+      }
+
+    }).render('#paypal-buttons-container');
+  }
+
+  // Refresh FaceFilter access after payment
+  async function refreshFaceFilterAccess() {
+    try {
+      const purchaseInfo = window.currentFaceFilterPurchase;
+      if (purchaseInfo) {
+        const response = await webzonebwApiFetch("/api/facefilter/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userEmail: purchaseInfo.userEmail,
+            userId: purchaseInfo.userId
+          })
+        });
+
+        const data = await response.json();
+        if (data.success && data.entitlements.length > 0) {
+          // Trigger FaceFilter UI update
+          if (typeof window.updateFaceFilterUI === "function") {
+            window.updateFaceFilterUI();
+          }
+        }
+      }
+    } catch (error) {
+      console.warn("[WEBZONEBW] FaceFilter refresh failed:", error);
+    }
+  }
+
+  async function checkFaceFilterAccess(filterId) {
+    try {
+      // Initialize session if needed
+      let session = null;
+      try {
+        const sessionResponse = await webzonebwApiFetch("/api/session");
+        if (sessionResponse.ok) {
+          session = await sessionResponse.json();
+        }
+      } catch (e) {
+        // Session check failed, will create new one
+      }
+
+      if (!session) {
+        session = await initializeUserSession();
+      }
+
+      let userId = null;
+      let userEmail = null;
+
+      if (session && session.success) {
+        userId = session.userId;
+        userEmail = session.userEmail;
+      } else {
+        return false;
+      }
+
+      const response = await webzonebwApiFetch("/api/facefilter/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filterId: filterId,
+          userId: userId,
+          userEmail: userEmail
+        })
+      });
+
+      const data = await response.json();
+      return data.success && data.hasAccess;
+    } catch (error) {
+      console.error("[WEBZONEBW FACEFILTER] Access check failed:", error);
+      return false;
+    }
+  }
+
+  async function selectFilter(filterName, direction = "none") {
+    const config = allFilterConfigs.find((c) => c.id === filterName) || {
+      id: filterName,
+      name: filterName.toUpperCase(),
+      icon: "✨",
+      category: "scene",
+    };
+
+    // Check if feature is available (paid license OR promotional access)
+    if (config.isPremium && !(await isFeatureAvailable(filterName))) {
+      // Check if this is a 24-hour offer filter
+      const is24HourFilter = ['halo', 'witch-ritual', 'haunted-forest', 'vr-cyberdeck', 'vr-mansion', 'pumpkin-pose'].includes(filterName);
+
+      if (is24HourFilter) {
+        // Show 24-hour offer modal
+        await show24HourOfferModal(filterName, config);
+        return;
+      } else if (window.WEBZONEBW_LICENSE && window.WEBZONEBW_LICENSE.hasPromoAccess()) {
+        // User has promo access but this specific feature isn't included
+        showSwipeToast("🎃", "Feature not in Halloween pack");
+      } else {
+        // User doesn't have any access - show checkout
+        showSwipeToast("🔒", "Premium License Required!");
+
+        // Remember which lens the user wanted so it can be unlocked and
+        // applied automatically as soon as the checkout succeeds.
+        pendingLensUnlockRequest = filterName;
+
+        if (
+          window.WEBZONEBW_LICENSE &&
+          typeof window.WEBZONEBW_LICENSE.openCheckout === "function"
+        ) {
+          window.WEBZONEBW_LICENSE.openCheckout();
+        }
+      }
+
+      return;
+    }
+
+    // Access granted (or already had it) - clear any pending unlock request
+    // for this lens so the checkout-success listener doesn't re-trigger it.
+    if (pendingLensUnlockRequest === filterName) {
+      pendingLensUnlockRequest = null;
+    }
+
+    currentFilter = filterName;
+    studioState.selectedFilter = filterName;
+    erSaveStudioState();
+
+    /* SMART ENVIRONMENT SWITCH —
+     * stop previous env → teardown leftovers → load the new
+     * environment metadata → initialize its atmosphere/frame.
+     * Zombie → Witch removes ALL zombie fog/particles/frames. */
+    applyEffectEnvironment(filterName);
+
+    // Update active pill text
+    if (slideActivePill) {
+      slideActivePill.textContent = `${config.icon} ${config.name}`;
+    }
+
+    // Show floating on-screen feedback
+    if (direction === "left") {
+      showSwipeToast("👉", `${config.icon} ${config.name}`);
+    } else if (direction === "right") {
+      showSwipeToast("👈", `${config.icon} ${config.name}`);
+    } else {
+      showSwipeToast(config.icon, config.name);
+    }
+
+    // Update active class on quick WebZoneBW button
+    if (quickWebzoneBtn) {
+      if (filterName === "webzonebw") {
+        quickWebzoneBtn.style.boxShadow = "0 0 20px rgba(56, 189, 248, 0.7)";
+      } else {
+        quickWebzoneBtn.style.boxShadow = "";
+      }
+    }
+
+    // Sync circular lens tray active state
+    const bubbles = document.querySelectorAll(".er-lens-bubble");
+    const scrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+
+    bubbles.forEach((bubble) => {
+      if (bubble.dataset.filter === filterName) {
+        bubble.classList.add("active");
+
+        const circle = bubble.querySelector(".lens-bubble-circle");
+
+        if (circle) {
+          circle.classList.add("active-glow");
+        }
+
+        if (!isElementInViewport(bubble)) {
+          bubble.scrollIntoView({
+            behavior: scrollBehavior,
+            block: "nearest",
+            inline: "center",
+          });
+        }
+      } else {
+        bubble.classList.remove("active");
+
+        const circle = bubble.querySelector(".lens-bubble-circle");
+
+        if (circle) {
+          circle.classList.remove("active-glow");
+        }
+      }
+    });
+
+    // Sync Right Drawer / Panel effect cards
+    const effectCards = document.querySelectorAll(".effect-card");
+
+    effectCards.forEach((card) => {
+      const isSelected = card.dataset.filter === filterName;
+      card.setAttribute("aria-pressed", String(isSelected));
+      if (isSelected) {
+        card.classList.add("active");
+
+        if (
+          !document.body.classList.contains("er-camera-focus-mode") &&
+          !isElementInViewport(card)
+        ) {
+          card.scrollIntoView({
+            behavior: scrollBehavior,
+            block: "nearest",
+            inline: "nearest",
+          });
+        }
+      } else {
+        card.classList.remove("active");
+      }
+    });
+
+    // Hide magazine cover if not a magazine filter
+    const isMag = ["time", "wired", "forbes", "vogue", "cyber"].includes(
+      filterName,
+    );
+
+    if (isMag) {
+      activeMagazine = filterName;
+
+      if (magPanel) {
+        magPanel.classList.add("show");
+      }
+
+      magItemBtns.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mag === filterName);
+      });
+    } else {
+      activeMagazine = "none";
+
+      if (magPanel && currentFilter !== "magazine") {
+        magPanel.classList.remove("show");
+      }
+    }
+
+    setHighlightStep(7);
+  }
+
+  window.WEBZONEBW_ER = window.WEBZONEBW_ER || {};
+  window.WEBZONEBW_ER.applyFilter = selectFilter;
+
+  function slideNext() {
+    const inventory = getActiveInventoryFilters();
+
+    const currIdx = inventory.findIndex((f) => f.id === currentFilter);
+
+    const nextIdx = (currIdx + 1 + inventory.length) % inventory.length;
+
+    selectFilter(inventory[nextIdx].id, "left");
+  }
+
+  function slidePrev() {
+    const inventory = getActiveInventoryFilters();
+
+    const currIdx = inventory.findIndex((f) => f.id === currentFilter);
+
+    const prevIdx = (currIdx - 1 + inventory.length) % inventory.length;
+
+    selectFilter(inventory[prevIdx].id, "right");
+  }
+
+  // Quick WebZoneBW signature button
+  if (quickWebzoneBtn) {
+    quickWebzoneBtn.addEventListener("click", () => {
+      selectFilter("webzonebw");
+    });
+  }
+  // ==========================================================
+  // HIDDEN EFFECTS DRAWER / MOBILE CONTROLS
+  // ==========================================================
+
+  if (toggleDrawerBtn && effectsHiddenDrawer) {
+    toggleDrawerBtn.addEventListener("click", () => {
+      const isCollapsed = effectsHiddenDrawer.classList.contains("collapsed");
+
+      if (isCollapsed) {
+        effectsHiddenDrawer.classList.remove("collapsed");
+        toggleDrawerBtn.classList.add("open");
+        toggleDrawerBtn.setAttribute("aria-expanded", "true");
+
+        if (drawerArrowIcon) {
+          drawerArrowIcon.textContent = "▲";
+        }
+      } else {
+        effectsHiddenDrawer.classList.add("collapsed");
+        toggleDrawerBtn.classList.remove("open");
+        toggleDrawerBtn.setAttribute("aria-expanded", "false");
+
+        if (drawerArrowIcon) {
+          drawerArrowIcon.textContent = "▼";
+        }
+      }
+    });
+  }
+
+  // ==========================================================
+  // 24-HOUR OFFER MODAL
+  // ==========================================================
+
+  async function show24HourOfferModal(filterId, filterConfig) {
+    return new Promise((resolve) => {
+      const renderModal = (offerData) => {
+        // Fallback prices must match the server-side FACEFILTER_CONFIG in paypal-routes.js
+        const FACEFILTER_FALLBACK_OFFERS = {
+          'halo': { price: 1.99, duration: 24 },
+          'witch-ritual': { price: 2.99, duration: 24 },
+          'haunted-forest': { price: 3.99, duration: 24 },
+          'vr-cyberdeck': { price: 4.99, duration: 24 },
+          'vr-mansion': { price: 5.99, duration: 24 },
+          'pumpkin-pose': { price: 1.99, duration: 24 }
+        };
+        const fallback = FACEFILTER_FALLBACK_OFFERS[filterId] || { price: 1.99, duration: 24 };
+        const offer = (offerData && offerData.offer) || fallback;
+        const refundPolicy = (offerData && offerData.refundPolicy) || "24-hour passes activate immediately upon completion.";
+        const parsedPrice = Number(offer.price);
+        const priceLabel = Number.isFinite(parsedPrice) && parsedPrice >= 0
+          ? parsedPrice.toFixed(2)
+          : fallback.price.toFixed(2);
+        const parsedDuration = Number(offer.duration);
+        const durationLabel = Number.isFinite(parsedDuration) && parsedDuration > 0
+          ? `${parsedDuration} hours`
+          : "24 hours";
+
+        // Create streamlined modal for direct purchase or instant license/promo activation
+        const modal = document.createElement("div");
+        modal.id = "facefilterOfferModal";
+        modal.className = "er-modal-backdrop";
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-labelledby", "offer-title");
+        modal.setAttribute("aria-modal", "true");
+
+        modal.innerHTML = `
+          <div class="er-modal-card">
+            <div class="er-modal-header">
+              <div id="offer-title">
+                ${getFilterDisplayName(filterId)} — ${durationLabel} Access
+              </div>
+              <div style="color:#ef4444;font-size:11px;margin-top:4px;">${refundPolicy}</div>
+            </div>
+            <div class="er-modal-body">
+              <div class="offer-price">$${priceLabel} once</div>
+              <button id="offer-pay-btn" class="offer-pay-btn">Buy Now</button>
+              <button id="offer-license-btn" class="offer-license-btn">Unlock All (Premium)</button>
+            </div>
+            <div class="er-modal-footer">
+              <button id="offer-cancel-btn">Cancel</button>
+            </div>
+          </div>
+        `;
+
+        // Wire buttons
+        const payBtn = modal.querySelector("#offer-pay-btn");
+        const licenseBtn = modal.querySelector("#offer-license-btn");
+        const cancelBtn = modal.querySelector("#offer-cancel-btn");
+
+        if (payBtn) {
+          payBtn.addEventListener("click", () => {
+            // Launch PayPal checkout for this 24-hour pass
+            launchFaceFilterPayPalCheckout(filterId, "pf_" + Date.now(), "order_" + Date.now());
+            modal.remove();
+            resolve(false);
+          });
+        }
+        if (licenseBtn) {
+          licenseBtn.addEventListener("click", () => {
+            if (window.WEBZONEBW_LICENSE && typeof window.WEBZONEBW_LICENSE.openCheckout === "function") {
+              window.WEBZONEBW_LICENSE.openCheckout();
+            }
+            modal.remove();
+            resolve(false);
+          });
+        }
+        if (cancelBtn) {
+          cancelBtn.addEventListener("click", () => {
+            modal.remove();
+            resolve(false);
+          });
+        }
+
+        document.body.appendChild(modal);
+      };
+
+      // Try server-side offer first, then fallback
+      webzonebwApiFetch("/api/facefilter/offer/" + filterId)
+        .then((r) => r.ok ? r.json() : null)
+        .then((data) => renderModal(data))
+        .catch(() => renderModal(null));
+    });
+  }
+
+  // ==========================================================
+  // CAMERA / PERMISSION SYSTEM
+  // ==========================================================
+
+  function showPermissionAlert(err) {
+    if (!permissionAlertModal) {
+      return;
+    }
+
+    const errorName = err ? err.name || "" : "";
+
+    let title = "Camera Access Required";
+
+    let badge = "Camera Access";
+
+    let message =
+      "WEBZONEBW ER Studio needs access to your <strong>camera</strong> to start the live Extended Reality experience.";
+
+    let icon = "📷";
+
+    // ======================================================
+    // CAMERA PERMISSION DENIED
+    // ======================================================
+
+    if (
+      errorName === "NotAllowedError" ||
+      errorName === "PermissionDeniedError"
+    ) {
+      title = "Camera Permission Blocked";
+
+      badge = "Access Denied";
+
+      /*
+       * Platform-aware guidance so mobile users are not
+       * sent to Windows settings.
+       */
+      const isTouchDevice =
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent));
+
+      if (isTouchDevice) {
+        message =
+          "Your browser blocked the camera for this site. Tap the <strong>lock / camera icon</strong> in the address bar (or open Safari/Chrome site settings), set <strong>Camera → Allow</strong>, then reload the page. On iOS also check Settings → Safari/Chrome → Camera.";
+      } else {
+        message =
+          "Chrome has blocked the camera for this site (the camera icon with a red line in the address bar). Click that icon, choose <strong>Allow</strong>, then press <strong>Allow Camera Access</strong> here. Also check Windows Settings → Privacy &amp; security → Camera.";
+      }
+
+      icon = "🚫";
+
+      // ======================================================
+      // NO CAMERA FOUND
+      // ======================================================
+    } else if (
+      errorName === "NotFoundError" ||
+      errorName === "DevicesNotFoundError"
+    ) {
+      title = "No Camera Found";
+
+      badge = "Camera Missing";
+
+      message =
+        "WEBZONEBW ER could not find a usable camera on this device. Check that your camera is connected and available.";
+
+      icon = "📷";
+
+      // ======================================================
+      // CAMERA ALREADY IN USE
+      // ======================================================
+    } else if (
+      errorName === "NotReadableError" ||
+      errorName === "TrackStartError"
+    ) {
+      title = "Camera Is Busy";
+
+      badge = "Device Busy";
+
+      message =
+        "Your camera appears to be in use by another application, browser tab, Zoom, Teams, Meet, or similar software. Close it and retry.";
+
+      icon = "🔒";
+
+      // ======================================================
+      // CAMERA CONSTRAINT ERROR
+      // ======================================================
+    } else if (
+      errorName === "OverconstrainedError" ||
+      errorName === "ConstraintNotSatisfiedError"
+    ) {
+      title = "Camera Settings Unsupported";
+
+      badge = "Constraint Error";
+
+      message =
+        "This device could not satisfy the requested camera settings. WEBZONEBW ER will retry using simpler mobile-compatible settings.";
+
+      icon = "⚙️";
+
+      // ======================================================
+      // SECURITY / HTTPS ERROR
+      // ======================================================
+    } else if (errorName === "SecurityError") {
+      title = "Camera Security Restriction";
+
+      badge = "Security";
+
+      message =
+        "The browser blocked camera access because this page is not running in an allowed secure context. Use <strong>HTTPS</strong> or <strong>localhost</strong>.";
+
+      icon = "🔐";
+
+      // ======================================================
+      // CAMERA STARTUP INTERRUPTED
+      // ======================================================
+    } else if (errorName === "AbortError") {
+      title = "Camera Startup Interrupted";
+
+      badge = "Retry Required";
+
+      message =
+        "The camera startup was interrupted by the browser or device. Please press <strong>Retry Camera</strong>.";
+
+      icon = "🔄";
+
+      // ======================================================
+      // CAMERA API UNAVAILABLE
+      // ======================================================
+    } else if (errorName === "TypeError") {
+      title = "Camera API Unavailable";
+
+      badge = "Browser Support";
+
+      message =
+        "This browser could not initialize the camera interface. Please use a current browser and open WEBZONEBW ER through <strong>HTTPS</strong> or <strong>localhost</strong>.";
+
+      icon = "🌐";
+
+      // ======================================================
+      // UNKNOWN CAMERA ERROR
+      // ======================================================
+    } else if (err) {
+      title = "Camera Could Not Start";
+
+      badge = "Camera Error";
+
+      message =
+        "WEBZONEBW ER could not start the device camera. Please check your camera permission and try again.";
+
+      icon = "⚠️";
+    }
+
+    // ======================================================
+    // UPDATE PERMISSION MODAL
+    // ======================================================
+
+    if (permAlertTitle) {
+      permAlertTitle.textContent = title;
+    }
+
+    if (permAlertBadge) {
+      permAlertBadge.textContent = badge;
+    }
+
+    if (permAlertMessage) {
+      permAlertMessage.innerHTML = message;
+    }
+
+    if (permAlertIcon) {
+      permAlertIcon.textContent = icon;
+    }
+
+    if (permAlertIconWrap) {
+      permAlertIconWrap.classList.toggle("error", !!err);
+    }
+
+    // ======================================================
+    // SHOW MODAL
+    // ======================================================
+
+    permissionAlertModal.classList.add("is-open");
+
+    permissionAlertModal.style.display = "flex";
+  }
+
+  // ==========================================================
+  // CLOSE CAMERA PERMISSION ALERT
+  // ==========================================================
+
+  function closePermissionAlert() {
+    if (permissionAlertModal) {
+      permissionAlertModal.classList.remove("is-open");
+
+      permissionAlertModal.style.display = "none";
+    }
+  }
+
+  window.closePermissionAlert = closePermissionAlert;
+
+  // ==========================================================
+  // CLOSE BUTTON
+  // ==========================================================
+
+  if (permAlertCloseBtn) {
+    permAlertCloseBtn.addEventListener("click", closePermissionAlert);
+  }
+
+  if (permAllowBtn) {
+    permAllowBtn.addEventListener("click", () => {
+      closePermissionAlert();
+      startCamera();
+    });
+  }
+
+  if (permDismissBtn) {
+    permDismissBtn.addEventListener("click", closePermissionAlert);
+  }
+
+  // ==========================================================
+  // RETRY CAMERA
+  // ==========================================================
+
+  if (permRetryBtn) {
+    permRetryBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      setTimeout(() => {
+        startCamera();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // DEMO MODE
+  // ==========================================================
+
+  if (permDemoBtn) {
+    permDemoBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      startDemoMode();
+    });
+  }
+
+  // ==========================================================
+  // UPLOAD MODE
+  // ==========================================================
+
+  if (permUploadBtn) {
+    permUploadBtn.addEventListener("click", () => {
+      closePermissionAlert();
+
+      if (modeUploadBtn) {
+        modeUploadBtn.click();
+      }
+    });
+  }
+
+  function waitForCameraRelease(ms) {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  async function queryCameraPermissionState() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const status = await navigator.permissions.query({
+          name: "camera",
+        });
+
+        return status.state || "unknown";
+      }
+    } catch (e) {
+      /* Some browsers reject Permissions.query({ name: "camera" }). */
+    }
+
+    return "unknown";
+  }
+
+  function isFatalCameraError(err) {
+    const name = err && err.name ? err.name : "";
+
+    return (
+      name === "NotAllowedError" ||
+      name === "PermissionDeniedError" ||
+      name === "SecurityError"
+    );
+  }
+
+  async function pickCameraDeviceId(facingUser) {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+
+      const cameras = devices.filter((device) => device.kind === "videoinput");
+
+      if (!cameras.length) {
+        return null;
+      }
+
+      const frontCam = cameras.find((device) =>
+        /front|user|face|integrated/i.test(device.label),
+      );
+
+      const rearCam = cameras.find((device) =>
+        /back|rear|environment|world/i.test(device.label),
+      );
+
+      if (facingUser && frontCam) {
+        return frontCam.deviceId;
+      }
+
+      if (!facingUser && rearCam) {
+        return rearCam.deviceId;
+      }
+
+      if (!facingUser && cameras.length > 1) {
+        return cameras[cameras.length - 1].deviceId;
+      }
+
+      return cameras[0].deviceId;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function requestCameraStream(facingUser) {
+    const facingMode = facingUser ? "user" : "environment";
+
+    const attempts = [
+      {
+        audio: false,
+        video: {
+          facingMode: {
+            ideal: facingMode,
+          },
+          width: {
+            ideal: 1280,
+          },
+          height: {
+            ideal: 720,
+          },
+        },
+      },
+      {
+        audio: false,
+        video: {
+          facingMode: facingMode,
+        },
+      },
+    ];
+
+    const deviceId = await pickCameraDeviceId(facingUser);
+
+    if (deviceId) {
+      attempts.push({
+        audio: false,
+        video: {
+          deviceId: {
+            ideal: deviceId,
+          },
+        },
+      });
+    }
+
+    attempts.push({
+      audio: false,
+      video: true,
+    });
+
+    let lastError = null;
+
+    for (let i = 0; i < attempts.length; i += 1) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(attempts[i]);
+      } catch (err) {
+        lastError = err;
+
+        if (isFatalCameraError(err)) {
+          throw err;
+        }
+
+        console.warn(
+          "[WEBZONE ER] Camera constraint attempt failed. Trying a simpler request.",
+          err,
+        );
+      }
+    }
+
+    throw (
+      lastError ||
+      new Error(
+        "Camera permission was granted, but no video track was returned.",
+      )
+    );
+  }
+
+  function attachLiveCameraFeed() {
+    if (placeholder) {
+      placeholder.style.display = "none";
+    }
+
+    canvas.style.display = "block";
+    setCameraStageState("live");
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Capture Photo";
+    }
+
+    resizeProcessingCanvas(video.videoWidth || 640, video.videoHeight || 480);
+
+    setImmersiveCameraMode(isERMobile() || isERTablet());
+
+    video.dataset.facingMode = isFacingUser ? "user" : "environment";
+
+    video.dataset.cameraMode = isFacingUser ? "front" : "back";
+
+    canvas.classList.toggle("camera-mirrored", isFacingUser);
+
+    video.classList.toggle("camera-mirrored", isFacingUser);
+
+    setHighlightStep(6);
+
+    startRenderLoop();
+
+    // Detect camera capabilities (zoom, flash, resolution, switching)
+    erDetectCameraCapabilities().then((caps) => {
+      console.log("[WEBZONE ER] Camera capabilities:", caps);
+      // Hide zoom button if hardware zoom unsupported
+      const zoomBtn = document.getElementById("zoomLevelBtn");
+      if (zoomBtn) {
+        zoomBtn.style.display = caps.hasZoom ? "inline-block" : "none";
+      }
+      const flashBtn = document.getElementById("flashLightBtn");
+      if (flashBtn) {
+        flashBtn.style.display = caps.hasTorch ? "inline-block" : "none";
+      }
+    });
+
+    // Listen for camera disconnection / reconnection
+    erSetupDeviceChangeListener();
+
+    console.log("[WEBZONE ER] Camera started successfully:", {
+      width: video.videoWidth,
+      height: video.videoHeight,
+      facingMode: isFacingUser ? "user" : "environment",
+    });
+  }
+
+  // ==========================================================
+  // CAMERA STARTUP
+  //
+  // IMPORTANT:
+  // Camera is requested independently from microphone.
+  // This prevents a missing/blocked microphone from stopping
+  // the WebZoneBW ER camera experience.
+  // ==========================================================
+
+  async function startCamera() {
+    if (isCameraStarting) {
+      return;
+    }
+
+    isCameraStarting = true;
+
+    /*
+     * SECURE CONTEXT CHECK
+     * Camera / microphone require HTTPS or localhost.
+     * If the user opened via plain HTTP (e.g. http://192.168.x.x:3000),
+     * show a clear upgrade message instead of a silent error.
+     */
+    if (
+      !window.isSecureContext &&
+      location.hostname !== "localhost" &&
+      location.hostname !== "127.0.0.1" &&
+      location.hostname !== "::1"
+    ) {
+      isCameraStarting = false;
+
+      const permModal = document.getElementById("permissionAlertModal");
+      if (permModal) {
+        const titleEl = permModal.querySelector(".perm-title, h3, h2");
+        const descEl = permModal.querySelector(".perm-desc, p");
+        if (titleEl) titleEl.textContent = "🔒 HTTPS Required";
+        if (descEl)
+          descEl.textContent =
+            "Your browser blocks camera access on plain HTTP. " +
+            "Open this page via https://" +
+            location.host +
+            "/er/ " +
+            "or use localhost for local development.";
+        permModal.style.display = "flex";
+      } else {
+        alert(
+          "🔒 HTTPS Required for Camera\n\n" +
+            "Your browser blocks camera/microphone access on plain HTTP.\n\n" +
+            "✔ Open via: https://" +
+            location.host +
+            "/er/\n" +
+            "✔ Or use: https://localhost:3443/er/ (for local dev)\n\n" +
+            "This is a browser security requirement — not a site bug.",
+        );
+      }
+
+      return;
+    }
+
+    studioMode = "camera";
+
+    isDemoMode = false;
+
+    if (modeCameraBtn) {
+      modeCameraBtn.classList.add("active");
+    }
+
+    if (modeUploadBtn) {
+      modeUploadBtn.classList.remove("active");
+    }
+
+    if (uploadDropzone) {
+      uploadDropzone.style.display = "none";
+    }
+
+    setHighlightStep(4);
+
+    closePermissionAlert();
+
+    try {
+      // Browser support check
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const unsupportedError = new Error(
+          "Camera API is not available in this browser/context.",
+        );
+
+        unsupportedError.name = "SecurityError";
+
+        throw unsupportedError;
+      }
+
+      // Secure context check.
+      // localhost is allowed by modern browsers.
+      if (
+        !window.isSecureContext &&
+        location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1" &&
+        location.hostname !== "::1"
+      ) {
+        const securityError = new Error("Camera requires HTTPS or localhost.");
+
+        securityError.name = "SecurityError";
+
+        throw securityError;
+      }
+
+      const permissionState = await queryCameraPermissionState();
+
+      if (permissionState === "denied") {
+        const deniedError = new Error(
+          "Camera permission is blocked in the browser.",
+        );
+
+        deniedError.name = "NotAllowedError";
+
+        throw deniedError;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+
+        mediaStream = null;
+      }
+
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+      setCameraStageState("idle");
+
+      /*
+       * Windows often keeps the webcam locked for a
+       * short time after track.stop(). Requesting a
+       * new stream immediately causes NotReadableError.
+       */
+      await waitForCameraRelease(280);
+
+      mediaStream = await requestCameraStream(isFacingUser);
+
+      // Verify an actual video track exists
+      const videoTracks = mediaStream.getVideoTracks();
+
+      if (!videoTracks || videoTracks.length === 0) {
+        throw new Error(
+          "Camera permission was granted, but no video track was returned.",
+        );
+      }
+
+      setHighlightStep(5);
+
+      video.setAttribute("playsinline", "true");
+      video.setAttribute("webkit-playsinline", "true");
+      video.muted = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.srcObject = mediaStream;
+
+      // Video error / stall recovery — automatic recovery on media failure
+      video.addEventListener("error", () => {
+        console.warn("[WEBZONE ER] Video element error:", video.error?.message);
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { once: true });
+      video.addEventListener("stalled", () => {
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { passive: true });
+
+      isDemoMode = false;
+
+      if (micStatusIndicator) {
+        micStatusIndicator.style.display = "none";
+      }
+
+      video.onloadedmetadata = () => {
+        attachLiveCameraFeed();
+      };
+
+      try {
+        await video.play();
+      } catch (playError) {
+        console.warn(
+          "[WEBZONE ER] video.play() was delayed by browser policy.",
+          playError,
+        );
+      }
+
+      if (video.readyState >= 2) {
+        attachLiveCameraFeed();
+      }
+    } catch (err) {
+      console.warn("[WEBZONE ER] Camera access error:", err);
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+
+        mediaStream = null;
+      }
+
+      if (micStatusIndicator) {
+        micStatusIndicator.style.display = "none";
+      }
+
+      showPermissionAlert(err);
+    } finally {
+      isCameraStarting = false;
+    }
+  }
+
+  window.webzoneStartERCamera = startCamera;
+
+  // ==========================================================
+  // DEMO MODE
+  // ==========================================================
+
+  function startDemoMode() {
+    isDemoMode = true;
+
+    setHighlightStep(5);
+
+    stopCameraFeed();
+
+    if (placeholder) {
+      placeholder.style.display = "none";
+    }
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Capture Preview";
+    }
+
+    canvas.style.display = "block";
+    setCameraStageState("preview");
+
+    resizeProcessingCanvas(640, 480);
+
+    setHighlightStep(6);
+
+    startRenderLoop();
+  }
+
+  // ==========================================================
+  // STOP CAMERA
+  // ==========================================================
+
+  function stopCameraFeed() {
+    erPerf.running = false;
+    setCameraStageState("idle");
+
+    erCancelCameraRecovery();
+
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+
+    setImmersiveCameraMode(false);
+
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((track) => track.stop());
+
+      mediaStream = null;
+    }
+
+    if (video) {
+      video.pause();
+
+      video.srcObject = null;
+    }
+
+    isDemoMode = false;
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Start Camera";
+    }
+
+    isFaceDetected = false;
+    detectionMethod = "scanning";
+    faceDetectionConfidence = 0;
+    UnifiedFaceTracker.resetDetection();
+  }
+
+  // ==========================================================
+  // PAGE CLEANUP — release camera stream when leaving the page
+  // ==========================================================
+
+  function releaseCameraOnUnload() {
+    stopCameraFeed();
+  }
+
+  window.addEventListener("beforeunload", releaseCameraOnUnload, { passive: true });
+
+  // ==========================================================
+  // START BUTTON
+  // ==========================================================
+
+  if (startBtn) {
+    startBtn.addEventListener("click", () => {
+      setHighlightStep(3);
+
+      setTimeout(() => {
+        startCamera();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // DEMO BUTTON
+  // ==========================================================
+
+  if (demoBtn) {
+    demoBtn.addEventListener("click", () => {
+      setHighlightStep(3);
+
+      setTimeout(() => {
+        startDemoMode();
+      }, 150);
+    });
+  }
+
+  // ==========================================================
+  // STOP BUTTON
+  // ==========================================================
+
+  if (stopBtn) {
+    stopBtn.addEventListener("click", () => {
+      stopCameraFeed();
+
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+
+        animFrameId = null;
+      }
+
+      placeholder.style.display = "flex";
+
+      canvas.style.display = "none";
+
+      setHighlightStep(2);
+    });
+  }
+
+  // ==========================================================
+  // CAMERA FLIP
+  // ==========================================================
+
+  if (flipBtn) {
+    flipBtn.addEventListener("click", async () => {
+      await flipCamera();
+    });
+  }
+
+  // ==========================================================
+  // SNAPSHOT
+  // ==========================================================
+
+  if (snapBtn) {
+    snapBtn.addEventListener("click", () => {
+      if (!mediaStream && !isDemoMode && studioMode !== "upload") {
+        startCamera();
+        return;
+      }
+
+      if (!canvas) {
+        return;
+      }
+
+      if (shutterFlashOverlay) {
+        shutterFlashOverlay.classList.add("flash");
+
+        setTimeout(() => {
+          shutterFlashOverlay.classList.remove("flash");
+        }, 120);
+      }
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+        if (AudioCtx) {
+          const actx = new AudioCtx();
+
+          const osc = actx.createOscillator();
+
+          const gain = actx.createGain();
+
+          osc.type = "sine";
+
+          osc.frequency.setValueAtTime(800, actx.currentTime);
+
+          osc.frequency.exponentialRampToValueAtTime(
+            200,
+            actx.currentTime + 0.08,
+          );
+
+          gain.gain.setValueAtTime(0.3, actx.currentTime);
+
+          gain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 0.08);
+
+          osc.connect(gain);
+
+          gain.connect(actx.destination);
+
+          osc.start();
+
+          osc.stop(actx.currentTime + 0.09);
+        }
+      } catch (e) {}
+
+      captureSnapshot(canvas, currentFilter);
+    });
+  }
+
+  // ==========================================================
+  // CLOSE SNAPSHOT
+  // ==========================================================
+
+  // ==========================================================
+  // BACKDROP CLICK HANDLERS (data-action, no inline JS)
+  // ==========================================================
+
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+
+    const action = target.getAttribute("data-action");
+
+    if (action === "close-permission-alert") {
+      closePermissionAlert();
+    }
+
+  });
