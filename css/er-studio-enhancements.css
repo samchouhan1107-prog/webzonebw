@@ -712,5 +712,150 @@ html {
 }
 
 /* -----------------------------------------------------
+   7. LENS PACKAGE CARDS
+   ----------------------------------------------------- */
+
+.lens-package-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.lens-package-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 16px;
+    overflow: hidden;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+    background-image: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.03) 0%,
+        rgba(255, 255, 255, 0.01) 100%
+    );
+}
+
+.lens-package-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(124, 58, 237, 0.6);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.lens-package-card .package-preview {
+    position: relative;
+    height: 120px;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lens-package-card .package-icon {
+    font-size: 48px;
+    opacity: 0.85;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.lens-package-card .package-lenses {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    display: flex;
+    gap: 4px;
+}
+
+.lens-package-card .package-lens-icon {
+    font-size: 20px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 2px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lens-package-card .package-info {
+    flex: 1;
+}
+
+.lens-package-card .package-title {
+    font-size: clamp(16px, 2.5vw, 18px);
+    font-weight: 700;
+    color: #fff;
+    margin: 0 0 8px 0;
+    line-height: 1.3;
+}
+
+.lens-package-card .package-desc {
+    font-size: clamp(12px, 2vw, 13px);
+    color: rgba(255, 255, 255, 0.6);
+    margin: 0 0 10px 0;
+    line-height: 1.4;
+}
+
+.lens-package-card .package-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+}
+
+.lens-package-card .package-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.lens-package-card .package-free-badge,
+.lens-package-card .package-premium-badge {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.lens-package-card .package-free-badge {
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.lens-package-card .package-premium-badge {
+    color: #a855f7;
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    background: rgba(168, 85, 247, 0.1);
+}
+
+.lens-package-card .package-view-btn {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.1);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.lens-package-card .package-view-btn:hover {
+    background: rgba(139, 92, 246, 0.2);
+    border-color: rgba(139, 92, 246, 0.6);
+    color: #a78bfa;
+}
+
+/* -----------------------------------------------------
    END OF ENHANCEMENTS
    ===================================================== */

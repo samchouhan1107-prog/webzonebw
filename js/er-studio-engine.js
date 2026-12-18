@@ -450,6 +450,9 @@ function initWebZoneERStudio() {
         // Start rendering loop
         startRenderLoop();
         
+        // Auto-apply lens from shareable URL (e.g. ?filter=halo)
+        applyUrlFilterIfPresent();
+        
         console.log('[WEBZONE ER] Camera initialized successfully');
       }
     } catch (error) {
@@ -554,6 +557,10 @@ function initWebZoneERStudio() {
         if (currentFilter && currentFilter !== 'none') {
           applyFilterToCanvas(ctx, canvas.width, canvas.height);
         }
+        
+        // Auto camera pose assist — framing hints from face tracking
+        const now = performance.now();
+        poseAssist.update(video, now);
       }
       
       animFrameId = requestAnimationFrame(render);
@@ -625,6 +632,14 @@ function initWebZoneERStudio() {
         selectFilter(filter);
       });
     });
+
+    // Copy current lens link from dock header
+    const copyLinkBtn = document.getElementById("copyLensLinkBtn");
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener("click", () => {
+        copyCurrentLensLink();
+      });
+    }
   }
 
   // Flip camera
@@ -768,6 +783,36 @@ function initWebZoneERStudio() {
   }
 
   // ==========================================================
+  // COPY CURRENT LENS LINK — share the lens that is active right now
+  // ==========================================================
+  function copyCurrentLensLink() {
+    const baseUrl = window.location.origin + window.location.pathname;
+    const shareUrl = new URL(baseUrl);
+    shareUrl.searchParams.set("filter", currentFilter || "cartoon");
+    const urlText = shareUrl.toString();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(urlText).then(() => {
+        const btn = document.getElementById("copyLensLinkBtn");
+        if (btn) {
+          const original = btn.innerHTML;
+          btn.innerHTML = "✅";
+          setTimeout(() => { btn.innerHTML = original; }, 1400);
+        }
+      });
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = urlText;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    return urlText;
+  }
+
+  // ==========================================================
   // AUTO CAMERA POSE ASSIST
   // Auto-centers framing guidance when a face is detected.
   // Computes face offset from canvas center each frame so the
@@ -781,7 +826,7 @@ function initWebZoneERStudio() {
     sizeThreshold: 0.18,   // face must occupy at least 18% of canvas height
     update(video, now) {
       if (!this.enabled || isDemoMode || !video || video.readyState < 2) return;
-      if (faceBox.confidence === undefined || faceBox.faces.length === 0) return;
+      if (UnifiedFaceTracker.faces.length === 0 || UnifiedFaceTracker.confidence === 0) return;
 
       const cx = faceBox.x;   // 0..1
       const cy = faceBox.y;   // 0..1
@@ -3223,6 +3268,40 @@ function initWebZoneERStudio() {
 
       btn.appendChild(circle);
       btn.appendChild(label);
+
+      /* Copy lens link button — shareable URL with the lens pre-selected */
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "lens-copy-btn";
+      copyBtn.title = `Copy link to ${config.name}`;
+      copyBtn.setAttribute("aria-label", `Copy ${config.name} lens link`);
+      copyBtn.innerHTML = "🔗";
+      copyBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareUrl = new URL(baseUrl);
+        shareUrl.searchParams.set("filter", config.id);
+        const urlText = shareUrl.toString();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(urlText).then(() => {
+            const original = copyBtn.textContent;
+            copyBtn.textContent = "✅";
+            setTimeout(() => { copyBtn.textContent = original; }, 1400);
+          });
+        } else {
+          // Fallback for older browsers
+          const ta = document.createElement("textarea");
+          ta.value = urlText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+      });
+
+      btn.appendChild(copyBtn);
 
       btn.addEventListener("click", () => {
         selectFilter(config.id);

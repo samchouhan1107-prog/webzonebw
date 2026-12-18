@@ -284,6 +284,9 @@
                                     <span class="er-live-lens-eyebrow">LIVE LENSES</span>
                                     <strong id="snapLensCurrentName" aria-live="polite">Anime Cel</strong>
                                 </div>
+                                <button type="button" id="copyLensLinkBtn" title="Copy link to current lens" aria-label="Copy link to current lens">
+                                    🔗
+                                </button>
                                 <span class="er-live-lens-hint" aria-hidden="true">Swipe to explore</span>
                             </div>
                             <div class="er-lens-carousel-wrap" role="group" aria-label="Choose a live lens">
@@ -495,6 +498,132 @@
                         <p class="er-install-message" id="erInstallMessage" role="status" aria-live="polite" hidden></p>
                     </div>
                     
+                    <!-- Elite Lens Package Cards -->
+                    <div class="er-filter-section-heading">LENS PACKAGES</div>
+                    <section class="lens-package-grid" id="lensPackageGrid" role="region" aria-label="Available lens packages">
+                        <div class="lens-package-card" data-package="essential" data-package-name="Essential Collection" data-package-count="10" data-package-premium="0">
+                            <div class="package-preview">
+                                <div class="package-icon">🌟</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">🕶️</span><span class="package-lens-icon">🌟</span><span class="package-lens-icon">🎞️</span>
+                                    <span class="package-lens-icon">🎬</span><span class="package-lens-icon">🌋</span><span class="package-lens-icon">🚀</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Essential Collection</h3>
+                                <p class="package-desc">Everyday filters and natural enhancement</p>
+                                <div class="package-meta">
+                                    <span class="package-count">10 lenses</span>
+                                    <span class="package-free-badge">Free</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Essential Collection">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="lens-package-card" data-package="portrait" data-package-name="Professional Portrait Collection" data-package-count="3" data-package-premium="3">
+                            <div class="package-preview">
+                                <div class="package-icon">💎</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">💎</span><span class="package-lens-icon">🏝️</span><span class="package-lens-icon">🎨</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Professional Portrait Collection</h3>
+                                <p class="package-desc">Polished portrait and creator visuals</p>
+                                <div class="package-meta">
+                                    <span class="package-count">3 lenses</span>
+                                    <span class="package-premium-badge">Premium</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Professional Portrait Collection">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="lens-package-card" data-package="cinematic" data-package-name="Creative & Cinematic Collection" data-package-count="6" data-package-premium="0">
+                            <div class="package-preview">
+                                <div class="package-icon">🎬</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">⚡</span><span class="package-lens-icon">🌌</span><span class="package-lens-icon">🎬</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Creative & Cinematic Collection</h3>
+                                <p class="package-desc">Artistic and cinematic effects</p>
+                                <div class="package-meta">
+                                    <span class="package-count">6 lenses</span>
+                                    <span class="package-free-badge">Free</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Creative & Cinematic Collection">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="lens-package-card" data-package="beauty" data-package-name="Beauty & Makeup Collection" data-package-count="1" data-package-premium="0">
+                            <div class="package-preview">
+                                <div class="package-icon">👶</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">👶</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Beauty & Makeup Collection</h3>
+                                <p class="package-desc">Controlled cosmetic enhancement</p>
+                                <div class="package-meta">
+                                    <span class="package-count">1 lens</span>
+                                    <span class="package-free-badge">Free</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Beauty & Makeup Collection">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="lens-package-card" data-package="seasonal" data-package-name="Seasonal & Special Effects" data-package-count="31" data-package-premium="9">
+                            <div class="package-preview">
+                                <div class="package-icon">🎃</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">👑</span><span class="package-lens-icon">🪄</span><span class="package-lens-icon">🎃</span>
+                                    <span class="package-lens-icon">👻</span><span class="package-lens-icon">🧟</span><span class="package-lens-icon">💀</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Seasonal & Special Effects</h3>
+                                <p class="package-desc">Themed and experimental effects</p>
+                                <div class="package-meta">
+                                    <span class="package-count">31 lenses</span>
+                                    <span class="package-premium-badge">10 Premium</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Seasonal & Special Effects">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="lens-package-card" data-package="experimental" data-package-name="Experimental Collection" data-package-count="16" data-package-premium="0">
+                            <div class="package-preview">
+                                <div class="package-icon">⚡</div>
+                                <div class="package-lenses">
+                                    <span class="package-lens-icon">⚡</span><span class="package-lens-icon">🔧</span><span class="package-lens-icon">🤖</span>
+                                </div>
+                            </div>
+                            <div class="package-info">
+                                <h3 class="package-title">Experimental Collection</h3>
+                                <p class="package-desc">Advanced visual experiments</p>
+                                <div class="package-meta">
+                                    <span class="package-count">16 lenses</span>
+                                    <span class="package-free-badge">Free</span>
+                                </div>
+                                <button type="button" class="package-view-btn" aria-label="View Experimental Collection">
+                                    View package →
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                    
                     <!-- Elite Status Text -->
                     <div class="er-status-text" id="smartStatusText">
                         Smart Adaptive: Smart Active
@@ -696,7 +825,6 @@
 
     <!-- Shared site shell and consent services -->
     <script defer src="../js/script.js?v=3.0.0"></script>
-    <script defer src="../js/beatles-playlists.js?v=3.0.0"></script>
     <script defer src="../js/cookie-utils.js?v=3.0.0"></script>
     <script defer src="../js/cookie-consent.js?v=3.2.0"></script>
 

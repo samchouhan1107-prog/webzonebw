@@ -1,4 +1,4 @@
-eaate {
+{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WEBZONEBW ER Studio Standard Lens Definition",
   "type": "object",
@@ -34,6 +34,23 @@ eaate {
     "strength": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
     "description": { "type": "string", "maxLength": 200 },
     "featurePackId": { "type": ["string", "null"] },
-    "effects": { "type": "array", "items": { "type": "string" } }
+    "effects": { "type": "array", "items": { "type": "string" } },
+    "package": {
+      "type": "string",
+      "description": "Proposed package group: essential, portrait, cinematic, beauty, seasonal, experimental"
+    },
+    "packageOrder": {
+      "type": "number",
+      "description": "Order within the package for consistent card sorting."
+    },
+    "qaStatus": {
+      "enum": ["pending", "passed", "failed"],
+      "default": "pending",
+      "description": "Quality assurance status per lens quality standards."
+    },
+    "previewImage": {
+      "type": "string",
+      "description": "Path to package preview image."
+    }
   }
 }
