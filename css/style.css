@@ -104,6 +104,12 @@ button {
     --brand-red: #ef4444;
     --brand-gold: #facc15;
 
+    /* Volcanic lava / warm orange accent (dark theme) */
+    --brand-lava: #f97316;
+    --brand-lava-hover: #fb923c;
+    --brand-lava-muted: #c2410c;
+    --brand-lava-glow: rgba(249, 115, 22, 0.15);
+
     /* Theme Transition Dynamics */
     --theme-transition-duration: 0.22s;
     --theme-transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
@@ -290,6 +296,12 @@ body.light-mode {
     --brand-purple: #7e22ce;
     --brand-red: #b91c1c;
     --brand-gold: #a16207;
+
+    /* Warm burnt-orange accent (light theme) */
+    --brand-lava: #c2410c;
+    --brand-lava-hover: #ea580c;
+    --brand-lava-muted: #9a3412;
+    --brand-lava-glow: rgba(194, 65, 12, 0.15);
 
     --success: #8FA89A;
     --success-soft: rgba(143, 168, 154, 0.12);
@@ -8243,6 +8255,9 @@ body.light-mode .sidebar-nav ul li a.active {
 
 /* ==========================================================
    GLOBAL PERSISTENT FLOATING AUDIO DOCK / MINI-PLAYER
+   Volcanic dark / porcelain light visual polish.
+   Compact ~44–48px floating button; slim expanded pill.
+   Warm lava-orange accents; restrained glow; no clutter.
    ========================================================== */
 .global-audio-dock {
     position: fixed;
@@ -8250,18 +8265,23 @@ body.light-mode .sidebar-nav ul li a.active {
     right: 24px;
     z-index: 1900;
     max-width: 560px;
-    background: rgba(15, 23, 42, 0.94);
+    background: rgba(5, 6, 7, 0.92);
     border: 1px solid var(--border-color);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px) saturate(1.02);
+    -webkit-backdrop-filter: blur(14px) saturate(1.02);
     border-radius: 40px;
-    padding: 8px 16px 8px 10px;
+    padding: 8px 14px 8px 10px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    gap: 10px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    transition: width 0.28s var(--theme-transition-timing),
+                border-radius 0.28s var(--theme-transition-timing),
+                box-shadow 0.28s var(--theme-transition-timing),
+                background 0.28s var(--theme-transition-timing),
+                border-color 0.28s var(--theme-transition-timing);
     animation: slideUpDock 0.4s ease-out;
+    will-change: transform;
 }
 
 /* Keep the compact site-wide player aligned with the active theme. */
@@ -8394,19 +8414,21 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
 }
 
 .global-dock-btn:hover {
-    background: var(--brand-cyan);
-    color: #020617;
+    background: var(--brand-lava);
+    color: #fff;
     border-color: var(--border-color-hover);
+    box-shadow: 0 0 14px var(--brand-lava-glow);
 }
 
 .global-dock-btn.main-play {
     width: 38px;
     height: 38px;
-    background: var(--brand-cyan);
+    background: var(--brand-lava);
     border-color: var(--border-color-hover);
-    color: #020617;
+    color: #fff;
     font-size: 14px;
     font-weight: 800;
+    box-shadow: 0 0 14px var(--brand-lava-glow);
 }
 
 .global-dock-scrub {
