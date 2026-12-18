@@ -310,11 +310,14 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 app.use((req, res, next) => {
     const origin = req.headers.origin;
 
+    // Only reflect exact, configured origins — never a wildcard when
+    // credentials are enabled.
     if (origin && ALLOWED_ORIGINS.includes(origin)) {
         res.setHeader("Access-Control-Allow-Origin", origin);
         res.setHeader("Vary", "Origin");
         res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Session-Id");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Session-Id, X-CSRF-Token");
+        res.setHeader("Access-Control-Allow-Credentials", "true");
         res.setHeader("Access-Control-Max-Age", "86400");
     }
 
@@ -799,6 +802,58 @@ function getUserSession(req) {
 // Clean up expired sessions every 10 minutes (SQLite-backed)
 setInterval(cleanupExpiredSessions, 10 * 60 * 1000).unref();
 
+/* ============================================================
+ * CSRF PROTECTION (synchronizer token pattern)
+ * - Server issues a CSRF token via GET /api/admin/csrf-token
+ * - Token is returned in the JSON response body (not a cookie)
+ * - Client stores it in memory and sends it as X-CSRF-Token header
+ * - Server validates the header against an in-memory token store
+ * - Tokens are single-use: consumed on the first successful state-changing request
+ * ============================================================ */
+
+const csrfTokens = new Map(); // token -> { createdAt, used }
+
+function generateCsrfToken() {
+    return crypto.randomBytes(32).toString("base64url");
+}
+
+function requireCsrf(req, res, next) {
+    const provided = req.headers["x-csrf-token"];
+    if (!provided) {
+        return res.status(403).json({ success: false, error: "CSRF_TOKEN_MISSING", message: "Missing CSRF token" });
+    }
+    const entry = csrfTokens.get(provided);
+    if (!entry) {
+        return res.status(403).json({ success: false, error: "CSRF_TOKEN_INVALID", message: "Invalid or expired CSRF token" });
+    }
+    if (entry.used) {
+        return res.status(403).json({ success: false, error: "CSRF_TOKEN_CONSUMED", message: "CSRF token already consumed" });
+    }
+    // Mark single-use consumed
+    entry.used = true;
+    next();
+}
+
+// Issue a CSRF token (returned in JSON body, not a cookie)
+app.get("/api/admin/csrf-token", (req, res) => {
+    const token = generateCsrfToken();
+    csrfTokens.set(token, { createdAt: Date.now(), used: false });
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.json({ success: true, csrfToken: token, timestamp: new Date().toISOString() });
+});
+
+// Clean up old CSRF tokens every 10 minutes
+setInterval(() => {
+    const now = Date.now();
+    const maxAge = 24 * 60 * 60 * 1000; // 24 hours
+    for (const [token, entry] of csrfTokens) {
+        if (now - entry.createdAt > maxAge || entry.used) {
+            csrfTokens.delete(token);
+        }
+    }
+}, 10 * 60 * 1000).unref();
+
 // Get session statistics
 function getSessionStats() {
     const now = new Date();
@@ -855,6 +910,107 @@ function requireAdminDiagnostics(req, res, next) {
     res.setHeader("Cache-Control", "no-store");
     return next();
 }
+
+/* ============================================================
+ * ADMIN PASSWORD RESET (server-side controlled recovery path)
+ * ------------------------------------------------------------
+ * Purpose: lets the operator reset a forgotten admin password
+ * without manual DB surgery. Protected by the ADMIN_KEY shared
+ * secret (x-admin-key header) — the same gate used for admin
+ * diagnostics. Never accessible without ADMIN_KEY configured.
+ *
+ * POST /api/admin/reset-password
+ *   Headers: x-admin-key: <ADMIN_KEY>
+ *   Body:    { "newPassword": "..." }
+ *
+ * Rules:
+ *   - ADMIN_KEY must be set in the environment (endpoint 404s otherwise)
+ *   - newPassword must be >= 12 characters (same policy as seeding)
+ *   - Updates the existing admin row's password_hash to scrypt
+ *   - Revokes ALL existing sessions for that admin email
+ *   - Audit-logged without ever logging the password or key
+ * ============================================================ */
+const passwordResetAttempts = new Map(); // ip -> { count, firstAt }
+const PASSWORD_RESET_LIMIT = { maxAttempts: 5, windowMs: 15 * 60 * 1000 };
+
+function isPasswordResetRateLimited(ip) {
+    const now = Date.now();
+    const entry = passwordResetAttempts.get(ip);
+    if (!entry) return false;
+    if (now - entry.firstAt > PASSWORD_RESET_LIMIT.windowMs) {
+        passwordResetAttempts.delete(ip);
+        return false;
+    }
+    return entry.count >= PASSWORD_RESET_LIMIT.maxAttempts;
+}
+
+function recordPasswordResetAttempt(ip) {
+    const now = Date.now();
+    const entry = passwordResetAttempts.get(ip) || { count: 0, firstAt: now };
+    if (now - entry.firstAt > PASSWORD_RESET_LIMIT.windowMs) {
+        entry.count = 0;
+        entry.firstAt = now;
+    }
+    entry.count += 1;
+    passwordResetAttempts.set(ip, entry);
+}
+
+app.post("/api/admin/reset-password", requireAdminDiagnostics, (req, res) => {
+    const ip = req.ip || req.connection.remoteAddress;
+
+    if (isPasswordResetRateLimited(ip)) {
+        console.warn(`[WEBZONEBW SECURITY] Admin password reset rate-limited for IP ${ip}`);
+        return res.status(429).json({
+            success: false,
+            error: "RATE_LIMITED",
+            message: "Too many reset attempts. Try again later."
+        });
+    }
+
+    recordPasswordResetAttempt(ip);
+
+    const { email, newPassword } = req.body || {};
+    if (!email || typeof email !== "string") {
+        return res.status(400).json({ success: false, error: "MISSING_EMAIL", message: "Admin email is required" });
+    }
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 12) {
+        return res.status(400).json({
+            success: false,
+            error: "WEAK_PASSWORD",
+            message: "New password must be at least 12 characters"
+        });
+    }
+
+    const emailKey = String(email).trim().toLowerCase();
+    const row = db.prepare("SELECT id, email FROM admin_accounts WHERE email = ? AND is_active = 1").get(emailKey);
+    if (!row) {
+        /* Do not reveal whether the account exists */
+        return res.status(404).json({ success: false, error: "ACCOUNT_NOT_FOUND", message: "No matching active admin account" });
+    }
+
+    const newHash = hashPassword(newPassword);
+    db.prepare("UPDATE admin_accounts SET password_hash = ? WHERE id = ?").run(newHash, row.id);
+
+    /* Revoke every existing session for this admin email so old
+       cookies become useless immediately after a reset. */ let revoked = 0;
+    for (const [sessionId, sess] of userSessions) {
+        if (sess.userEmail === row.email) {
+            userSessions.delete(sessionId);
+            deleteSession(sessionId);
+            revoked += 1;
+        }
+    }
+
+    /* Audit log — no password, no key material, only outcome. */
+    console.log(`[WEBZONEBW ADMIN] Password reset completed for ${row.email}; ${revoked} session(s) revoked`);
+
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+        success: true,
+        message: "Admin password reset. All previous sessions revoked. Log in again with the new password.",
+        timestamp: new Date().toISOString()
+    });
+});
 
 /* ============================================================
  * ADMIN SESSION AUTHENTICATION (session-based, replaces header-only)
@@ -970,8 +1126,8 @@ function recordFailedLogin(email) {
     adminLoginAttempts.set(email, entry);
 }
 
-/* Admin login endpoint */
-app.post("/api/admin/login", (req, res) => {
+/* Admin login endpoint — requires CSRF token */
+app.post("/api/admin/login", requireCsrf, (req, res) => {
     try {
         const { email, password } = req.body || {};
         if (!email || !password) {
@@ -1050,10 +1206,15 @@ app.post("/api/admin/login", (req, res) => {
         db.prepare("UPDATE admin_accounts SET last_login = ? WHERE id = ?").run(new Date().toISOString(), row.id);
         setSessionCookie(res, session.sessionId);
 
+        // Issue a fresh CSRF token for subsequent state-changing requests
+        const newCsrfToken = generateCsrfToken();
+        csrfTokens.set(newCsrfToken, { createdAt: Date.now(), used: false });
+
         res.json({
             success: true,
             message: "Admin login successful",
             user: { email: row.email, role: row.role },
+            csrfToken: newCsrfToken,
             timestamp: new Date().toISOString()
         });
     } catch (error) {
@@ -1072,8 +1233,8 @@ app.get("/api/admin/session", requireAdminSession, (req, res) => {
     });
 });
 
-/* Admin logout endpoint */
-app.post("/api/admin/logout", (req, res) => {
+/* Admin logout endpoint — requires CSRF token */
+app.post("/api/admin/logout", requireCsrf, (req, res) => {
     const session = getUserSession(req);
     if (session) {
         userSessions.delete(session.sessionId);

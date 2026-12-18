@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#030712">
+    <meta name="admin-api-base" content="https://api.webzonebw.in">
     <title>WEBZONEBW — Admin Dashboard</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/png" href="/assets/favicon/favicon.png">
@@ -123,7 +124,7 @@
                 <form id="loginForm">
                     <div class="form-group">
                         <label for="adminEmail">Email or Username</label>
-                        <input type="text" id="adminEmail" placeholder="admin@webzonebw.in" required autocomplete="username">
+                        <input type="text" id="adminEmail" placeholder="admin@webzonebw.in" required autocomplete="username" autocapitalize="off" spellcheck="false">
                     </div>
                     <div class="form-group">
                         <label for="adminPassword">Password</label>
@@ -216,18 +217,65 @@
     </div>
 
     <script>
-        const API_BASE = "";
+        // Persistent API base: read from <meta name="admin-api-base"> so it
+        // survives deploys and does not rely on browser-console assignment.
+        const API_BASE = (() => {
+            const meta = document.querySelector('meta[name="admin-api-base"]');
+            return meta ? meta.getAttribute("content") : (window.ADMIN_API_BASE || "");
+        })();
+
+        // CSRF synchronizer token: stored in memory (not read from a cookie)
+        let csrfToken = null;
+
+        // Fetch a fresh CSRF token from the API and keep it in memory.
+        async function ensureCsrfToken() {
+            try {
+                const res = await fetch(API_BASE + "/api/admin/csrf-token", {
+                    method: "GET",
+                    credentials: "include"
+                });
+                if (!res.ok) throw new Error("CSRF setup failed");
+                const data = await res.json();
+                csrfToken = data.csrfToken || null;
+                return csrfToken;
+            } catch (err) {
+                console.error("CSRF token setup failed:", err);
+                csrfToken = null;
+                return null;
+            }
+        }
+
+        let csrfInitialized = false;
+
+        async function ensureCsrfInitialized() {
+            if (csrfToken) return; // already have a valid token in memory
+            if (csrfInitialized) return;
+            await ensureCsrfToken();
+            csrfInitialized = true;
+        }
 
         function showOverlay(show) {
             document.getElementById("loadingOverlay").style.display = show ? "flex" : "none";
         }
 
         async function apiRequest(path, options = {}) {
+            // Ensure CSRF token is in memory before state-changing requests
+            if ((options.method || "GET").toUpperCase() === "POST") {
+                await ensureCsrfInitialized();
+            }
             showOverlay(true);
             try {
-                const res = await fetch(path, {
+                const headers = {
+                    "Content-Type": "application/json",
+                    ...(options.headers || {})
+                };
+                // Attach CSRF token from memory (not from a cookie)
+                if (csrfToken) {
+                    headers["X-CSRF-Token"] = csrfToken;
+                }
+                const res = await fetch(API_BASE + path, {
                     credentials: "include",
-                    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+                    headers,
                     ...options
                 });
                 if (res.status === 401) {
@@ -236,6 +284,16 @@
                     document.getElementById("dashboardScreen").style.display = "none";
                     document.getElementById("loginScreen").style.display = "block";
                     throw new Error("AUTH_REQUIRED");
+                }
+                if (res.status === 405) {
+                    // Static hosts (GitHub Pages / Cloudflare Pages / CDNs) reject POST.
+                    // This means the frontend is NOT talking to the Express API origin.
+                    showOverlay(false);
+                    const box = document.getElementById("loginError");
+                    box.style.display = "block";
+                    box.textContent = "API unreachable: POST is blocked on this origin (static host). " +
+                        "Point ADMIN_API_BASE at your Express server origin via the <meta name=\"admin-api-base\"> tag.";
+                    throw new Error("API_ORIGIN_MISMATCH");
                 }
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.message || "HTTP " + res.status);
@@ -355,10 +413,14 @@
             errorBox.style.display = "none";
 
             try {
-                await apiRequest("/api/admin/login", {
+                const data = await apiRequest("/api/admin/login", {
                     method: "POST",
                     body: JSON.stringify({ email, password })
                 });
+                // Capture fresh CSRF token issued after successful login
+                if (data && data.csrfToken) {
+                    csrfToken = data.csrfToken;
+                }
                 // Login succeeded -> reload to show dashboard
                 location.reload();
             } catch (err) {

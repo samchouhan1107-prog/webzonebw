@@ -575,6 +575,18 @@
       var canvas = document.getElementById("cameraCanvas");
       var video = document.getElementById("cameraVideo");
 
+      // Per-lens intensity via ER_LENS_INTEL (defined in halloween.js)
+      function applyLensIntensity() {
+        if (!window.ER_LENS_INTEL) return;
+        var currentFilter = (window.WEBZONEBW_ER && window.WEBZONEBW_ER.currentFilter) || "cartoon";
+        var val = window.ER_LENS_INTEL.getIntensity(currentFilter);
+        if (strengthRange) strengthRange.value = val;
+        if (strengthVal) strengthVal.textContent = val + "%";
+        if (canvas) {
+          canvas.style.opacity = (val / 100).toFixed(2);
+        }
+      }
+
       if (strengthRange && strengthVal) {
         strengthRange.addEventListener("input", function (e) {
           var val = e.target.value;
@@ -582,7 +594,14 @@
           if (canvas) {
             canvas.style.opacity = (parseFloat(val) / 100).toFixed(2);
           }
+          // Persist per-lens intensity
+          if (window.ER_LENS_INTEL && window.WEBZONEBW_ER) {
+            var currentFilter = window.WEBZONEBW_ER.currentFilter || "cartoon";
+            window.ER_LENS_INTEL.setIntensity(currentFilter, val);
+          }
         });
+        // Initialize with per-lens saved intensity
+        applyLensIntensity();
       }
 
       if (autoEnhance && video) {

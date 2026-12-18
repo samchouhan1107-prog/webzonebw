@@ -103,12 +103,44 @@ Authentication: Session-based admin login. Admin accounts are created through a 
 # 🐳 Docker Deployment
 
 ```bash
-cp .env.example .env     # fill in values
+cp .env.example .env     # fill in all values (see below)
 docker-compose up -d     # http://localhost:3000, health: /api/health
 ```
 
-Key environment variables (full list in `.env.example`): `NODE_ENV`, `PORT`, `HOST`, `HTTPS_PORT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PAYPAL_*`.
+Key environment variables (full list in `.env.example`): `NODE_ENV`, `PORT`, `HOST`, `HTTPS_PORT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_KEY`, `ALLOWED_ORIGINS`, `ADMIN_API_BASE`, `PAYPAL_*`.
 Volumes: `./data` (SQLite), `./logs`, `./certs` (read-only).
+
+## 🔐 Admin Portal Authentication
+
+The admin portal at `/admin103.html` is served by the Express server. Protected API routes require a valid server-side session.
+
+### Required endpoints
+- `POST /api/admin/login` — validates `ADMIN_EMAIL`/`ADMIN_PASSWORD`, creates server-side session, returns `HttpOnly; Secure; SameSite=Lax` session cookie
+- `GET /api/admin/session` — verifies session on every request
+- `POST /api/admin/logout` — destroys session and clears cookie
+
+### Security controls
+- Admin credentials are **server-side environment variables only** — never exposed in HTML, JS, API responses, or browser storage
+- CSRF protection via synchronizer token (issued via `GET /api/admin/csrf-token`, sent as `X-CSRF-Token` header)
+- Per-account brute-force lockout (5 failures → 15-minute lockout)
+- Session cookies: `HttpOnly`, `Secure` (production), `SameSite=Lax`, 24-hour expiry
+- CORS: exact allowed origins only, `Access-Control-Allow-Credentials: true`, no wildcard
+
+## 🌐 Deployment Architecture
+
+The live site `webzonebw.in` is static hosting. The Express API must be deployed separately (Docker/VPS/Railway/Render) at an origin such as `https://api.webzonebw.in`.
+
+1. Deploy the Express API (Dockerfile + docker-compose.yml are provided)
+2. Set `ADMIN_API_BASE=https://api.webzonebw.in` in `.env` and in `<meta name="admin-api-base">` on `admin103.html`
+3. Set `ALLOWED_ORIGINS=https://webzonebw.in` on the API
+4. Rotate `ADMIN_PASSWORD` before first production deploy
+
+## 🏥 Health Checks
+
+- `GET /api/health` — returns `{"status":"healthy"}` (used by deployment platforms)
+- `GET /api/status` — server metrics (requires admin session)
+- Docker HEALTHCHECK: `node -e "require('http').get('http://localhost:3000/api/health', ...)"`
+
 
 ---
 

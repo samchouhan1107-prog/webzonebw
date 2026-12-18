@@ -166,6 +166,212 @@ function initWebZoneERStudio() {
   let qualityScale = 75; // Default quality
   let lastQualityChange = 0;
 
+  // ==========================================================
+  // CAMERA CAPABILITY DETECTION — additive, backward-compatible
+  // Detects flash/torch, zoom range, resolution limits, and
+  // multi-camera switching support. Never changes existing
+  // behaviour; only enhances when hardware supports it.
+  // ==========================================================
+  const erCameraCapabilities = {
+    hasFlash: false,
+    hasTorch: false,
+    hasZoom: false,
+    hasCameraSwitch: false,
+    minZoom: 1.0,
+    maxZoom: 1.0,
+    optimalWidth: 1280,
+    optimalHeight: 720,
+    detected: false,
+  };
+
+  let erCurrentZoom = 1.0;
+  let erTorchEnabled = false;
+  let erCameraRecoveryTimer = null;
+  let erCameraRecoveryAttempts = 0;
+  const ER_CAMERA_MAX_RECOVERY_ATTEMPTS = 3;
+
+  // Detect camera capabilities by examining track constraints.
+  // Called once a live stream is available; results cached.
+  async function erDetectCameraCapabilities() {
+    if (erCameraCapabilities.detected) return erCameraCapabilities;
+    if (!mediaStream) return erCameraCapabilities;
+
+    const tracks = mediaStream.getVideoTracks();
+    if (!tracks || tracks.length === 0) return erCameraCapabilities;
+
+    const track = tracks[0];
+
+    // Multi-camera switching
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter((d) => d.kind === "videoinput");
+      erCameraCapabilities.hasCameraSwitch = cameras.length > 1;
+    } catch (e) {
+      erCameraCapabilities.hasCameraSwitch = false;
+    }
+
+    // Capabilities via MediaTrackCapabilities
+    try {
+      const caps = track.getCapabilities();
+      if (caps) {
+        // Zoom range
+        if (caps.zoom) {
+          erCameraCapabilities.hasZoom = true;
+          erCameraCapabilities.minZoom = Number(caps.zoom.min || 1.0);
+          erCameraCapabilities.maxZoom = Number(caps.zoom.max || 1.0);
+        }
+        // Torch / flash
+        if (caps.torch) {
+          erCameraCapabilities.hasTorch = true;
+          erCameraCapabilities.hasFlash = true;
+        }
+      }
+    } catch (e) {
+      // getCapabilities not supported — defaults stay
+    }
+
+    // Resolution hint from current settings
+    try {
+      const settings = track.getSettings();
+      if (settings.width) erCameraCapabilities.optimalWidth = settings.width;
+      if (settings.height) erCameraCapabilities.optimalHeight = settings.height;
+    } catch (e) {
+      // keep defaults
+    }
+
+    erCameraCapabilities.detected = true;
+    return erCameraCapabilities;
+  }
+
+  // Apply zoom level to the active video track.
+  // Levels: 0.1x, 1.0x, 2.0x where hardware supports it.
+  async function erSetZoomLevel(level) {
+    if (!mediaStream) return false;
+    const caps = erCameraCapabilities;
+    if (!caps.hasZoom) {
+      // Zoom unsupported — report but keep UI in sync
+      showSwipeToast("🔍", "Zoom not supported on this camera");
+      return false;
+    }
+
+    const clamped = Math.max(caps.minZoom, Math.min(caps.maxZoom, Number(level) || 1.0));
+    erCurrentZoom = clamped;
+
+    const tracks = mediaStream.getVideoTracks();
+    for (const track of tracks) {
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+      } catch (e) {
+        // Some browsers reject zoom via applyConstraints; try facingMode-preserving fallback
+        console.warn("[WEBZONE ER] Zoom applyConstraints failed:", e);
+        return false;
+      }
+    }
+
+    const zoomBtn = document.getElementById("zoomLevelText");
+    if (zoomBtn) zoomBtn.textContent = clamped.toFixed(1) + "x";
+    showSwipeToast("🔍", "Zoom " + clamped.toFixed(1) + "x");
+    return true;
+  }
+
+  // Cycle through supported zoom levels: 0.1x → 1.0x → 2.0x → 0.1x
+  async function erCycleZoom() {
+    if (!erCameraCapabilities.hasZoom) {
+      await erDetectCameraCapabilities();
+      if (!erCameraCapabilities.hasZoom) return false;
+    }
+
+    let next = erCurrentZoom;
+    if (erCurrentZoom <= 1.0) next = 2.0;
+    else if (erCurrentZoom < 2.0) next = 2.0;
+    else next = erCameraCapabilities.minZoom;
+
+    // Clamp to supported range
+    next = Math.max(erCameraCapabilities.minZoom, Math.min(erCameraCapabilities.maxZoom, next));
+    return await erSetZoomLevel(next);
+  }
+
+  // Toggle flash/torch on the active video track.
+  async function erToggleFlash() {
+    if (!mediaStream) return false;
+    if (!erCameraCapabilities.hasTorch) {
+      await erDetectCameraCapabilities();
+      if (!erCameraCapabilities.hasTorch) {
+        showSwipeToast("⚡", "Flash not supported on this camera");
+        return false;
+      }
+    }
+
+    erTorchEnabled = !erTorchEnabled;
+    const tracks = mediaStream.getVideoTracks();
+    for (const track of tracks) {
+      try {
+        await track.applyConstraints({ advanced: [{ torch: erTorchEnabled }] });
+      } catch (e) {
+        console.warn("[WEBZONE ER] Torch applyConstraints failed:", e);
+        erTorchEnabled = false;
+        return false;
+      }
+    }
+
+    const flashBtn = document.getElementById("flashLightBtn");
+    if (flashBtn) {
+      flashBtn.setAttribute("aria-pressed", String(erTorchEnabled));
+      flashBtn.classList.toggle("flash-active", erTorchEnabled);
+    }
+    showSwipeToast(erTorchEnabled ? "🔦" : "💡", erTorchEnabled ? "Torch ON" : "Torch OFF");
+    return true;
+  }
+
+  // Recover a stalled or disconnected camera stream.
+  async function erRecoverCamera() {
+    if (erCameraRecoveryAttempts >= ER_CAMERA_MAX_RECOVERY_ATTEMPTS) {
+      console.warn("[WEBZONE ER] Max camera recovery attempts reached");
+      showSwipeToast("⚠️", "Camera recovery failed — please restart");
+      return false;
+    }
+
+    erCameraRecoveryAttempts++;
+    console.warn(`[WEBZONE ER] Camera recovery attempt ${erCameraRecoveryAttempts}`);
+
+    try {
+      await startCamera();
+      erCameraRecoveryAttempts = 0;
+      return true;
+    } catch (e) {
+      console.warn("[WEBZONE ER] Camera recovery failed:", e);
+      // Retry after delay
+      erCameraRecoveryTimer = window.setTimeout(() => {
+        erRecoverCamera();
+      }, 1500);
+      return false;
+    }
+  }
+
+  // Clean up camera recovery timer
+  function erCancelCameraRecovery() {
+    if (erCameraRecoveryTimer) {
+      window.clearTimeout(erCameraRecoveryTimer);
+      erCameraRecoveryTimer = null;
+    }
+    erCameraRecoveryAttempts = 0;
+  }
+
+  // Handle camera device disconnection / reconnection
+  function erSetupDeviceChangeListener() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.addEventListener) return;
+    navigator.mediaDevices.addEventListener("devicechange", async () => {
+      if (!mediaStream) return;
+      const tracks = mediaStream.getVideoTracks();
+      const live = tracks.some((t) => t.readyState === "live");
+      if (!live) {
+        showSwipeToast("📷", "Camera disconnected");
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }
+    });
+  }
+
   // Get display name for filter
   function getFilterDisplayName(filter) {
     const names = {
@@ -426,6 +632,8 @@ function initWebZoneERStudio() {
     isFacingUser = !isFacingUser;
     erStoreCameraPreferences();
     erSyncCameraFacingLabel();
+
+    erCancelCameraRecovery();
 
     if (!mediaStream) {
       showSwipeToast("🔄", `${isFacingUser ? "Front" : "Back"} camera selected`);
@@ -2048,6 +2256,95 @@ function initWebZoneERStudio() {
         features: ["artistic_style", "hand_drawn", "creative_effects"]
       }
     ];
+
+  // ==========================================================
+  // LENS INTELLIGENCE STATE — additive, backward-compatible
+  // Favourites, recently used, and per-lens intensity.
+  // Stored in localStorage so they persist across sessions.
+  // ==========================================================
+  const ER_LENS_STORAGE_KEY = "wzb_er_lens_intel_v1";
+
+  const erLensIntel = {
+    favourites: new Set(),
+    recentlyUsed: [],
+    intensity: new Map(), // filterId -> 0..100
+    maxRecent: 8,
+
+    load() {
+      try {
+        const raw = localStorage.getItem(ER_LENS_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.favourites && Array.isArray(parsed.favourites)) {
+          parsed.favourites.forEach((id) => this.favourites.add(id));
+        }
+        if (Array.isArray(parsed.recentlyUsed)) {
+          this.recentlyUsed = parsed.recentlyUsed.slice(0, this.maxRecent);
+        }
+        if (parsed.intensity && typeof parsed.intensity === "object") {
+          Object.entries(parsed.intensity).forEach(([k, v]) => {
+            this.intensity.set(k, Number(v) || 75);
+          });
+        }
+      } catch (e) {
+        // ignore corrupt storage
+      }
+    },
+
+    save() {
+      try {
+        localStorage.setItem(ER_LENS_STORAGE_KEY, JSON.stringify({
+          favourites: Array.from(this.favourites),
+          recentlyUsed: this.recentlyUsed.slice(0, this.maxRecent),
+          intensity: Object.fromEntries(this.intensity),
+        }));
+      } catch (e) {
+        // storage unavailable
+      }
+    },
+
+    isFavourite(filterId) {
+      return this.favourites.has(filterId);
+    },
+
+    toggleFavourite(filterId) {
+      if (this.favourites.has(filterId)) {
+        this.favourites.delete(filterId);
+        this.save();
+        return false;
+      }
+      this.favourites.add(filterId);
+      this.save();
+      return true;
+    },
+
+    markRecent(filterId) {
+      if (!filterId) return;
+      this.recentlyUsed = this.recentlyUsed.filter((id) => id !== filterId);
+      this.recentlyUsed.unshift(filterId);
+      if (this.recentlyUsed.length > this.maxRecent) {
+        this.recentlyUsed.length = this.maxRecent;
+      }
+      this.save();
+    },
+
+    getIntensity(filterId) {
+      if (!filterId) return 75;
+      return this.intensity.get(filterId) ?? 75;
+    },
+
+    setIntensity(filterId, value) {
+      if (!filterId) return;
+      const clamped = Math.max(0, Math.min(100, Number(value) || 75));
+      this.intensity.set(filterId, clamped);
+      this.save();
+    },
+  };
+
+  erLensIntel.load();
+
+  // Expose globally so other studio modules can read/write lens intensity/favourites
+  window.ER_LENS_INTEL = erLensIntel;
 
   /*
    * IMPORTANT:
@@ -4319,27 +4616,26 @@ function initWebZoneERStudio() {
 
   const zoomLevelText = document.getElementById("zoomLevelText");
 
-  let currentZoom = 1.0;
-
-  const zoomLevels = [1.0, 2.0, 0.5];
-
-  let zoomIndex = 0;
-
   if (zoomLevelBtn && zoomLevelText) {
-    zoomLevelBtn.addEventListener("click", () => {
-      zoomIndex = (zoomIndex + 1) % zoomLevels.length;
+    zoomLevelBtn.addEventListener("click", async () => {
+      // Detect capabilities on first use
+      await erDetectCameraCapabilities();
 
-      currentZoom = zoomLevels[zoomIndex];
-
-      zoomLevelText.textContent = `${currentZoom.toFixed(1)}x`;
-
-      if (canvas) {
-        canvas.style.transform = `scale(${currentZoom})`;
-
-        canvas.style.transition = "transform 0.25s ease";
+      const ok = await erCycleZoom();
+      if (!ok && !erCameraCapabilities.hasZoom) {
+        // Fallback: CSS-scale only if hardware zoom unsupported
+        let currentZoom = Number(zoomLevelText.textContent.replace("x", "")) || 1.0;
+        const zoomLevels = [1.0, 2.0, 0.5];
+        let idx = zoomLevels.indexOf(currentZoom);
+        idx = (idx + 1) % zoomLevels.length;
+        currentZoom = zoomLevels[idx];
+        zoomLevelText.textContent = `${currentZoom.toFixed(1)}x`;
+        if (canvas) {
+          canvas.style.transform = `scale(${currentZoom})`;
+          canvas.style.transition = "transform 0.25s ease";
+        }
+        showSwipeToast("🔍", `Zoom: ${currentZoom.toFixed(1)}x (digital fallback)`);
       }
-
-      showSwipeToast("🔍", `Zoom: ${currentZoom.toFixed(1)}x`);
     });
   }
 
@@ -4368,17 +4664,19 @@ function initWebZoneERStudio() {
   if (flashLightBtn) {
     flashLightBtn.classList.toggle("active", isStudioLightEnabled);
     flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
-    flashLightBtn.addEventListener("click", () => {
-      isStudioLightEnabled = !isStudioLightEnabled;
-
-      flashLightBtn.classList.toggle("active", isStudioLightEnabled);
-      flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
-      erStoreCameraPreferences();
-
-      showSwipeToast(
-        "⚡",
-        isStudioLightEnabled ? "Studio Light ON" : "Studio Light OFF",
-      );
+    flashLightBtn.addEventListener("click", async () => {
+      // Try hardware torch first; fall back to studio-light UI toggle
+      const torchOk = await erToggleFlash();
+      if (!torchOk && !erCameraCapabilities.hasTorch) {
+        isStudioLightEnabled = !isStudioLightEnabled;
+        flashLightBtn.classList.toggle("active", isStudioLightEnabled);
+        flashLightBtn.setAttribute("aria-pressed", String(isStudioLightEnabled));
+        erStoreCameraPreferences();
+        showSwipeToast(
+          "⚡",
+          isStudioLightEnabled ? "Studio Light ON" : "Studio Light OFF",
+        );
+      }
     });
   }
 
@@ -5192,6 +5490,23 @@ function initWebZoneERStudio() {
 
     startRenderLoop();
 
+    // Detect camera capabilities (zoom, flash, resolution, switching)
+    erDetectCameraCapabilities().then((caps) => {
+      console.log("[WEBZONE ER] Camera capabilities:", caps);
+      // Hide zoom button if hardware zoom unsupported
+      const zoomBtn = document.getElementById("zoomLevelBtn");
+      if (zoomBtn) {
+        zoomBtn.style.display = caps.hasZoom ? "inline-block" : "none";
+      }
+      const flashBtn = document.getElementById("flashLightBtn");
+      if (flashBtn) {
+        flashBtn.style.display = caps.hasTorch ? "inline-block" : "none";
+      }
+    });
+
+    // Listen for camera disconnection / reconnection
+    erSetupDeviceChangeListener();
+
     console.log("[WEBZONE ER] Camera started successfully:", {
       width: video.videoWidth,
       height: video.videoHeight,
@@ -5355,6 +5670,17 @@ function initWebZoneERStudio() {
       video.playsInline = true;
       video.srcObject = mediaStream;
 
+      // Video error / stall recovery — automatic recovery on media failure
+      video.addEventListener("error", () => {
+        console.warn("[WEBZONE ER] Video element error:", video.error?.message);
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { once: true });
+      video.addEventListener("stalled", () => {
+        erCancelCameraRecovery();
+        erRecoverCamera();
+      }, { passive: true });
+
       isDemoMode = false;
 
       if (micStatusIndicator) {
@@ -5434,6 +5760,8 @@ function initWebZoneERStudio() {
   function stopCameraFeed() {
     erPerf.running = false;
     setCameraStageState("idle");
+
+    erCancelCameraRecovery();
 
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
