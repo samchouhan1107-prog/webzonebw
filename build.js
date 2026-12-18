@@ -40,6 +40,7 @@ async function build() {
     sourcemap: "external",
     format: "esm",
     target: ["es2020"],
+    metafile: true,
     logLevel: "info",
     packages: "external",
   });
