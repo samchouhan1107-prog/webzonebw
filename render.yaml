@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: webzonebw-api
+    env: node
+    buildCommand: npm install --production
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: HOST
+        value: 0.0.0.0
+      - key: ADMIN_EMAIL
+        value: admin@webzonebw.in
+      - key: ADMIN_PASSWORD
+        value: CHANGE_ME_MIN_12_CHARS
+      - key: ADMIN_KEY
+        value: GENERATE_ME
+      - key: ALLOWED_ORIGINS
+        value: https://webzonebw.in
+      - key: ADMIN_API_BASE
+        value: https://webzonebw.onrender.com
+      - key: HTTPS_PASSPHRASE
+        value: webzonebw
+      - key: PAYPAL_MODE
+        value: LIVE
+      - key: ORDER_EMAIL
+        value: sam.chouhan32@gmail.com

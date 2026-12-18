@@ -1436,6 +1436,76 @@ body.light-mode .sidebar-close-btn:hover {
     margin-top: 28px;
 }
 
+/* ==========================================================
+   PAID SERVICES — SERVICE TILE GRID
+============================================================ */
+
+.service-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.service-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 140px;
+    padding: 24px 16px;
+    text-align: center;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.service-tile span:first-child {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.service-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.service-tile:active {
+    transform: translateY(0);
+}
+
+.service-note {
+    margin-top: 24px;
+    padding: 16px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.service-note strong {
+    color: var(--text-main);
+}
+
+@media (max-width: 768px) {
+    .service-tile-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+    .service-tile {
+        min-height: 120px;
+        padding: 20px 12px;
+        font-size: 14px;
+    }
+    .service-tile span:first-child {
+        font-size: 28px;
+    }
+}
+
 
 /* ==========================================================
    12 — GLOBAL BUTTON
