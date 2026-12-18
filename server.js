@@ -1511,12 +1511,6 @@ app.post("/api/halloween/validate-promo", (req, res) => {
 
 const ER_LICENSE_STORE = path.join(__dirname, "data", "licenses.json");
 
-const licenseStore = {
-    orders: new Map(),      // orderId -> { orderId, email, plan, amount, status, createdAt }
-    licenses: new Map(),    // licenseKey -> { licenseKey, email, orderId, status, issuedAt, lastVerifiedAt }
-    faceFilterEntitlements: new Map()  // entitlementId -> { entitlementId, userId, filterId, orderId, purchasedAt, expiresAt, status }
-};
-
 function loadLicenseStore() {
     loadLicenseStoreFromDb();
 }
@@ -1780,10 +1774,10 @@ app.use((req, res, next) => {
         "/er-enhanced-demo.html": "/er/",
         "/halloween": "/er/",
         "/halloween/": "/er/",
-        "/admin": "/index.html/admin103.html",
-        "/admin.html": "/index.html/admin103.html",
-        "/admin103": "/index.html/admin103.html",
-        "/admin103.html": "/index.html/admin103.html"
+        "/admin": "/admin103.html",
+        "/admin.html": "/admin103.html",
+        "/admin103": "/admin103.html",
+        "/admin103.html": "/admin103.html"
     };
 
     const requestPath = ((req.path || "/").replace(/\/+$/, "") || "/").toLowerCase();

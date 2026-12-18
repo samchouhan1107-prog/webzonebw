@@ -197,15 +197,20 @@
                                 <div class="perm-alert-header">
                                     <div class="perm-alert-icon-wrap" id="permAlertIconWrap">
                                         <span id="permAlertIcon">⚠️</span>
+                                        <span id="permAlertBadge">Camera Access</span>
                                     </div>
                                     <div class="perm-alert-title-block">
                                         <h3 id="permAlertTitle">Camera Access Required</h3>
                                         <p id="permAlertMessage">WEBZONEBW-ER needs camera access to create amazing AR effects.</p>
                                     </div>
                                 </div>
+                                <button type="button" class="perm-alert-close" id="permAlertCloseBtn" aria-label="Close Camera Permission Alert">✕</button>
                                 <div class="perm-alert-actions">
                                     <button type="button" class="btn perm-path-btn perm-path-camera" id="permAllowBtn">
                                         <span aria-hidden="true">📷</span> Start Camera
+                                    </button>
+                                    <button type="button" class="btn perm-path-btn perm-path-retry" id="permRetryBtn" style="display:none;">
+                                        <span aria-hidden="true">🔄</span> Retry Camera
                                     </button>
                                     <button type="button" class="btn perm-path-btn perm-path-upload" id="permUploadBtn">
                                         <span aria-hidden="true">📁</span> Upload Photo
@@ -264,6 +269,9 @@
                             <button type="button" class="mobile-gallery-preview" id="mobileGalleryPreviewBtn" title="Open saved snapshots" aria-label="Open saved snapshots">
                                 <img id="mobileGalleryPreviewImage" alt="" hidden>
                                 <span id="mobileGalleryPreviewPlaceholder" aria-hidden="true">▧</span>
+                            </button>
+                            <button type="button" class="cam-vertical-btn mobile-camera-flip" id="flipCameraBtn" title="Switch front or back camera" aria-label="Switch front or back camera">
+                                <span aria-hidden="true">🔄</span>
                             </button>
                             <button type="button" class="cam-vertical-btn mobile-camera-flip" id="flipCameraBtnFloating" title="Switch front or back camera" aria-label="Switch front or back camera">
                                 <span aria-hidden="true">🔄</span>
@@ -695,7 +703,9 @@
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
     <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
     <script defer src="../js/er-gallery.js?v=1.2.0"></script>
-    <script defer src="../js/halloween.js?v=3.6.2"></script>
+    <!-- STANDARD LENS RUNTIME — halloween.js owns camera/renderer + allFilterConfigs (must load before lens catalog) -->
+    <script defer src="../js/halloween.js?v=3.0.0"></script>
+    <script defer src="../js/er-studio-engine.js?v=3.6.2"></script>
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.0.0"></script>

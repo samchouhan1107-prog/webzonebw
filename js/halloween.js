@@ -434,7 +434,13 @@ function initWebZoneERStudio() {
 
     mediaStream.getTracks().forEach((track) => track.stop());
     mediaStream = null;
-    await initCamera();
+    if (video) {
+      video.pause();
+      video.srcObject = null;
+    }
+    setCameraStageState("idle");
+    await waitForCameraRelease(280);
+    await startCamera();
   }
 
   function erSyncCameraFacingLabel() {
@@ -774,26 +780,227 @@ function initWebZoneERStudio() {
   let isAudioPlaying = false;
   let soundNodes = [];
 
-  // Advanced Biometric Face Tracking & Smart Inventory State
-  // Mobile / Tablet Optimized
-  let faceBox = {
-    x: 0.5,
-    y: 0.42,
-    w: 0.32,
-    h: 0.44,
-    targetX: 0.5,
-    targetY: 0.42,
-    targetW: 0.32,
-    targetH: 0.44,
+  // ==========================================================
+  // UNIFIED FACE TRACKER — single source of truth for face detection & tracking
+  // One shared pipeline, stable during head movement, multi-face safe,
+  // and does NOT reset when lenses change.
+  // ==========================================================
+  const UnifiedFaceTracker = {
+    // Live smoothed output (0..1 normalized). All shaders read faceBox.x/y/w/h.
+    faceBox: { x: 0.5, y: 0.42, w: 0.32, h: 0.44 },
+    // Raw target from latest detection (0..1 normalized).
+    target: { x: 0.5, y: 0.42, w: 0.32, h: 0.44 },
+
+    // All detected faces (multi-face safe). Largest = primary.
+    faces: [],
+    primaryIndex: 0,
+
+    nativeFaceDetector: null,
+    isDetecting: false,
+    isEnabled: true,
+
+    detectionMethod: "scanning", // "native" | "chrominance" | "center" | "scanning"
+    lastDetectTime: 0,
+    confidence: 0,
+
+    // Offscreen canvas for chrominance fallback (Safari/iOS, no FaceDetector)
+    analysisCanvas: null,
+    analysisCtx: null,
+
+    init() {
+      if (typeof window !== "undefined" && "FaceDetector" in window) {
+        try {
+          this.nativeFaceDetector = new window.FaceDetector({
+            maxDetectedFaces: 5,
+            fastMode: true,
+          });
+        } catch (e) {
+          this.nativeFaceDetector = null;
+        }
+      }
+      if (typeof document !== "undefined") {
+        this.analysisCanvas = document.createElement("canvas");
+        this.analysisCanvas.width = 48;
+        this.analysisCanvas.height = 36;
+        this.analysisCtx = this.analysisCanvas.getContext("2d", {
+          willReadFrequently: true,
+        });
+      }
+    },
+
+    // Called once per frame. Returns true if at least one face is tracked.
+    update(video, now) {
+      if (!this.isEnabled || isDemoMode || !video || video.readyState < 2) {
+        this.smooth(0.08);
+        return false;
+      }
+
+      if (!this.isDetecting && now - this.lastDetectTime > 120) {
+        this.lastDetectTime = now;
+        this.detect(video);
+      }
+
+      this.smooth();
+      return this.faces.length > 0;
+    },
+
+    detect(video) {
+      this.isDetecting = true;
+
+      const run = async () => {
+        try {
+          let faces = [];
+
+          if (this.nativeFaceDetector) {
+            faces = await this.nativeFaceDetector.detect(video);
+            this.detectionMethod = "native";
+          } else {
+            faces = this.detectChrominance(video);
+            this.detectionMethod = faces.length > 0 ? "chrominance" : "scanning";
+          }
+
+          const vw = video.videoWidth || 640;
+          const vh = video.videoHeight || 480;
+
+          const normalized = faces.map((f) => {
+            const b = f.boundingBox || f;
+            const cx = (b.x + b.width / 2) / vw;
+            const cy = (b.y + b.height / 2) / vh;
+            const w = Math.max(0.1, Math.min(0.7, (b.width / vw) * 1.15));
+            const h = Math.max(0.15, Math.min(0.8, (b.height / vh) * 1.25));
+            return { x: cx, y: cy, w, h };
+          });
+
+          if (normalized.length > 0) {
+            // Sort by area (largest = primary face)
+            normalized.sort((a, b) => b.w * b.h - a.w * b.h);
+            this.faces = normalized;
+            this.primaryIndex = 0;
+
+            const p = this.faces[0];
+            // Account for front-camera mirroring
+            p.x = isFacingUser ? 1 - p.x : p.x;
+
+            this.target.x = p.x;
+            this.target.y = p.y;
+            this.target.w = p.w;
+            this.target.h = p.h;
+            this.confidence = 100;
+            this.detectionMethod = this.detectionMethod || "native";
+          } else {
+            this.faces = [];
+            this.target.x = 0.5;
+            this.target.y = 0.42;
+            this.target.w = 0.32;
+            this.target.h = 0.44;
+            this.confidence = 0;
+            this.detectionMethod = "scanning";
+          }
+        } catch (e) {
+          console.warn("[UnifiedFaceTracker] detection failed:", e);
+          this.faces = [];
+          this.confidence = 0;
+          this.detectionMethod = "scanning";
+        } finally {
+          this.isDetecting = false;
+        }
+      };
+
+      run();
+    },
+
+    detectChrominance(video) {
+      if (!this.analysisCanvas || !this.analysisCtx) return [];
+      try {
+        this.analysisCtx.drawImage(video, 0, 0, 48, 36);
+        const pixels = this.analysisCtx.getImageData(0, 0, 48, 36).data;
+        let skin = 0;
+        let samples = 0;
+        for (let py = 4; py < 32; py += 2) {
+          for (let px = 4; px < 44; px += 2) {
+            const idx = (py * 48 + px) * 4;
+            const r = pixels[idx];
+            const g = pixels[idx + 1];
+            const b = pixels[idx + 2];
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            if (
+              r > 70 &&
+              g > 35 &&
+              b > 20 &&
+              r > g * 1.08 &&
+              g > b * 1.05 &&
+              max - min > 18
+            ) {
+              skin++;
+            }
+            samples++;
+          }
+        }
+        const ratio = skin / Math.max(1, samples);
+        if (ratio > 0.14) {
+          return [{ boundingBox: { x: 0, y: 0, width: 48, height: 36 } }];
+        }
+      } catch (e) {
+        // ignore
+      }
+      return [];
+    },
+
+    // Adaptive smoothing: faster when the head moves, slower when stable.
+    smooth(factorOverride) {
+      const dx = Math.abs(this.target.x - this.faceBox.x);
+      const dy = Math.abs(this.target.y - this.faceBox.y);
+      const moveSpeed = Math.min(1, (dx + dy) * 3); // 0..1 based on distance
+      const smooth = factorOverride !== undefined
+        ? factorOverride
+        : 0.12 + moveSpeed * 0.25; // 0.12 (stable) to 0.37 (moving)
+
+      this.faceBox.x += (this.target.x - this.faceBox.x) * smooth;
+      this.faceBox.y += (this.target.y - this.faceBox.y) * smooth;
+      this.faceBox.w += (this.target.w - this.faceBox.w) * (smooth * 0.85);
+      this.faceBox.h += (this.target.h - this.faceBox.h) * (smooth * 0.85);
+    },
+
+    enable() {
+      this.isEnabled = true;
+    },
+
+    disable() {
+      this.isEnabled = false;
+      this.faces = [];
+      // Mutate in place so the external `faceBox` alias stays valid.
+      this.faceBox.x = 0.5;
+      this.faceBox.y = 0.42;
+      this.faceBox.w = 0.32;
+      this.faceBox.h = 0.44;
+      this.target.x = 0.5;
+      this.target.y = 0.42;
+      this.target.w = 0.32;
+      this.target.h = 0.44;
+      this.confidence = 0;
+      this.detectionMethod = "scanning";
+    },
+
+    // Reset detection state only — keeps faceBox intact so lens switches
+    // do not cause tracking jumps or resets.
+    resetDetection() {
+      this.faces = [];
+      this.confidence = 0;
+      this.detectionMethod = "scanning";
+    },
   };
 
-  let nativeFaceDetector = null;
+  UnifiedFaceTracker.init();
+
+  // Alias so all existing shader references to faceBox.x/y/w/h keep working.
+  let faceBox = UnifiedFaceTracker.faceBox;
+
+  // Legacy globals kept for external consumers (toggle buttons, UI, etc.)
+  let nativeFaceDetector = UnifiedFaceTracker.nativeFaceDetector;
   let isDetectingFace = false;
   let isFaceDetected = false;
-
   let detectionMethod = "scanning";
-  // "native" | "chrominance" | "touch_lock" | "scanning"
-
   let lastFaceDetectTimestamp = 0;
   let faceDetectionConfidence = 0;
 
@@ -808,21 +1015,6 @@ function initWebZoneERStudio() {
 
   let currentLighting = "good";
   // "good" | "low" | "bright"
-
-  // Offscreen Canvas for Mobile/Tablet
-  // Skin-Chrominance & Optical Centroid Analysis
-  let analysisCanvas = null;
-  let analysisCtx = null;
-
-  if (typeof document !== "undefined") {
-    analysisCanvas = document.createElement("canvas");
-    analysisCanvas.width = 48;
-    analysisCanvas.height = 36;
-
-    analysisCtx = analysisCanvas.getContext("2d", {
-      willReadFrequently: true,
-    });
-  }
 
   // =========================================================
   // POSE / MOTION TRACKING STATE
@@ -1201,8 +1393,10 @@ function initWebZoneERStudio() {
     }
   }
 
-  if (cameraStageStartBtn && snapBtn) {
-    cameraStageStartBtn.addEventListener("click", () => snapBtn.click());
+  if (cameraStageStartBtn) {
+    cameraStageStartBtn.addEventListener("click", async () => {
+      await startCamera();
+    });
   }
   if (cameraStageDemoBtn) {
     cameraStageDemoBtn.addEventListener("click", startDemoMode);
@@ -4217,8 +4411,7 @@ function initWebZoneERStudio() {
       erStoreCameraPreferences();
 
       if (!isFaceTrackingEnabled) {
-        isFaceDetected = false;
-        faceDetectionConfidence = 0;
+        UnifiedFaceTracker.disable();
       }
 
       updateSmartInventoryUI();
@@ -5101,7 +5294,8 @@ function initWebZoneERStudio() {
       if (
         !window.isSecureContext &&
         location.hostname !== "localhost" &&
-        location.hostname !== "127.0.0.1"
+        location.hostname !== "127.0.0.1" &&
+        location.hostname !== "::1"
       ) {
         const securityError = new Error("Camera requires HTTPS or localhost.");
 
@@ -5269,7 +5463,18 @@ function initWebZoneERStudio() {
     isFaceDetected = false;
     detectionMethod = "scanning";
     faceDetectionConfidence = 0;
+    UnifiedFaceTracker.resetDetection();
   }
+
+  // ==========================================================
+  // PAGE CLEANUP — release camera stream when leaving the page
+  // ==========================================================
+
+  function releaseCameraOnUnload() {
+    stopCameraFeed();
+  }
+
+  window.addEventListener("beforeunload", releaseCameraOnUnload, { passive: true });
 
   // ==========================================================
   // START BUTTON
@@ -6349,7 +6554,7 @@ function initWebZoneERStudio() {
   }
 
   // ==========================================================
-  // FACE TRACKING ENGINE
+  // FACE TRACKING ENGINE — delegates to UnifiedFaceTracker
   // ==========================================================
 
   async function updateFaceTracking() {
@@ -6359,156 +6564,17 @@ function initWebZoneERStudio() {
 
     const now = performance.now();
 
-    const time = now * 0.001;
+    /* Single shared detection + smoothing pipeline.
+     * Runs inside the RAF loop so tracking stays stable
+     * during head movement and never resets on lens switch. */
+    UnifiedFaceTracker.update(video, now);
 
-    /*
-     * Run native face detection asynchronously.
-     *
-     * Detection is throttled so mobile/tablet devices
-     * do not have to process a face on every frame.
-     */
-    if (
-      !isDemoMode &&
-      video.readyState >= 2 &&
-      !isDetectingFace &&
-      now - lastFaceDetectTimestamp > 120
-    ) {
-      lastFaceDetectTimestamp = now;
-
-      if (nativeFaceDetector) {
-        isDetectingFace = true;
-
-        try {
-          const faces = await nativeFaceDetector.detect(video);
-
-          if (faces && faces.length > 0) {
-            const b = faces[0].boundingBox;
-
-            const vw = video.videoWidth || 640;
-
-            const vh = video.videoHeight || 480;
-
-            /*
-             * Normalize detector coordinates
-             * into 0 → 1 space.
-             */
-            const rawCx = (b.x + b.width / 2) / vw;
-
-            const rawCy = (b.y + b.height / 2) / vh;
-
-            const rawW = b.width / vw;
-
-            const rawH = b.height / vh;
-
-            /*
-             * Account for front-camera mirroring.
-             */
-            faceBox.targetX = isFacingUser ? 1 - rawCx : rawCx;
-
-            faceBox.targetY = rawCy;
-
-            /*
-             * Expand the detected box slightly
-             * so face-mounted effects have room.
-             */
-            faceBox.targetW = Math.max(0.24, Math.min(0.55, rawW * 1.15));
-
-            faceBox.targetH = Math.max(0.32, Math.min(0.65, rawH * 1.25));
-
-            /*
-             * Native FaceDetector does not expose
-             * a universal confidence percentage.
-             *
-             * Keep this as an internal "detected"
-             * state rather than presenting a fake
-             * biometric certainty to the user.
-             */
-            faceDetectionConfidence = 100;
-            isFaceDetected = true;
-            detectionMethod = "native";
-          } else {
-            isFaceDetected = false;
-            faceDetectionConfidence = 0;
-            detectionMethod = "scanning";
-          }
-        } catch (e) {
-          isFaceDetected = false;
-          faceDetectionConfidence = 0;
-          detectionMethod = "scanning";
-          console.warn(
-            "[WEBZONE ER] Face detection temporarily unavailable.",
-            e,
-          );
-        } finally {
-          isDetectingFace = false;
-        }
-      } else {
-        // Lightweight browser fallback for Safari/iOS and
-        // browsers that do not expose FaceDetector.
-        try {
-          if (analysisCanvas && analysisCtx) {
-            analysisCtx.drawImage(video, 0, 0, 48, 36);
-            const pixels = analysisCtx.getImageData(0, 0, 48, 36).data;
-            let skin = 0;
-            let samples = 0;
-
-            for (let py = 4; py < 32; py += 2) {
-              for (let px = 4; px < 44; px += 2) {
-                const idx = (py * 48 + px) * 4;
-                const r = pixels[idx];
-                const g = pixels[idx + 1];
-                const b = pixels[idx + 2];
-                const max = Math.max(r, g, b);
-                const min = Math.min(r, g, b);
-                if (
-                  r > 70 &&
-                  g > 35 &&
-                  b > 20 &&
-                  r > g * 1.08 &&
-                  g > b * 1.05 &&
-                  max - min > 18
-                )
-                  skin++;
-                samples++;
-              }
-            }
-
-            const ratio = skin / Math.max(1, samples);
-            isFaceDetected = ratio > 0.14;
-            detectionMethod = isFaceDetected ? "chrominance" : "scanning";
-            faceDetectionConfidence = Math.max(0, Math.min(99, ratio * 220));
-
-            if (isFaceDetected) {
-              faceBox.targetX = 0.5;
-              faceBox.targetY = 0.42;
-              faceBox.targetW = 0.32;
-              faceBox.targetH = 0.44;
-            }
-          }
-        } catch (e) {
-          isFaceDetected = false;
-          detectionMethod = "scanning";
-        }
-      }
-    }
-
-    /*
-     * Smooth interpolation.
-     *
-     * This prevents filters from jumping around when
-     * the detector updates its bounding box.
-     */
-    faceBox.x += (faceBox.targetX - faceBox.x) * 0.18;
-
-    faceBox.y += (faceBox.targetY - faceBox.y) * 0.18;
-
-    if (faceBox.targetW) {
-      faceBox.w += (faceBox.targetW - faceBox.w) * 0.15;
-    }
-
-    if (faceBox.targetH) {
-      faceBox.h += (faceBox.targetH - faceBox.h) * 0.15;
-    }
+    // Keep legacy globals in sync for any external consumers.
+    isDetectingFace = UnifiedFaceTracker.isDetecting;
+    isFaceDetected = UnifiedFaceTracker.faces.length > 0;
+    detectionMethod = UnifiedFaceTracker.detectionMethod;
+    faceDetectionConfidence = UnifiedFaceTracker.confidence;
+    lastFaceDetectTimestamp = UnifiedFaceTracker.lastDetectTime;
   }
 
   // ==========================================================
