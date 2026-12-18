@@ -1187,6 +1187,12 @@ body.light-mode .sidebar-nav ul li a.active {
     line-height: 1.6;
 }
 
+.header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
 .header-utilities {
     display: flex;
     align-items: center;
@@ -1440,6 +1446,32 @@ body.light-mode .sidebar-close-btn:hover {
    PAID SERVICES — SERVICE TILE GRID
 ============================================================ */
 
+.service-request-section {
+    margin-top: 30px;
+    padding: 30px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+}
+
+.service-request-section h2 {
+    margin: 0 0 12px;
+    font-size: 25px;
+    color: var(--text-heading);
+    text-align: center;
+}
+
+.service-request-section p {
+    margin: 0 0 24px;
+    color: var(--text-secondary);
+    font-size: 15px;
+    text-align: center;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
 .service-tile-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -1453,62 +1485,126 @@ body.light-mode .sidebar-close-btn:hover {
     align-items: center;
     justify-content: center;
     gap: 12px;
-    min-height: 160px;
-    padding: 20px 16px;
+    min-height: 180px;
+    padding: 24px 16px;
     text-align: center;
     text-decoration: none;
     font-size: 14px;
     font-weight: 600;
     color: var(--text-main);
+    background: var(--surface-card-hover);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-md);
+    transition: all var(--theme-transition-duration) var(--theme-transition-timing);
+}
+
+.service-tile:hover {
+    background: var(--surface-card-active);
+    border-color: var(--border-color-hover);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
 }
 
 .service-tile-img {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 56px;
     object-fit: contain;
-    filter: grayscale(30%) opacity(0.85);
-    transition: filter var(--theme-transition-duration) var(--theme-transition-timing);
+    filter: grayscale(40%) opacity(0.85);
+    transition: all var(--theme-transition-duration) var(--theme-transition-timing);
 }
 
 .service-tile:hover .service-tile-img {
     filter: grayscale(0%) opacity(1);
-    transform: scale(1.1);
+    transform: scale(1.15);
 }
 
 .service-tile span {
     font-size: 13px;
     line-height: 1.3;
     max-width: 200px;
+    margin-top: 6px;
 }
 
 .service-note {
     margin-top: 24px;
-    padding: 16px;
-    background: var(--surface-card);
-    border: 1px solid var(--border-color-light);
+    padding: 18px;
+    background: var(--surface-badge-mint);
+    border: 1px solid var(--border-color-mint);
     border-radius: var(--radius-md);
     color: var(--text-secondary);
     font-size: 14px;
     line-height: 1.6;
+    text-align: center;
 }
 
 .service-note strong {
     color: var(--text-main);
 }
 
+.service-hero-image {
+    margin: 24px 0;
+    text-align: center;
+}
+
+.service-hero-img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color-light);
+    box-shadow: var(--shadow-card);
+    display: block;
+    margin: 0 auto;
+}
+
+/* ==========================================================
+   ARTICLE IMAGE MANAGEMENT
+   ========================================================== */
+
+.article-hero-image {
+    margin: 24px 0;
+    text-align: center;
+}
+
+.article-content-image {
+    margin: 20px 0;
+    text-align: center;
+}
+
+.article-diagram {
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color-light);
+    box-shadow: var(--shadow-card);
+    display: block;
+    margin: 0 auto;
+}
+
+.article-image-caption {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-align: center;
+    font-style: italic;
+}
+
 @media (max-width: 768px) {
+    .service-request-section {
+        padding: 20px 16px;
+    }
     .service-tile-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 12px;
     }
     .service-tile {
-        min-height: 120px;
-        padding: 20px 12px;
-        font-size: 14px;
+        min-height: 160px;
+        padding: 18px 12px;
+        font-size: 13px;
     }
     .service-tile-img {
-        width: 40px;
-        height: 40px;
+        width: 48px;
+        height: 48px;
     }
 }
 
@@ -9508,6 +9604,85 @@ select:focus-visible {
 
 .article-section {
     scroll-margin-top: 90px;
+}
+
+.article-note {
+    margin: 18px 0;
+    padding: 14px 18px;
+    background: var(--surface-badge);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-sm);
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+
+.article-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: 18px;
+}
+
+.article-table th,
+.article-table td {
+    border: 1px solid var(--border-color-light);
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 0.94rem;
+    overflow-wrap: anywhere;
+}
+
+.article-table th {
+    background: var(--surface-card-hover);
+    color: var(--text-heading);
+    font-weight: 700;
+}
+
+.article-table tr:nth-child(even) {
+    background: var(--surface-card-hover);
+}
+
+.article-service-connection {
+    margin-top: 40px;
+    padding: 26px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-md);
+}
+
+.article-service-connection h2 {
+    margin: 0 0 14px;
+    font-size: 1.25rem;
+    color: var(--text-heading);
+}
+
+.service-links {
+    margin-top: 14px;
+}
+
+.service-links ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+.service-links li a {
+    display: block;
+    padding: 8px 12px;
+    color: var(--text-link);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color-light);
+    transition: all 0.2s ease;
+}
+
+.service-links li a:hover {
+    background: var(--surface-card-hover);
+    border-color: var(--border-color-hover);
+    color: var(--text-main);
 }
 
 .article-table-scroll {
