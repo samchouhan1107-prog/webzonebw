@@ -1,11 +1,19 @@
 (function () {
   "use strict";
 
+  // Don't run on ER studio pages - they have their own PWA
+  if (window.location.pathname.includes("/er/")) {
+    return;
+  }
+
   const installButton = document.getElementById("installWebZoneAppBtn");
   const status = document.getElementById("pwaStatus");
   let installPrompt = null;
   let onlineMessageTimer = 0;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  
+  // Only show install button on home page
+  const isHomePage = window.location.pathname === "/" || window.location.pathname.endsWith("/index.html") || window.location.pathname === "/index.html";
 
   function isStandalone() {
     return window.matchMedia("(display-mode: standalone)").matches ||
@@ -33,7 +41,10 @@
     }
   }
 
-  if (installButton) installButton.hidden = isStandalone();
+  // Only show install button on home page and if not already installed
+  if (installButton) {
+    installButton.hidden = isStandalone() || !isHomePage;
+  }
   updateConnectionStatus(false);
   window.addEventListener("offline", () => updateConnectionStatus(false));
   window.addEventListener("online", () => updateConnectionStatus(true));
@@ -51,7 +62,10 @@
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     installPrompt = event;
-    if (installButton && !isStandalone()) installButton.hidden = false;
+    // Only show install button on home page
+    if (installButton && !isStandalone() && isHomePage) {
+      installButton.hidden = false;
+    }
   });
 
   window.addEventListener("appinstalled", () => {

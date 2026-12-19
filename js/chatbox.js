@@ -906,15 +906,15 @@ body.light-mode #webzonebw-chatbox-input {
     /* Relative stacking context so the opened panel can layer above
        header content without fighting page-level z-indexes. */
     position: relative !important;
-    z-index: 20;
+    z-index: 15;
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
-    width: auto;
-    height: auto;
+    width: 40px;
+    height: 40px;
     min-height: 40px;
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0;
+    gap: 0;
     background: var(--bg-sidebar);
     border: 1px solid var(--border-color);
     border-radius: 10px;
@@ -922,6 +922,7 @@ body.light-mode #webzonebw-chatbox-input {
     align-items: center;
     box-shadow: none;
     flex-shrink: 0;
+    transition: all 0.2s ease;
 }
 
 body.light-mode #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
@@ -933,23 +934,22 @@ body.light-mode #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle:hover {
     background: var(--surface-card-hover);
     border-color: var(--border-color-hover);
+    transform: translateY(-2px);
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle[aria-expanded="true"] {
     background: var(--brand-green);
     border-color: var(--brand-green);
     color: #000;
+    transform: translateY(-2px);
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-icon {
     font-size: 17px;
+    line-height: 1;
 }
 
-#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label {
-    display: inline-flex;
-    font-size: 0.85rem;
-    font-weight: 700;
-}
+
 
 
 
