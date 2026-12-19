@@ -243,9 +243,20 @@
             isOpen = !isOpen;
             body.hidden = !isOpen;
             toggle.setAttribute("aria-expanded", String(isOpen));
+            // Visual minimized/restored state for the floating toggle
+            container.classList.toggle("webzonebw-chatbox--open", isOpen);
+            // Swap the toggle icon between open/closed states
+            const icon = toggle.querySelector(".webzonebw-chatbox-icon");
+            if (icon) icon.textContent = isOpen ? "✕" : "💬";
             if (isOpen) {
                 input.focus();
                 document.getElementById("webzonebw-chatbox-badge").textContent = "";
+                // Bring the panel to the front when opened
+                body.style.zIndex = "1160";
+                toggle.style.zIndex = "1170";
+            } else {
+                body.style.zIndex = "";
+                toggle.style.zIndex = "";
             }
         });
 
@@ -254,6 +265,9 @@
             isOpen = false;
             body.hidden = true;
             toggle.setAttribute("aria-expanded", "false");
+            container.classList.remove("webzonebw-chatbox--open");
+            body.style.zIndex = "";
+            toggle.style.zIndex = "";
         });
 
         function sendMessage() {
@@ -360,6 +374,32 @@ body.light-mode #webzonebw-chatbox-toggle {
 
 #webzonebw-chatbox-toggle[aria-expanded="true"] {
     background: var(--brand-green, #22c55e);
+}
+
+/* Open state — panel is visible; toggle stays beside it without overlapping */
+#webzonebw-chatbox.webzonebw-chatbox--open #webzonebw-chatbox-toggle {
+    background: var(--brand-green, #22c55e);
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgba(34, 197, 94, 0.35);
+}
+
+#webzonebw-chatbox-body.webzonebw-chatbox-panel-open {
+    animation: wbChatboxSlideIn 0.22s ease-out both;
+}
+
+@keyframes wbChatboxSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Ensure the panel never sits below the toggle on narrow viewports */
+@media (max-width: 480px) {
+    #webzonebw-chatbox {
+        bottom: max(120px, calc(env(safe-area-inset-bottom, 0px) + 120px));
+    }
+    #webzonebw-chatbox-body {
+        bottom: max(186px, calc(env(safe-area-inset-bottom, 0px) + 186px));
+    }
 }
 
 #webzonebw-chatbox-badge {
