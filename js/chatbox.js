@@ -62,9 +62,59 @@
     const PAID_SERVICE_URL = siteUrl("paid-service.html");
     const CONTACT_URL = siteUrl("contact.html");
 
+    /* ============================================================
+     * LOOKUP RECOMMENDATIONS
+     * In-chat site search: as the user types, recommend matching pages,
+     * articles and services. Selecting one navigates directly.
+     * ============================================================ */
+    const LOOKUP_ENTRIES = [
+        { type: "page", title: "Paid Services", keywords: "paid service repair laptop computer windows software wifi router printer network remote assistance appointment", url: siteUrl("paid-service.html") },
+        { type: "page", title: "Contact / Request a Quote", keywords: "contact request quote email message support inquiry", url: siteUrl("contact.html") },
+        { type: "page", title: "Blog — All Articles", keywords: "blog articles guides reading", url: siteUrl("blog.html") },
+        { type: "page", title: "ER Studio (Lenses & VR)", keywords: "er studio lens vr camera pose halloween 3d filter", url: siteUrl("er/index.html") },
+        { type: "page", title: "Sound Box (Music Player)", keywords: "soundbox music player audio song beatles", url: siteUrl("soundbox.html") },
+        { type: "page", title: "Projects", keywords: "projects portfolio work lab", url: siteUrl("projects.html") },
+        { type: "page", title: "Resume / CV", keywords: "resume cv experience skills", url: siteUrl("resume.html") },
+        { type: "page", title: "About Us", keywords: "about who sameer chouhan team", url: siteUrl("about.html") },
+        { type: "page", title: "Home", keywords: "home start landing", url: siteUrl("index.html") },
+        { type: "article", title: "Cybersecurity Incident Response", keywords: "security incident ransomware zero trust detection response", url: siteUrl("articles/cybersecurity-incident-response/index.html") },
+        { type: "article", title: "Hardware Troubleshooting", keywords: "hardware pc diagnostics ram gpu boot repair", url: siteUrl("articles/hardware-troubleshooting/index.html") },
+        { type: "article", title: "Identity and Access Management", keywords: "identity access iam authentication mfa accounts", url: siteUrl("articles/identity-and-access-management/index.html") },
+        { type: "article", title: "Modern CSS Layout Techniques", keywords: "css grid flexbox layout container queries responsive", url: siteUrl("articles/modern-css-layout-techniques/index.html") },
+        { type: "article", title: "Network Infrastructure Fundamentals", keywords: "network tcp ip dns dhcp routing switching basics", url: siteUrl("articles/network-infrastructure-fundamentals/index.html") },
+        { type: "article", title: "Network Monitoring & Observability", keywords: "monitoring observability logs tracing alerts metrics", url: siteUrl("articles/network-monitoring-observability/index.html") },
+        { type: "article", title: "PowerShell IT Automation", keywords: "powershell automation scripting windows admin", url: siteUrl("articles/powershell-it-automation/index.html") },
+        { type: "article", title: "Router, Gateway & Traffic Management", keywords: "router gateway nat vlan qos traffic", url: siteUrl("articles/router-gateway-traffic-management/index.html") },
+        { type: "article", title: "Server Security Hardening", keywords: "server hardening ssh firewall selinux linux kernel", url: siteUrl("articles/server-security-hardening/index.html") },
+        { type: "article", title: "Systems Integration Guide", keywords: "integration api message queue etl event driven", url: siteUrl("articles/systems-integration-guide/index.html") },
+        { type: "article", title: "Web Performance Optimization", keywords: "performance core web vitals speed lighthouse loading", url: siteUrl("articles/web-performance-optimization/index.html") },
+        { type: "article", title: "Windows Network Troubleshooting", keywords: "windows network troubleshoot adapter dns vpn ports", url: siteUrl("articles/windows-network-troubleshooting/index.html") },
+        { type: "article", title: "Studio Lenses & Creative Experience", keywords: "studio lenses feature packs creative experience updates", url: siteUrl("articles/webzonebw-studio-lenses-creative-experience/index.html") }
+    ];
+
+    function lookupRecommendations(query) {
+        const q = normalize(query);
+        if (!q || q.length < 2) return [];
+        const tokens = q.split(" ").filter(Boolean);
+        const scored = [];
+        for (const entry of LOOKUP_ENTRIES) {
+            const haystack = normalize(entry.title + " " + entry.keywords);
+            let score = 0;
+            for (const token of tokens) {
+                if (haystack.includes(token)) score += 2;
+                else if (token.length > 3 && haystack.includes(token.slice(0, 4))) score += 1;
+            }
+            if (score > 0) scored.push({ entry: entry, score: score });
+        }
+        scored.sort(function (a, b) { return b.score - a.score; });
+        return scored.slice(0, 4).map(function (s) { return s.entry; });
+    }
+
     // State
     let isOpen = false;
     let container = null;
+    let badgeEl = null;
+    let inputEl = null;
 
     // ---------- Helpers ----------
     function escapeHTML(value) {
@@ -192,6 +242,37 @@
     }
 
     // ---------- UI ----------
+    function setOpen(next) {
+        isOpen = next;
+        const toggle = document.getElementById("webzonebw-chatbox-toggle");
+        const body = document.getElementById("webzonebw-chatbox-body");
+        const icon = toggle ? toggle.querySelector(".webzonebw-chatbox-icon") : null;
+
+        if (body) body.hidden = !isOpen;
+        if (toggle) {
+            toggle.setAttribute("aria-expanded", String(isOpen));
+            toggle.setAttribute("aria-label", isOpen ? "Close chat" : "Open chat");
+        }
+        if (container) container.classList.toggle("webzonebw-chatbox--open", isOpen);
+        if (icon) icon.textContent = isOpen ? "✕" : "💬";
+
+        // Panel elevation only while open; cleared on close so nothing lingers
+        if (body) body.style.zIndex = isOpen ? "1160" : "";
+        if (toggle) toggle.style.zIndex = isOpen ? "1170" : "";
+
+        if (isOpen) {
+            if (badgeEl) badgeEl.textContent = "";
+            // Don't auto-focus on mobile — popping the keyboard over a
+            // full-screen chat before the user taps is jarring. Desktop
+            // keeps the convenient auto-focus.
+            if (inputEl && !isMobileViewport()) inputEl.focus({ preventScroll: true });
+        } else {
+            // Close = minimize: restore focus to the toggle so keyboard
+            // (mobile) closes and screen readers land somewhere sane.
+            if (toggle && isMobileViewport()) toggle.focus({ preventScroll: true });
+        }
+    }
+
     function createChatbox() {
         if (document.getElementById("webzonebw-chatbox")) return;
 
@@ -209,7 +290,7 @@
             '    </div>' +
             '    <div class="webzonebw-chatbox-messages" id="webzonebw-chatbox-messages" role="log" aria-live="polite"></div>' +
             '    <div class="webzonebw-chatbox-input-area">' +
-            '      <input type="text" id="webzonebw-chatbox-input" placeholder="Ask about paid services..." aria-label="Type your question" autocomplete="off" />' +
+            '      <input type="text" id="webzonebw-chatbox-input" placeholder="Search topics or ask about services..." aria-label="Search topics or type your question" autocomplete="off" />' +
             '      <button type="button" id="webzonebw-chatbox-send" aria-label="Send message">➤</button>' +
             '    </div>' +
             '  </div>' +
@@ -243,36 +324,31 @@
         const input = document.getElementById("webzonebw-chatbox-input");
         const send = document.getElementById("webzonebw-chatbox-send");
         const body = document.getElementById("webzonebw-chatbox-body");
+        badgeEl = document.getElementById("webzonebw-chatbox-badge");
+        inputEl = input;
 
-        toggle.addEventListener("click", function () {
-            isOpen = !isOpen;
-            body.hidden = !isOpen;
-            toggle.setAttribute("aria-expanded", String(isOpen));
-            // Visual minimized/restored state for the floating toggle
-            container.classList.toggle("webzonebw-chatbox--open", isOpen);
-            // Swap the toggle icon between open/closed states
-            const icon = toggle.querySelector(".webzonebw-chatbox-icon");
-            if (icon) icon.textContent = isOpen ? "✕" : "💬";
-            if (isOpen) {
-                input.focus();
-                document.getElementById("webzonebw-chatbox-badge").textContent = "";
-                // Bring the panel to the front when opened
-                body.style.zIndex = "1160";
-                toggle.style.zIndex = "1170";
-            } else {
-                body.style.zIndex = "";
-                toggle.style.zIndex = "";
-            }
+        // Toggle opens AND closes — single source of truth via setOpen()
+        toggle.addEventListener("click", function (e) {
+            e.stopPropagation();
+            setOpen(!isOpen);
         });
 
+        // Header ✕ closes and fully restores the toggle state
         close.addEventListener("click", function (e) {
             e.stopPropagation();
-            isOpen = false;
-            body.hidden = true;
-            toggle.setAttribute("aria-expanded", "false");
-            container.classList.remove("webzonebw-chatbox--open");
-            body.style.zIndex = "";
-            toggle.style.zIndex = "";
+            setOpen(false);
+        });
+
+        // Escape key closes while the panel is open
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && isOpen) setOpen(false);
+        });
+
+        // Clicking / tapping outside the widget closes it — desktop only.
+        // On mobile the open chat is full-screen, so a stray tap would
+        // instantly minimize it; there dismissal is ✕ / Escape / toggle.
+        document.addEventListener("click", function (e) {
+            if (isOpen && !isMobileViewport() && container && !container.contains(e.target)) setOpen(false);
         });
 
         function sendMessage() {
@@ -280,11 +356,25 @@
             if (!text) return;
             addMessage(text, "user");
             input.value = "";
+            clearSuggestions();
 
             setTimeout(function () {
                 const response = buildResponse(text);
-                addMessage(response.text, "bot", response.suggestions, response.link);
+                addMessage(response.text, "bot", response.suggestions, response.link, lookupRecommendations(text));
             }, 400);
+        }
+
+        /* Live lookup recommendations while typing */
+        var suggestTimer = 0;
+        input.addEventListener("input", function () {
+            clearTimeout(suggestTimer);
+            suggestTimer = setTimeout(function () {
+                renderLookupSuggestions(lookupRecommendations(input.value));
+            }, 150);
+        });
+
+        function clearSuggestions() {
+            renderLookupSuggestions([]);
         }
 
         send.addEventListener("click", sendMessage);
@@ -296,7 +386,7 @@
         });
     }
 
-    function addMessage(text, sender, suggestions, link) {
+    function addMessage(text, sender, suggestions, link, recommendations) {
         const messages = document.getElementById("webzonebw-chatbox-messages");
         const bubble = document.createElement("div");
         bubble.className = "webzonebw-chatbox-bubble webzonebw-chatbox-" + sender;
@@ -309,6 +399,10 @@
 
         bubble.innerHTML = content;
         messages.appendChild(bubble);
+
+        if (recommendations && recommendations.length) {
+            messages.appendChild(buildLookupBlock(recommendations));
+        }
 
         if (suggestions && suggestions.length) {
             const chips = document.createElement("div");
@@ -333,6 +427,48 @@
         messages.scrollTop = messages.scrollHeight;
     }
 
+    /* ---------- Lookup recommendation UI ---------- */
+    function buildLookupBlock(entries) {
+        const block = document.createElement("div");
+        block.className = "webzonebw-chatbox-lookup";
+        const heading = document.createElement("div");
+        heading.className = "webzonebw-chatbox-lookup-title";
+        heading.textContent = "Recommended for you";
+        block.appendChild(heading);
+        entries.forEach(function (entry) {
+            const item = document.createElement("a");
+            item.className = "webzonebw-chatbox-lookup-item";
+            item.href = entry.url;
+            const tag = document.createElement("span");
+            tag.className = "webzonebw-chatbox-lookup-tag";
+            tag.textContent = entry.type === "article" ? "Article" : "Page";
+            const label = document.createElement("span");
+            label.textContent = entry.title;
+            item.appendChild(tag);
+            item.appendChild(label);
+            block.appendChild(item);
+        });
+        return block;
+    }
+
+    /* Live suggestion strip rendered between the messages log and the input */
+    var lookupStrip = null;
+    function renderLookupSuggestions(entries) {
+        const messages = document.getElementById("webzonebw-chatbox-messages");
+        const inputArea = document.getElementById("webzonebw-chatbox-input-area");
+        if (!messages || !inputArea) return;
+        if (lookupStrip) { lookupStrip.remove(); lookupStrip = null; }
+        if (!entries || !entries.length) return;
+        lookupStrip = buildLookupBlock(entries);
+        inputArea.parentNode.insertBefore(lookupStrip, inputArea);
+    }
+
+    /* ============================================================
+     * MOBILE PWA FULL-SCREEN MODE
+     * On phones/tablets (<= 768px) the open chat covers the screen
+     * (with safe-area padding) and is dismissed with the header ✕.
+     * ============================================================ */
+    var isMobileViewport = function () { return window.matchMedia("(max-width: 768px)").matches; };
     function injectStyles() {
         if (document.getElementById("webzonebw-chatbox-styles")) return;
         const style = document.createElement("style");
@@ -404,6 +540,14 @@ body.light-mode #webzonebw-chatbox-toggle {
     }
     #webzonebw-chatbox-body {
         bottom: max(186px, calc(env(safe-area-inset-bottom, 0px) + 186px));
+    }
+    /* Inline header widget on small screens: panel drops from under the
+       header and spans most of the viewport width for easy access. */
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
+        top: 70px !important;
+        right: 12px !important;
+        width: calc(100vw - 24px) !important;
+        max-height: calc(100vh - 100px) !important;
     }
 }
 
@@ -571,6 +715,79 @@ body.light-mode .webzonebw-chatbox-chip {
     pointer-events: auto;
 }
 
+/* Lookup recommendation blocks (in-message and live strip) */
+.webzonebw-chatbox-lookup {
+    align-self: stretch;
+    background: var(--surface-badge, #10151A);
+    border: 1px solid var(--border-color-light, #24292C);
+    border-radius: var(--radius-md, 10px);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 2px 0;
+}
+
+.webzonebw-chatbox-lookup-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted, #8A9195);
+    margin-bottom: 2px;
+}
+
+.webzonebw-chatbox-lookup-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-full, 999px);
+    background: var(--surface-card-hover, #161B1F);
+    border: 1px solid var(--border-color, #2B3032);
+    color: var(--text-main, #F4F5F6);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.webzonebw-chatbox-lookup-item:hover,
+.webzonebw-chatbox-lookup-item:focus-visible {
+    border-color: var(--brand-cyan, #38bdf8);
+    color: var(--brand-cyan, #38bdf8);
+    transform: translateY(-1px);
+}
+
+.webzonebw-chatbox-lookup-tag {
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--brand-cyan, #38bdf8);
+    background: rgba(56, 189, 248, 0.12);
+    border-radius: 999px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+}
+
+body.light-mode .webzonebw-chatbox-lookup {
+    background: #f9fafb;
+    border-color: #e5e7eb;
+}
+
+body.light-mode .webzonebw-chatbox-lookup-item {
+    background: #fff;
+    border-color: #d1d5db;
+    color: #111;
+}
+
+body.light-mode .webzonebw-chatbox-lookup-item:hover {
+    border-color: #0284c7;
+    color: #0284c7;
+}
+
 body.light-mode .webzonebw-chatbox-input-area {
     background: #f3f4f6;
     border-top-color: #e5e7eb;
@@ -638,11 +855,16 @@ body.light-mode #webzonebw-chatbox-input {
     height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
+    /* Relative stacking context so the opened panel can layer above
+       header content without fighting page-level z-indexes. */
+    position: relative !important;
+    z-index: 20;
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
     width: 40px;
     height: 40px;
+    min-height: 40px;
     padding: 0;
     gap: 0;
     background: var(--bg-sidebar, #090B0D);
@@ -650,6 +872,20 @@ body.light-mode #webzonebw-chatbox-input {
     border-radius: 10px;
     justify-content: center;
     box-shadow: none;
+    flex-shrink: 0;
+}
+
+/* Panel anchored BELOW the header button, right-aligned — sits over the
+   page body, never over the header itself, so the ✕ and toggle stay reachable. */
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
+    position: fixed !important;
+    top: 76px !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: max(24px, env(safe-area-inset-right, 0px)) !important;
+    width: 320px !important;
+    max-height: min(480px, calc(100vh - 120px)) !important;
+    z-index: 1300 !important; /* above header (1100–1301 zone) but below modals (2000) */
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label,
@@ -679,6 +915,71 @@ body.light-mode #webzonebw-chatbox-input {
     background: var(--surface-card-hover, #161B1F);
     border-color: var(--border-color-hover, #3A4042);
 }
+
+/* ============================================================
+   MOBILE PWA FULL-SCREEN CHAT (<= 768px)
+   Open = covers the viewport (safe-area aware); ✕ minimizes back
+   to the compact toggle. Toggle itself stays in the header.
+   ============================================================ */
+@media (max-width: 768px) {
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body:not([hidden]) {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        max-height: 100vh !important;
+        height: 100vh !important;
+        height: 100dvh !important; /* correct viewport height with mobile browser chrome */
+        border-radius: 0 !important;
+        border: none !important;
+        z-index: 3000 !important; /* above header, nav, article bar — true screen cover */
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* Header inside full-screen: bigger touch targets */
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-header {
+        padding: max(12px, env(safe-area-inset-top, 12px)) 16px 12px;
+    }
+
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-close {
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 1.25rem;
+        padding: 6px 12px;
+    }
+
+    /* Comfortable message area + keyboard-safe input */
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-messages {
+        padding: 16px;
+        font-size: 0.95rem;
+    }
+
+    #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-input-area {
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #webzonebw-chatbox.webzonebw-chatbox--inline #webzonebw-chatbox-input {
+        font-size: 16px; /* prevents iOS Safari zoom-on-focus */
+        min-height: 44px;
+    }
+
+    #webzonebw-chatbox.webzonebw-chatbox--inline #webzonebw-chatbox-send {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    /* Lookup recommendation chips: bigger, tappable */
+    #webzonebw-chatbox .webzonebw-chatbox-lookup-item {
+        padding: 10px 14px;
+        font-size: 0.88rem;
+    }
+}
 `;
         document.head.appendChild(style);
     }
@@ -696,14 +997,7 @@ body.light-mode #webzonebw-chatbox-input {
 
     // Expose for external use
     window.WebZoneChatbox = {
-        open: function () {
-            const body = document.getElementById("webzonebw-chatbox-body");
-            const toggle = document.getElementById("webzonebw-chatbox-toggle");
-            if (!isOpen && body && toggle) {
-                isOpen = true;
-                body.hidden = false;
-                toggle.setAttribute("aria-expanded", "true");
-            }
-        }
+        open: function () { setOpen(true); },
+        close: function () { setOpen(false); }
     };
 })();

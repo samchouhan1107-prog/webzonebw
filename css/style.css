@@ -445,6 +445,10 @@ body.light-mode .footer-links a {
 body.light-mode .footer-links a:hover {
     color: var(--text-heading);
 }
+body.light-mode .footer-links .footer-section-label {
+    color: var(--text-secondary);
+    border-bottom-color: var(--border-color-light);
+}
 
 /* --- Header badge --- */
 body.light-mode .header-badge {
@@ -2175,7 +2179,7 @@ form .btn {
 .site-footer {
     margin-top: 55px;
 
-    padding: 28px 15px;
+    padding: 34px 15px;
 
     border-top: 1px solid var(--border-color-light);
 }
@@ -2185,27 +2189,32 @@ form .btn {
 
     margin: auto;
 
-    text-align: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px;
 }
 
-.footer-content p {
-    margin: 0 0 16px;
+.footer-content > p {
+    margin: 0;
 
     color: var(--text-muted);
 
     font-size: 14px;
 
     line-height: 1.7;
+
+    flex: 1 1 260px;
 }
 
 .footer-links {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px 22px;
 
-    justify-content: center;
-
-    flex-wrap: wrap;
-
-    gap: 16px;
+    flex: 1 1 300px;
+    max-width: 480px;
 }
 
 .footer-links a {
@@ -2214,35 +2223,33 @@ form .btn {
     text-decoration: none;
 
     font-size: 14px;
+
+    line-height: 1.9;
 }
 
 .footer-links a:hover {
     color: var(--text-heading);
 }
 
+/* Section label styling inside grid columns */
+.footer-links .footer-section-label {
+    grid-column: 1 / -1;
 
-/* ==========================================================
-   20b — FOOTER SECTION LABEL
-========================================================== */
-
-.footer-section-label {
-    display: block;
-
-    width: 100%;
+    width: auto;
 
     padding-bottom: 8px;
 
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 
     font-size: 11px;
 
     font-weight: 700;
 
-    letter-spacing: 0.1em;
+    letter-spacing: 0.06em;
 
     text-transform: uppercase;
 
-    color: var(--text-muted);
+    color: var(--text-secondary);
 
     border-bottom: 1px solid var(--border-color-light);
 

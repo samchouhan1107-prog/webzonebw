@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "webzonebw-site-";
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -57,6 +57,8 @@ const APP_SHELL = [
   "/js/er-studio-enhanced.js",
   "/js/er-studio-controls.js",
   "/js/er-pwa.js",
+    "/js/chatbox.js",
+  "/js/article-actions.js",
   "/assets/favicon.ico",
   "/assets/favicon/favicon.png",
   "/assets/logo.png",

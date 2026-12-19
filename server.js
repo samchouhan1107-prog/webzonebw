@@ -2316,6 +2316,7 @@ function renderArticleHtml(slug, markdownContent) {
         gtag('js', new Date());
         gtag('config', 'G-ZFZ54Z2997');
     </script>
+    <script defer src="../../js/article-actions.js?v=1.1.0"></script>
     <style>
         .article-body h1 { font-size: 2rem; margin-bottom: 1rem; color: var(--text-heading); }
         .article-body h2 { font-size: 1.5rem; margin-top: 2rem; margin-bottom: 0.75rem; color: var(--text-heading); }
@@ -2380,6 +2381,12 @@ function renderArticleHtml(slug, markdownContent) {
                     <h1>${meta.title}</h1>
                     <p class="header-subtitle">${meta.description}</p>
                     <p class="article-byline"><span>By <a href="../../about.html" rel="author">${meta.author}</a></span><span>Updated <time datetime="${meta.updatedAt}">${new Date(meta.updatedAt).toLocaleDateString()}</time></span></p>
+                    <div class="article-action-bar" id="articleActionBar" role="region" aria-label="Article tools">
+                        <span class="article-action-label" aria-hidden="true">Article tools</span>
+                        <button type="button" class="article-action-btn" id="articleReadAloudBtn" aria-pressed="false" aria-label="Read article aloud">🔊 <span>Read aloud</span></button>
+                        <button type="button" class="article-action-btn" id="articleShareBtn" aria-label="Share this article">🔗 <span>Share</span></button>
+                        <span class="article-action-status" id="articleActionStatus" role="status" aria-live="polite"></span>
+                    </div>
                 </div>
                 <div class="header-utilities">
                     <a href="../../er/index.html" class="header-icon-btn" title="Launch WebZoneBW-ER Studio" aria-label="Launch WebZoneBW-ER Studio">
