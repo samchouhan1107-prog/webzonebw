@@ -1203,12 +1203,15 @@ body.light-mode .sidebar-nav ul li a.active {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .header-utilities {
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
 }
 
 .header-icon-btn {

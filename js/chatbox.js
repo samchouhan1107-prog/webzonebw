@@ -220,10 +220,15 @@
         container = wrapper.firstElementChild;
 
         const installBtn = document.getElementById("installWebZoneAppBtn");
+        const headerUtils = document.querySelector(".header-utilities");
         if (installBtn && installBtn.parentNode) {
-            // Minimized inline format: place the Support button right before the Install app button
+            // Top-right corner: place Support right before the Install app button
             container.classList.add("webzonebw-chatbox--inline");
             installBtn.parentNode.insertBefore(container, installBtn);
+        } else if (headerUtils) {
+            // Fallback: top-right corner of the header utilities bar
+            container.classList.add("webzonebw-chatbox--inline");
+            headerUtils.appendChild(container);
         } else {
             document.body.appendChild(container);
         }
@@ -620,7 +625,8 @@ body.light-mode #webzonebw-chatbox-input {
     }
 }
 
-/* Inline minimized format — placed before the Install app button in header utilities */
+/* Inline minimized format — placed in top-right header utilities,
+   before the Install app button or as the last utility item. */
 #webzonebw-chatbox.webzonebw-chatbox--inline {
     position: static !important;
     bottom: auto !important;
@@ -631,6 +637,7 @@ body.light-mode #webzonebw-chatbox-input {
     width: auto !important;
     height: auto !important;
     margin: 0 !important;
+    padding: 0 !important;
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
@@ -642,6 +649,7 @@ body.light-mode #webzonebw-chatbox-input {
     border: 1px solid var(--border-color, #2B3032);
     border-radius: 10px;
     justify-content: center;
+    box-shadow: none;
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label,
@@ -649,8 +657,27 @@ body.light-mode #webzonebw-chatbox-input {
     display: none;
 }
 
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-icon {
+    font-size: 17px;
+}
+
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
     position: fixed !important;
+    /* Re-anchor the opened panel bottom-left so it doesn't collide
+       with the top-right header button. */
+    bottom: max(104px, calc(env(safe-area-inset-bottom, 0px) + 104px)) !important;
+    left: max(24px, env(safe-area-inset-left)) !important;
+    top: auto !important;
+    right: auto !important;
+    width: 320px !important;
+    max-height: min(460px, calc(100vh - 200px)) !important;
+    z-index: 1160 !important;
+}
+
+/* Hover state for top-bar inline support button */
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle:hover {
+    background: var(--surface-card-hover, #161B1F);
+    border-color: var(--border-color-hover, #3A4042);
 }
 `;
         document.head.appendChild(style);
