@@ -2455,7 +2455,21 @@ app.use((req, res, next) => {
     const requestPath = req.path || "/";
 
     // 1. Check if the request matches an existing HTML page or mapped route (e.g. /er, /er/index.html, /contact)
-    const resolvedPage = resolveHtmlPageFromRoute(requestPath);
+    let resolvedPage = resolveHtmlPageFromRoute(requestPath);
+
+    // 1b. Stale nested-page recovery: a relative link (e.g. /er/paid-service.html
+    //     or /articles/<slug>/contact.html) resolves to a nested path that does
+    //     not exist as a file. If the BASENAME matches a real root HTML page,
+    //     serve that page instead of the unstyled 404 fallback.
+    if (!resolvedPage && !requestPath.startsWith("/api/") && path.extname(requestPath) === ".html") {
+        const base = path.posix.basename(requestPath);
+        const rootCandidate = path.join(__dirname, base);
+        if (fs.existsSync(rootCandidate) && fs.statSync(rootCandidate).isFile() &&
+            path.dirname(rootCandidate) === __dirname && base.toLowerCase() !== "server.js") {
+            resolvedPage = rootCandidate;
+        }
+    }
+
     if (resolvedPage) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         return res.sendFile(resolvedPage, (error) => {

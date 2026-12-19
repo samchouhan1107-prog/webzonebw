@@ -44,8 +44,23 @@
         }
     ];
 
-    const PAID_SERVICE_URL = "paid-service.html";
-    const CONTACT_URL = "contact.html";
+    /*
+     * Build root-relative URLs for internal links so they work from ANY page
+     * depth (/, /er/, /articles/<slug>/...). Previously these were plain
+     * relative paths, which broke on nested pages and dropped users onto the
+     * unstyled 404 fallback after a few chat queries.
+     */
+    function siteUrl(file) {
+        const segments = location.pathname.split("/").filter(Boolean);
+        // The last segment is usually the current page (e.g. index.html);
+        // directory-style URLs already end with a slash so no segment is dropped.
+        const isFile = /\.html?$/i.test(segments[segments.length - 1] || "");
+        const depth = Math.max(0, segments.length - (isFile ? 1 : 0));
+        return "../".repeat(depth) + file;
+    }
+
+    const PAID_SERVICE_URL = siteUrl("paid-service.html");
+    const CONTACT_URL = siteUrl("contact.html");
 
     // State
     let isOpen = false;
@@ -113,12 +128,14 @@
             const svc = matchService(message);
             if (svc) {
                 return {
-                    text: escapeHTML(svc.name) + ": " + escapeHTML(svc.description) + " This is a paid access service. For a quote, visit the Paid Services page or submit a request via the contact page.",
+                    /* NOTE: text is HTML-escaped once at render time in
+                       addMessage(), so raw strings must be passed here. */
+                    text: svc.name + ": " + svc.description + " This is a paid access service. For a quote, visit the Paid Services page or submit a request via the contact page.",
                     suggestions: ["Pricing", "Request a quote", "View all services"],
                     link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
                 };
             }
-            const list = SERVICE_CATALOG.map(function (s) { return "• " + escapeHTML(s.name) + " — " + escapeHTML(s.description); }).join("\n");
+            const list = SERVICE_CATALOG.map(function (s) { return "• " + s.name + " — " + s.description; }).join("\n");
             return {
                 text: "WebZoneBW offers request-based paid access services:\n" + list + "\n\nPricing is quoted per request after you describe what you need. No paid work begins before you approve a quote.",
                 suggestions: ["Pricing", "Request a quote", "Contact us"],
@@ -275,9 +292,9 @@
                 const chip = document.createElement("button");
                 chip.type = "button";
                 chip.className = "webzonebw-chatbox-chip";
-                chip.textContent = escapeHTML(s);
+                chip.textContent = s; /* textContent is already safe — no HTML escaping needed */
                 chip.addEventListener("click", function () {
-                    addMessage(escapeHTML(s), "user");
+                    addMessage(s, "user");
                     setTimeout(function () {
                         const response = buildResponse(s);
                         addMessage(response.text, "bot", response.suggestions, response.link);
@@ -299,13 +316,15 @@
 /* WebZoneBW Chatbox — dark/lava and light themes */
 #webzonebw-chatbox {
     position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 2000;
+    /* Anchored above the Sound Box player dock and cookie banner, so the
+       Support button never covers the mini-player or consent UI. */
+    bottom: max(96px, calc(env(safe-area-inset-bottom, 0px) + 96px));
+    left: max(24px, env(safe-area-inset-left));
+    z-index: 1500;
     font-family: inherit;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
 }
 
 #webzonebw-chatbox-toggle {
@@ -347,10 +366,10 @@ body.light-mode #webzonebw-chatbox-toggle {
 
 #webzonebw-chatbox-body {
     position: fixed;
-    bottom: 88px;
-    right: 24px;
+    bottom: max(152px, calc(env(safe-area-inset-bottom, 0px) + 152px));
+    left: max(24px, env(safe-area-inset-left));
     width: 340px;
-    max-height: 520px;
+    max-height: min(520px, calc(100vh - 220px));
     background: var(--bg-body, #050607);
     color: var(--text-main, #F4F5F6);
     border: 1px solid var(--border-color, #2B3032);
@@ -515,10 +534,14 @@ body.light-mode #webzonebw-chatbox-input {
 @media (max-width: 600px) {
     #webzonebw-chatbox-body {
         width: calc(100vw - 32px);
-        right: 16px;
+        right: auto;
         left: 16px;
-        bottom: 88px;
-        max-height: 60vh;
+        bottom: max(152px, calc(env(safe-area-inset-bottom, 0px) + 152px));
+        max-height: 55vh;
+    }
+
+    #webzonebw-chatbox {
+        left: 16px;
     }
 }
 `;

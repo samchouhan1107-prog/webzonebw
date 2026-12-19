@@ -8452,7 +8452,7 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
 .global-dock-bar-fill {
     height: 100%;
     width: 0%;
-    background: var(--brand-cyan);
+    background: var(--brand-lava);
     border-radius: 4px;
 }
 
@@ -8462,9 +8462,9 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
     gap: 4px;
     font-size: 11px;
     font-weight: 700;
-    color: var(--brand-cyan);
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: var(--brand-lava);
+    background: rgba(249, 115, 22, 0.10);
+    border: 1px solid rgba(249, 115, 22, 0.30);
     padding: 5px 10px;
     border-radius: 14px;
     text-decoration: none;
@@ -8473,8 +8473,8 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
 }
 
 .global-dock-link:hover {
-    background: var(--brand-cyan);
-    color: #020617;
+    background: var(--brand-lava);
+    color: #fff;
 }
 
 .global-dock-close {
@@ -8557,17 +8557,20 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
     box-shadow: none;
     transition: transform 0.16s ease, color 0.16s ease;
     display: flex;
+    position: relative;
+    overflow: hidden;
 }
 
 .global-audio-dock.minimized .global-dock-music-btn.main-play {
-    background: var(--brand-cyan);
-    color: #020617;
+    background: var(--brand-lava);
+    color: #fff;
     font-weight: 800;
+    box-shadow: 0 0 14px var(--brand-lava-glow);
 }
 
 .global-audio-dock.minimized .global-dock-music-btn.main-play:hover {
-    background: #0ea5e9;
-    box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    background: var(--brand-lava-hover);
+    box-shadow: 0 0 18px rgba(249, 115, 22, 0.5);
 }
 
 /* Live "playing" visual state — subtle pulse while audio is active */
@@ -8576,9 +8579,9 @@ body.light-mode .webzonebw-player-minimized .webzonebw-play-btn {
 }
 
 @keyframes dockPulse {
-    0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
-    50% { box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.12); }
-    100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    50% { box-shadow: 0 0 0 7px rgba(249, 115, 22, 0.14); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
 }
 
 body.light-mode .global-audio-dock.playing .global-dock-music-btn {
@@ -8586,9 +8589,64 @@ body.light-mode .global-audio-dock.playing .global-dock-music-btn {
 }
 
 @keyframes dockPulseLight {
-    0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
-    50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.12); }
-    100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.4); }
+    50% { box-shadow: 0 0 0 7px rgba(194, 65, 12, 0.14); }
+    100% { box-shadow: 0 0 0 0 rgba(194, 65, 12, 0); }
+}
+
+/* Subtle animated audio indicator — only while playback is active.
+   Rendered with CSS so no HTML changes are required. */
+@media (prefers-reduced-motion: no-preference) {
+    .global-audio-dock.playing .global-dock-music-btn::after {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 1;
+    }
+    .global-audio-dock.playing .global-dock-music-btn::after {
+        background: repeating-conic-gradient(
+            from 0deg,
+            transparent 0deg 18deg,
+            var(--brand-lava) 18deg 24deg
+        );
+        opacity: 0.85;
+        animation: dockSpin 1.2s linear infinite;
+    }
+    @keyframes dockSpin {
+        to { transform: rotate(360deg); }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .global-audio-dock,
+    .global-audio-dock.expanded,
+    .global-audio-dock.minimized:hover,
+    .global-audio-dock.minimized,
+    .global-audio-dock.minimized .global-dock-music-btn {
+        transition: none !important;
+        animation: none !important;
+    }
+    .global-audio-dock.playing .global-dock-music-btn {
+        animation: none !important;
+        box-shadow: 0 0 0 7px var(--brand-lava-glow);
+    }
+    .global-audio-dock.playing .global-dock-music-btn::after {
+        animation: none !important;
+        opacity: 0.6;
+    }
+}
+
+/* Keyboard focus states */
+.global-dock-btn:focus-visible,
+.global-dock-music-btn:focus-visible,
+.global-dock-close:focus-visible {
+    outline: 2px solid var(--brand-lava);
+    outline-offset: 2px;
 }
 
 /* Hover / expanded: seamless fully-rounded glass pill — no sharp corners */
@@ -8628,12 +8686,12 @@ body.light-mode .global-audio-dock.playing .global-dock-music-btn {
     min-width: 40px;
     min-height: 40px;
     border-radius: 50%;
-    background: var(--brand-cyan);
+    background: var(--brand-lava);
     border: none;
-    color: #020617;
+    color: #fff;
     font-size: 16px;
     font-weight: 800;
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+    box-shadow: 0 0 14px var(--brand-lava-glow);
     transition: transform 0.16s ease;
 }
 
@@ -8654,7 +8712,7 @@ body.light-mode .global-audio-dock.playing .global-dock-music-btn {
     height: 4px;
     border-radius: 2px;
     background: rgba(255,255,255,0.14);
-    accent-color: var(--brand-cyan);
+    accent-color: var(--brand-lava);
     cursor: pointer;
     appearance: none;
     border: none;
@@ -8664,7 +8722,7 @@ body.light-mode .global-audio-dock.playing .global-dock-music-btn {
     appearance: none;
     width: 11px;
     height: 11px;
-    background: var(--brand-cyan);
+    background: var(--brand-lava);
     border-radius: 50%;
     cursor: pointer;
 }
@@ -8672,7 +8730,7 @@ body.light-mode .global-audio-dock.playing .global-dock-music-btn {
 .global-dock-volume-slider::-moz-range-thumb {
     width: 11px;
     height: 11px;
-    background: var(--brand-cyan);
+    background: var(--brand-lava);
     border-radius: 50%;
     cursor: pointer;
     border: none;
@@ -8722,13 +8780,13 @@ body.light-mode .global-audio-dock.minimized .global-dock-music-btn {
 }
 
 body.light-mode .global-audio-dock.minimized .global-dock-music-btn.main-play {
-    background: var(--brand-cyan);
-    color: #ffffff;
+    background: var(--brand-lava);
+    color: #fff;
 }
 
 body.light-mode .global-audio-dock.minimized .global-dock-music-btn.main-play:hover {
-    background: var(--brand-cyan-hover);
-    box-shadow: 0 0 14px rgba(37, 99, 235, 0.35);
+    background: var(--brand-lava-hover);
+    box-shadow: 0 0 14px rgba(194, 65, 12, 0.4);
 }
 
 body.light-mode .global-audio-dock.expanded,
@@ -8741,6 +8799,14 @@ body.light-mode .global-audio-dock.minimized:hover {
 
 body.light-mode .global-dock-volume-slider {
     background: rgba(15, 23, 42, 0.08);
+}
+
+/* Light mode lava pulse already covered by dockPulseLight; ensure expanded btn uses lava */
+body.light-mode .global-audio-dock.expanded .global-dock-music-btn,
+body.light-mode .global-audio-dock.minimized:hover .global-dock-music-btn {
+    background: var(--brand-lava);
+    color: #fff;
+    box-shadow: 0 0 14px var(--brand-lava-glow);
 }
 
 /* Responsive — always right-aligned (never centered), safe-area aware */
@@ -9932,6 +9998,88 @@ select:focus-visible {
     font-weight: 700;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
+}
+
+/* ==========================================================
+   ARTICLE ACTION BAR — Read aloud + Share (standard call)
+   ----------------------------------------------------------
+   Z-INDEX LAYERING (site standard):
+     base content ............ 0–99
+     article action bar ...... 900  (below sticky header)
+     sticky sidebar/header ... 1000
+     header overlays ......... 1100–1301
+     toast / chatbox ......... 1850–2010
+     skip-link ............... 10000
+   ========================================================== */
+.article-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 6px;
+    padding: 10px 14px;
+    background: var(--surface-badge);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-sm, 10px);
+    position: relative;
+    z-index: 900; /* article action layer — under header (1000) and modals (2000) */
+}
+
+.article-action-bar .article-action-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-right: 4px;
+}
+
+.article-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px; /* touch target standard */
+    padding: 8px 16px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--surface-card-hover);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 2; /* above bar background, inside 900 stacking context */
+}
+
+.article-action-btn:hover,
+.article-action-btn:focus-visible {
+    color: var(--brand-cyan);
+    border-color: var(--brand-cyan);
+    transform: translateY(-1px);
+}
+
+.article-action-btn.is-active {
+    color: var(--brand-cyan);
+    border-color: var(--brand-cyan);
+    background: rgba(6, 182, 212, 0.12);
+}
+
+.article-action-status {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+@media (max-width: 640px) {
+    .article-action-bar {
+        gap: 8px;
+        padding: 10px 12px;
+    }
+    .article-action-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
 }
 
 .article-section {
