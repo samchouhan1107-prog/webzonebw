@@ -118,7 +118,7 @@
         // Greeting
         if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
             return {
-                text: "Hello! I'm the WebZoneBW assistant. I can tell you about our Paid Access Services, pricing, and how to request a quote. What would you like to know?",
+                text: "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?",
                 suggestions: ["Paid services", "Pricing", "Request a quote"]
             };
         }
@@ -128,9 +128,7 @@
             const svc = matchService(message);
             if (svc) {
                 return {
-                    /* NOTE: text is HTML-escaped once at render time in
-                       addMessage(), so raw strings must be passed here. */
-                    text: svc.name + ": " + svc.description + " This is a paid access service. For a quote, visit the Paid Services page or submit a request via the contact page.",
+                    text: svc.name + ": " + svc.description + " This is a paid access service. For a quote, visit the Paid Services page or submit a request via the Contact page.",
                     suggestions: ["Pricing", "Request a quote", "View all services"],
                     link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
                 };
@@ -146,7 +144,7 @@
         // Pricing / cost
         if (/\b(price|pricing|cost|how much|fee|charge|quote|estimate)\b/.test(m)) {
             return {
-                text: "WebZoneBW paid services are quote-based. Pricing depends on your specific request. After you submit a request through the contact page, we recommend the right service and provide a quote for your approval before any paid work begins. No fixed prices are published.",
+                text: "WebZoneBW paid services are quote-based. Pricing depends on your specific request. After you submit a request through the Contact page, we recommend the right service and provide a quote for your approval before any paid work begins. No fixed prices are published.",
                 suggestions: ["Request a quote", "Paid services", "Contact us"],
                 link: { url: CONTACT_URL, label: "Contact page" }
             };
@@ -187,7 +185,7 @@
 
         // Fallback
         return {
-            text: "I can help with questions about WebZoneBW Paid Access Services, pricing, and how to request a quote. Ask me about a specific service or visit the Paid Services page.",
+            text: "I can help with questions about WebZoneBW Paid Access Services, pricing, and how to request a quote. Ask about a specific service or visit the Paid Services page.",
             suggestions: ["Paid services", "Pricing", "Request a quote"],
             link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
         };
@@ -220,7 +218,15 @@
         const wrapper = document.createElement("div");
         wrapper.innerHTML = html;
         container = wrapper.firstElementChild;
-        document.body.appendChild(container);
+
+        const installBtn = document.getElementById("installWebZoneAppBtn");
+        if (installBtn && installBtn.parentNode) {
+            // Minimized inline format: place the Support button right before the Install app button
+            container.classList.add("webzonebw-chatbox--inline");
+            installBtn.parentNode.insertBefore(container, installBtn);
+        } else {
+            document.body.appendChild(container);
+        }
 
         bindEvents();
         injectStyles();
@@ -313,33 +319,39 @@
         const style = document.createElement("style");
         style.id = "webzonebw-chatbox-styles";
         style.textContent = `
-/* WebZoneBW Chatbox — dark/lava and light themes */
+/* WebZoneBW Chatbox — professional, non-blocking support widget.
+   Never a page blocker / modal backdrop: it stays as a compact floating
+   toggle + panel that never captures the page cursor or covers main content. */
 #webzonebw-chatbox {
     position: fixed;
-    /* Anchored above the Sound Box player dock and cookie banner, so the
-       Support button never covers the mini-player or consent UI. */
-    bottom: max(96px, calc(env(safe-area-inset-bottom, 0px) + 96px));
+    /* Anchored bottom-left so it never covers the Sound Box player dock,
+       cookie banner, or main article content. No backdrop — page behind
+       stays fully interactive and the cursor remains functional. */
+    bottom: max(104px, calc(env(safe-area-inset-bottom, 0px) + 104px));
     left: max(24px, env(safe-area-inset-left));
-    z-index: 1500;
+    z-index: 1150;
     font-family: inherit;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    pointer-events: auto;
 }
 
 #webzonebw-chatbox-toggle {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     padding: 10px 14px;
     background: var(--brand-cyan, #38bdf8);
     color: #000;
+    border: 1px solid var(--border-color, #2B3032);
     border-radius: var(--radius-full, 999px);
     font-weight: 700;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-    border: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.30);
+    pointer-events: auto;
 }
 
 body.light-mode #webzonebw-chatbox-toggle {
@@ -366,18 +378,19 @@ body.light-mode #webzonebw-chatbox-toggle {
 
 #webzonebw-chatbox-body {
     position: fixed;
-    bottom: max(152px, calc(env(safe-area-inset-bottom, 0px) + 152px));
+    bottom: max(170px, calc(env(safe-area-inset-bottom, 0px) + 170px));
     left: max(24px, env(safe-area-inset-left));
-    width: 340px;
-    max-height: min(520px, calc(100vh - 220px));
+    width: 320px;
+    max-height: min(460px, calc(100vh - 200px));
     background: var(--bg-body, #050607);
     color: var(--text-main, #F4F5F6);
     border: 1px solid var(--border-color, #2B3032);
-    border-radius: var(--radius-lg, 16px);
-    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    border-radius: var(--radius-lg, 14px);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    pointer-events: auto;
 }
 
 body.light-mode #webzonebw-chatbox-body {
@@ -403,40 +416,52 @@ body.light-mode #webzonebw-chatbox-header {
 
 #webzonebw-chatbox-close {
     background: transparent;
-    border: none;
+    border: 1px solid var(--border-color, #2B3032);
     color: inherit;
-    font-size: 1.25rem;
+    font-size: 1.1rem;
     cursor: pointer;
     line-height: 1;
-    padding: 2px 8px;
-    border-radius: var(--radius-sm, 6px);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm, 8px);
+    pointer-events: auto;
+}
+
+#webzonebw-chatbox-close:hover {
+    background: rgba(255,255,255,0.06);
+}
+
+body.light-mode #webzonebw-chatbox-close:hover {
+    background: #e5e7eb;
 }
 
 #webzonebw-chatbox-title {
     margin: 0;
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 700;
+    letter-spacing: 0.2px;
 }
 
 #webzonebw-chatbox-messages {
     flex: 1;
     overflow-y: auto;
-    padding: 16px;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    pointer-events: auto;
 }
 
 #webzonebw-chatbox-messages[hidden] { display: none; }
 
 .webzonebw-chatbox-bubble {
-    max-width: 85%;
+    max-width: 88%;
     padding: 10px 14px;
     border-radius: var(--radius-md, 10px);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     line-height: 1.5;
     white-space: pre-wrap;
     word-wrap: break-word;
+    pointer-events: auto;
 }
 
 .webzonebw-chatbox-user {
@@ -461,9 +486,10 @@ body.light-mode .webzonebw-chatbox-bot {
 }
 
 .webzonebw-chatbox-link {
-    color: inherit;
+    color: var(--brand-cyan, #38bdf8);
     text-decoration: underline;
     font-weight: 700;
+    pointer-events: auto;
 }
 
 .webzonebw-chatbox-chips {
@@ -477,16 +503,18 @@ body.light-mode .webzonebw-chatbox-bot {
 .webzonebw-chatbox-chip {
     background: var(--border-color-hover, #3A4042);
     color: var(--text-main, #F4F5F6);
-    border: none;
+    border: 1px solid var(--border-color, #2B3032);
     border-radius: var(--radius-full, 999px);
     padding: 4px 10px;
     font-size: 0.8rem;
     cursor: pointer;
+    pointer-events: auto;
 }
 
 body.light-mode .webzonebw-chatbox-chip {
     background: #e5e7eb;
     color: #111;
+    border-color: #d1d5db;
 }
 
 .webzonebw-chatbox-input-area {
@@ -495,6 +523,7 @@ body.light-mode .webzonebw-chatbox-chip {
     padding: 10px 14px;
     border-top: 1px solid var(--border-color, #2B3032);
     background: var(--bg-dark, #090B0D);
+    pointer-events: auto;
 }
 
 body.light-mode .webzonebw-chatbox-input-area {
@@ -509,8 +538,9 @@ body.light-mode .webzonebw-chatbox-input-area {
     border-radius: var(--radius-full, 999px);
     background: var(--bg-body, #050607);
     color: var(--text-main, #F4F5F6);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     outline: none;
+    pointer-events: auto;
 }
 
 body.light-mode #webzonebw-chatbox-input {
@@ -523,12 +553,17 @@ body.light-mode #webzonebw-chatbox-input {
     padding: 8px 14px;
     background: var(--brand-cyan, #38bdf8);
     color: #000;
-    border: none;
+    border: 1px solid var(--border-color, #2B3032);
     border-radius: var(--radius-full, 999px);
     font-weight: 700;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     cursor: pointer;
     line-height: 1;
+    pointer-events: auto;
+}
+
+#webzonebw-chatbox-send:hover {
+    opacity: 0.9;
 }
 
 @media (max-width: 600px) {
@@ -536,13 +571,46 @@ body.light-mode #webzonebw-chatbox-input {
         width: calc(100vw - 32px);
         right: auto;
         left: 16px;
-        bottom: max(152px, calc(env(safe-area-inset-bottom, 0px) + 152px));
-        max-height: 55vh;
+        bottom: max(170px, calc(env(safe-area-inset-bottom, 0px) + 170px));
+        max-height: 50vh;
     }
 
     #webzonebw-chatbox {
         left: 16px;
     }
+}
+
+/* Inline minimized format — placed before the Install app button in header utilities */
+#webzonebw-chatbox.webzonebw-chatbox--inline {
+    position: static !important;
+    bottom: auto !important;
+    left: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+}
+
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+    background: var(--bg-sidebar, #090B0D);
+    border: 1px solid var(--border-color, #2B3032);
+    border-radius: 10px;
+    justify-content: center;
+}
+
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label,
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-badge {
+    display: none;
+}
+
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
+    position: fixed !important;
 }
 `;
         document.head.appendChild(style);
