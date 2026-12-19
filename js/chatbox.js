@@ -508,11 +508,11 @@
    toggle + panel that never captures the page cursor or covers main content. */
 #webzonebw-chatbox {
     position: fixed;
-    /* Anchored bottom-left so it never covers the Sound Box player dock,
-       cookie banner, or main article content. No backdrop — page behind
-       stays fully interactive and the cursor remains functional. */
+    /* Anchored bottom-right so it never sits behind the left sidebar dock,
+       covers Sound Box player dock, cookie banner, or main article content.
+       No backdrop — page behind stays fully interactive. */
     bottom: max(104px, calc(env(safe-area-inset-bottom, 0px) + 104px));
-    left: max(24px, env(safe-area-inset-left));
+    right: max(24px, env(safe-area-inset-right));
     z-index: 1150;
     font-family: inherit;
     display: flex;
@@ -597,7 +597,7 @@ body.light-mode #webzonebw-chatbox-toggle {
 #webzonebw-chatbox-body {
     position: fixed;
     bottom: max(170px, calc(env(safe-area-inset-bottom, 0px) + 170px));
-    left: max(24px, env(safe-area-inset-left));
+    right: max(24px, env(safe-area-inset-right));
     width: 320px;
     max-height: min(460px, calc(100vh - 200px));
     background: var(--bg-body, #050607);
@@ -891,49 +891,59 @@ body.light-mode #webzonebw-chatbox-input {
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
-    width: 40px;
-    height: 40px;
+    width: auto;
+    height: auto;
     min-height: 40px;
-    padding: 0;
-    gap: 0;
-    background: var(--bg-sidebar, #090B0D);
-    border: 1px solid var(--border-color, #2B3032);
+    padding: 0 12px;
+    gap: 8px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
     border-radius: 10px;
     justify-content: center;
+    align-items: center;
     box-shadow: none;
     flex-shrink: 0;
 }
 
-/* Panel anchored BELOW the header button, right-aligned — sits over the
-   page body, never over the header itself, so the ✕ and toggle stay reachable. */
-#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
-    position: fixed !important;
-    top: 76px !important;
-    bottom: auto !important;
-    left: auto !important;
-    right: max(24px, env(safe-area-inset-right, 0px)) !important;
-    width: 320px !important;
-    max-height: min(480px, calc(100vh - 120px)) !important;
-    z-index: 1300 !important; /* above header (1100–1301 zone) but below modals (2000) */
+body.light-mode #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
+    background: var(--surface-card);
+    border-color: var(--border-color-light);
+    color: var(--text-main);
 }
 
-#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label,
-#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-badge {
-    display: none;
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle:hover {
+    background: var(--surface-card-hover);
+    border-color: var(--border-color-hover);
+}
+
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle[aria-expanded="true"] {
+    background: var(--brand-green);
+    border-color: var(--brand-green);
+    color: #000;
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-icon {
     font-size: 17px;
 }
 
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-label {
+    display: inline-flex;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-badge {
+    display: inline-flex;
+}
+
+/* Panel positioned bottom-left when open so it never collides with
+   the header toggle. Stays over page body, not over header itself. */
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
     position: fixed !important;
-    /* Re-anchor the opened panel bottom-left so it doesn't collide
-       with the top-right header button. */
     bottom: max(104px, calc(env(safe-area-inset-bottom, 0px) + 104px)) !important;
-    left: max(24px, env(safe-area-inset-left)) !important;
+    right: max(24px, env(safe-area-inset-right)) !important;
     top: auto !important;
-    right: auto !important;
+    left: auto !important;
     width: 320px !important;
     max-height: min(460px, calc(100vh - 200px)) !important;
     z-index: 1160 !important;
