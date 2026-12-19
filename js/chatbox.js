@@ -256,6 +256,7 @@
             toggle.setAttribute("aria-label", isOpen ? "Close chat" : "Open chat");
         }
         if (container) container.classList.toggle("webzonebw-chatbox--open", isOpen);
+        if (body) body.classList.toggle("is-open", isOpen);
         if (icon) icon.textContent = isOpen ? "✕" : "💬";
 
         // Panel elevation only while open; cleared on close so nothing lingers
@@ -308,7 +309,7 @@
             '    <span class="webzonebw-chatbox-label">Support</span>' +
             '    <span class="webzonebw-chatbox-badge" id="webzonebw-chatbox-badge" aria-hidden="true">?</span>' +
             '  </div>' +
-            '  <div class="webzonebw-chatbox-body" id="webzonebw-chatbox-body" hidden>' +
+            '  <div class="webzonebw-chatbox-body webzonebw-support-panel" id="webzonebw-chatbox-body" hidden>' +
             '    <div class="webzonebw-chatbox-header">' +
             '      <button type="button" class="webzonebw-chatbox-close" id="webzonebw-chatbox-close" aria-label="Close chat">✕</button>' +
             '      <h3 class="webzonebw-chatbox-title">WebZoneBW Support</h3>' +
@@ -326,13 +327,13 @@
         container = wrapper.firstElementChild;
 
         const installBtn = document.getElementById("installWebZoneAppBtn");
-        const headerUtils = document.querySelector(".header-utilities");
+        const headerUtils = document.querySelector(".header-utilities") || document.querySelector(".er-header-utilities");
         if (installBtn && installBtn.parentNode) {
             // Top-right corner: place Support right before the Install app button
             container.classList.add("webzonebw-chatbox--inline");
             installBtn.parentNode.insertBefore(container, installBtn);
         } else if (headerUtils) {
-            // Fallback: top-right corner of the header utilities bar
+            // Fallback: last item of the header utilities bar (inline with icons)
             container.classList.add("webzonebw-chatbox--inline");
             headerUtils.appendChild(container);
         } else {
@@ -855,6 +856,26 @@ body.light-mode #webzonebw-chatbox-input {
 
 #webzonebw-chatbox-send:hover {
     opacity: 0.9;
+}
+
+/* WebZoneBW Support panel (webzonebw-support-panel): hidden unless is-open is toggled */
+.webzonebw-support-panel {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+.webzonebw-support-panel.is-open {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+}
+/* Explicit viewport clearance — anchored bottom-right so it never reaches the
+   hero CTA buttons up top, with safe-area padding from viewport edges. */
+.webzonebw-support-panel {
+    bottom: max(170px, calc(env(safe-area-inset-bottom, 0px) + 170px)) !important;
+    right: max(24px, env(safe-area-inset-right)) !important;
+    top: auto !important;
 }
 
 @media (max-width: 600px) {
