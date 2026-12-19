@@ -497,6 +497,9 @@ app.use((req, res, next) => {
 const DB_PATH = path.join(__dirname, "data", "webzonebw.db");
 
 function initDb() {
+    // The data/ dir is excluded from the Docker image via .dockerignore,
+    // so create it on first run in production containers (Render etc.).
+    fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
     const db = new Database(DB_PATH);
     db.pragma("journal_mode = WAL");
     db.pragma("foreign_keys = ON");
