@@ -198,21 +198,21 @@
     }
 
     .service-tile {
-        min-height: 150px;
-        padding: 16px 12px;
-        min-height: 44px;
+        min-height: auto;
+        padding: 10px 10px 14px;
         touch-action: manipulation;
     }
 
     .service-tile-img {
-        width: 48px;
-        height: 48px;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        height: auto;
     }
 
     .service-tile span {
         font-size: 12px;
-        max-width: 130px;
-        margin-top: 4px;
+        max-width: none;
+        margin-top: 6px;
     }
 
     .er-camera-card {
