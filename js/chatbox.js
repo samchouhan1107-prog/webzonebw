@@ -306,8 +306,6 @@
             '<div id="webzonebw-chatbox" class="webzonebw-chatbox" aria-label="WebZoneBW support chatbox">' +
             '  <div class="webzonebw-chatbox-toggle" id="webzonebw-chatbox-toggle" aria-expanded="false" aria-controls="webzonebw-chatbox-body" aria-label="Open chat">' +
             '    <span class="webzonebw-chatbox-icon">💬</span>' +
-            '    <span class="webzonebw-chatbox-label">Support</span>' +
-            '    <span class="webzonebw-chatbox-badge" id="webzonebw-chatbox-badge" aria-hidden="true">?</span>' +
             '  </div>' +
             '  <div class="webzonebw-chatbox-body webzonebw-support-panel" id="webzonebw-chatbox-body" hidden>' +
             '    <div class="webzonebw-chatbox-header">' +
@@ -953,9 +951,7 @@ body.light-mode #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-
     font-weight: 700;
 }
 
-#webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle .webzonebw-chatbox-badge {
-    display: inline-flex;
-}
+
 
 /* Panel positioned bottom-left when open so it never collides with
    the header toggle. Stays over page body, not over header itself. */

@@ -854,12 +854,46 @@ html, body {
     }
 }
 
+/* Tablet Footer Improvements */
+@media (max-width: 768px) {
+    .site-footer {
+        padding: 28px 15px;
+        margin-top: 40px;
+    }
+
+    .footer-content {
+        flex-direction: column;
+        gap: 24px;
+    }
+
+    .footer-content > p {
+        flex: 1 1 100%;
+        font-size: 14px;
+        line-height: 1.6;
+        text-align: center;
+    }
+
+    .footer-links {
+        flex: 1 1 100%;
+        max-width: 100%;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px 16px;
+    }
+
+    .footer-links .footer-section-label {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        margin-bottom: 8px;
+    }
+}
+
 .container,
 .er-layout-container {
     display: flex;
     min-height: 100vh;
     width: 100%;
     background: var(--bg-body);
+    flex-direction: column;
 }
 
 /* Standard sidebar shell for legacy content pages. */
@@ -2295,7 +2329,8 @@ form .btn {
 ========================================================== */
 
 .site-footer {
-    margin-top: 55px;
+    margin-top: auto;
+    margin-bottom: 0;
 
     padding: 34px 15px;
 
@@ -2321,18 +2356,20 @@ form .btn {
 
     font-size: 14px;
 
-    line-height: 1.7;
+    line-height: 1.6;
 
-    flex: 1 1 260px;
+    flex: 1 1 280px;
+
+    font-weight: 400;
 }
 
 .footer-links {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 14px 22px;
+    gap: 12px 20px;
 
     flex: 1 1 300px;
-    max-width: 480px;
+    max-width: 500px;
 }
 
 .footer-links a {
@@ -3103,6 +3140,44 @@ main section + section {
     .legal-page p,
     .legal-page li {
         font-size: 15px;
+    }
+
+    /* Mobile Footer Improvements */
+    .site-footer {
+        padding: 24px 12px;
+        margin-top: 40px;
+    }
+
+    .footer-content {
+        flex-direction: column;
+        gap: 24px;
+        text-align: center;
+    }
+
+    .footer-content > p {
+        flex: 1 1 100%;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .footer-links {
+        flex: 1 1 100%;
+        max-width: 100%;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px 16px;
+    }
+
+    .footer-links .footer-section-label {
+        grid-column: 1 / -1;
+        font-size: 10px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid var(--border-color-light);
+        padding-bottom: 6px;
+    }
+
+    .footer-links a {
+        font-size: 13px;
+        line-height: 1.6;
     }
 
 }
