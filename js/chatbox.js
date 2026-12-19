@@ -115,6 +115,8 @@
     let container = null;
     let badgeEl = null;
     let inputEl = null;
+    let idleTimer = null;
+    const IDLE_MS = 999 * 1000; // 999 seconds auto-close
 
     // ---------- Helpers ----------
     function escapeHTML(value) {
@@ -262,6 +264,14 @@
 
         if (isOpen) {
             if (badgeEl) badgeEl.textContent = "";
+            // Start inactivity timer: auto-close after IDLE_MS (999s)
+            startIdleTimer();
+            // Welcome message with recommendations on first open
+            const messages = document.getElementById("webzonebw-chatbox-messages");
+            if (messages && !messages.querySelector(".webzonebw-chatbox-bubble")) {
+                const welcome = "Hello. I'm the WebZoneBW support assistant.\n\nQuick help:\n• Paid services — request-based technical assistance\n• Pricing — quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nType a topic or pick a suggestion below.";
+                addMessage(welcome, "bot", ["Paid services", "Pricing", "Request a quote", "ER Studio Premium"]);
+            }
             // Don't auto-focus on mobile — popping the keyboard over a
             // full-screen chat before the user taps is jarring. Desktop
             // keeps the convenient auto-focus.
@@ -269,7 +279,22 @@
         } else {
             // Close = minimize: restore focus to the toggle so keyboard
             // (mobile) closes and screen readers land somewhere sane.
+            stopIdleTimer();
             if (toggle && isMobileViewport()) toggle.focus({ preventScroll: true });
+        }
+    }
+
+    function startIdleTimer() {
+        stopIdleTimer();
+        idleTimer = setTimeout(function () {
+            setOpen(false);
+        }, IDLE_MS);
+    }
+
+    function stopIdleTimer() {
+        if (idleTimer) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
         }
     }
 
@@ -357,16 +382,20 @@
             addMessage(text, "user");
             input.value = "";
             clearSuggestions();
+            stopIdleTimer(); // user activity resets inactivity timer
 
             setTimeout(function () {
                 const response = buildResponse(text);
                 addMessage(response.text, "bot", response.suggestions, response.link, lookupRecommendations(text));
+                startIdleTimer(); // restart timer after bot responds
             }, 400);
         }
 
         /* Live lookup recommendations while typing */
         var suggestTimer = 0;
         input.addEventListener("input", function () {
+            stopIdleTimer(); // user activity resets inactivity timer
+            startIdleTimer();
             clearTimeout(suggestTimer);
             suggestTimer = setTimeout(function () {
                 renderLookupSuggestions(lookupRecommendations(input.value));
