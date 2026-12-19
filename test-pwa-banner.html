@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWA Banner Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .webzonebw-install-banner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, #38bdf8, #075985);
+            color: #030712;
+            padding: 12px 16px;
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .webzonebw-banner-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            gap: 16px;
+        }
+        
+        .webzonebw-banner-text {
+            flex: 1;
+        }
+        
+        .webzonebw-banner-text strong {
+            font-size: 16px;
+            font-weight: 700;
+            display: block;
+            margin-bottom: 2px;
+        }
+        
+        .webzonebw-banner-text span {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .webzonebw-banner-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .webzonebw-install-btn {
+            background: #030712;
+            color: #38bdf8;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .webzonebw-dismiss-btn {
+            background: transparent;
+            color: #030712;
+            border: 1px solid #030712;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        .content {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .test-btn {
+            background: #38bdf8;
+            color: #030712;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="content">
+        <h1>PWA Install Banner Test</h1>
+        <p>This page tests the PWA install banner functionality.</p>
+        
+        <button class="test-btn" onclick="simulateInstallPrompt()">Simulate Install Prompt</button>
+        <button class="test-btn" onclick="showBanner()">Show Banner Manually</button>
+        <button class="test-btn" onclick="hideBanner()">Hide Banner</button>
+        
+        <div style="margin-top: 40px;">
+            <h2>Test Instructions:</h2>
+            <ol>
+                <li>Click "Show Banner Manually" to test the banner display</li>
+                <li>Click "Simulate Install Prompt" to test the install flow</li>
+                <li>Test the dismiss functionality</li>
+                <li>Check responsive behavior on mobile</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        let installPrompt = null;
+        
+        function createInstallBanner() {
+            if (document.getElementById('webzonebw-install-banner')) return;
+            
+            const banner = document.createElement('div');
+            banner.id = 'webzonebw-install-banner';
+            banner.className = 'webzonebw-install-banner';
+            banner.setAttribute('role', 'alert');
+            banner.setAttribute('aria-live', 'polite');
+            
+            banner.innerHTML = `
+                <div class="webzonebw-banner-content">
+                    <div class="webzonebw-banner-text">
+                        <strong>Install WEBZONEBW</strong>
+                        <span>Add to home screen for quick access</span>
+                    </div>
+                    <div class="webzonebw-banner-actions">
+                        <button type="button" class="webzonebw-install-btn" id="webzonebw-banner-install-btn" aria-label="Install WEBZONEBW app">
+                            <span aria-hidden="true">⬇️</span> Install
+                        </button>
+                        <button type="button" class="webzonebw-dismiss-btn" id="webzonebw-banner-dismiss-btn" aria-label="Dismiss install banner">
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertBefore(banner, document.body.firstChild);
+            
+            const installBtn = document.getElementById('webzonebw-banner-install-btn');
+            const dismissBtn = document.getElementById('webzonebw-banner-dismiss-btn');
+            
+            if (installBtn) {
+                installBtn.addEventListener('click', handleInstallClick);
+            }
+            
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', () => {
+                    banner.style.display = 'none';
+                    localStorage.setItem('webzonebw-install-dismissed', 'true');
+                });
+            }
+            
+            return banner;
+        }
+        
+        function handleInstallClick() {
+            if (!installPrompt) {
+                alert('Install instructions: Use your browser\'s menu to install the app.');
+                return;
+            }
+            
+            installPrompt.prompt().then((choice) => {
+                if (choice.outcome === 'dismissed') {
+                    alert('Install was dismissed. You can install later from your browser menu.');
+                }
+                installPrompt = null;
+                hideBanner();
+            }).catch((error) => {
+                console.warn('Install prompt failed:', error);
+                alert('Install is unavailable right now. Try your browser\'s Install app menu.');
+            });
+        }
+        
+        function simulateInstallPrompt() {
+            // Create a mock install prompt for testing
+            installPrompt = {
+                prompt: () => Promise.resolve({ outcome: 'accepted' }),
+                userChoice: { outcome: 'accepted' }
+            };
+            showBanner();
+        }
+        
+        function showBanner() {
+            const banner = createInstallBanner();
+            if (banner) {
+                banner.style.display = 'flex';
+                localStorage.setItem('webzonebw-install-dismissed', 'false');
+            }
+        }
+        
+        function hideBanner() {
+            const banner = document.getElementById('webzonebw-install-banner');
+            if (banner) {
+                banner.style.display = 'none';
+            }
+        }
+        
+        // Auto-show banner after 2 seconds for testing
+        setTimeout(() => {
+            showBanner();
+        }, 2000);
+    </script>
+</body>
+</html>

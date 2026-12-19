@@ -885,6 +885,29 @@ html, body {
         font-size: 11px;
         margin-bottom: 8px;
     }
+
+    /* Tablet Install Banner */
+    .webzonebw-install-banner {
+        padding: 16px;
+    }
+
+    .webzonebw-banner-content {
+        max-width: 100%;
+        padding: 0 12px;
+    }
+
+    .webzonebw-banner-text strong {
+        font-size: 18px;
+    }
+
+    .webzonebw-banner-text span {
+        font-size: 15px;
+    }
+
+    .webzonebw-install-btn {
+        padding: 10px 20px;
+        font-size: 15px;
+    }
 }
 
 .container,
@@ -3178,6 +3201,135 @@ main section + section {
     .footer-links a {
         font-size: 13px;
         line-height: 1.6;
+    }
+
+    /* Install Banner Styles */
+    .webzonebw-install-banner {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(135deg, var(--brand-cyan), var(--brand-cyan-hover));
+        color: #030712;
+        padding: 12px 16px;
+        z-index: 10000;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        font-family: inherit;
+    }
+
+    .webzonebw-banner-content {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        max-width: 1200px;
+        margin: 0 auto;
+        width: 100%;
+    }
+
+    .webzonebw-banner-text {
+        flex: 1;
+    }
+
+    .webzonebw-banner-text strong {
+        font-size: 16px;
+        font-weight: 700;
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    .webzonebw-banner-text span {
+        font-size: 14px;
+        opacity: 0.9;
+    }
+
+    .webzonebw-banner-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .webzonebw-install-btn {
+        background: #030712;
+        color: var(--brand-cyan);
+        border: none;
+        padding: 8px 16px;
+        border-radius: var(--radius-sm, 8px);
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.2s ease;
+    }
+
+    .webzonebw-install-btn:hover {
+        background: #1a1e23;
+        transform: translateY(-1px);
+    }
+
+    .webzonebw-dismiss-btn {
+        background: transparent;
+        color: #030712;
+        border: 1px solid #030712;
+        padding: 6px 10px;
+        border-radius: var(--radius-sm, 8px);
+        font-size: 16px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .webzonebw-dismiss-btn:hover {
+        background: #030712;
+        color: var(--brand-cyan);
+    }
+
+    body.light-mode .webzonebw-install-banner {
+        background: linear-gradient(135deg, #075985, #0369a1);
+        color: #ffffff;
+    }
+
+    body.light-mode .webzonebw-install-btn {
+        background: #ffffff;
+        color: #0369a1;
+    }
+
+    body.light-mode .webzonebw-install-btn:hover {
+        background: #f8fafc;
+    }
+
+    body.light-mode .webzonebw-dismiss-btn {
+        background: transparent;
+        color: #ffffff;
+        border-color: #ffffff;
+    }
+
+    body.light-mode .webzonebw-dismiss-btn:hover {
+        background: #ffffff;
+        color: #0369a1;
+    }
+
+    @media (max-width: 480px) {
+        .webzonebw-banner-content {
+            flex-direction: column;
+            gap: 12px;
+            text-align: center;
+        }
+
+        .webzonebw-banner-actions {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .webzonebw-install-btn {
+            flex: 1;
+            justify-content: center;
+        }
     }
 
 }

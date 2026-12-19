@@ -88,7 +88,7 @@
   }
 
   function isStandalone() {
-    return window.matchMedia("(display-display-mode: standalone)").matches ||
+    return window.matchMedia("(display-mode: standalone)").matches ||
       navigator.standalone === true;
   }
 
