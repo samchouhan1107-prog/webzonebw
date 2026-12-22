@@ -28,10 +28,24 @@
     var voiceWatchdog = null;       // detects engine silently dying
 
     function getArticleText() {
-        var body = document.querySelector('.article-body, .article-content, article');
-        if (!body) return '';
+        var body = document.querySelector('.article-body, .article-content, article, .main-content > section');
+        if (!body) {
+            // Fallback: get all section content within main
+            var main = document.querySelector('main');
+            if (main) {
+                var sections = main.querySelectorAll('section');
+                var text = '';
+                sections.forEach(function(section) {
+                    if (!section.classList.contains('article-service-connection')) {
+                        text += section.textContent + ' ';
+                    }
+                });
+                return text.replace(/\s+/g, ' ').trim();
+            }
+            return '';
+        }
         var clone = body.cloneNode(true);
-        var drop = clone.querySelectorAll('script, style, nav, button, .article-actions, .article-action-bar, .chatbox, form');
+        var drop = clone.querySelectorAll('script, style, nav, button, .article-actions, .article-action-bar, .chatbox, form, .sidebar, .mobile-nav-bar, .header-utilities, .article-byline, .article-service-connection');
         Array.prototype.forEach.call(drop, function (n) { n.parentNode.removeChild(n); });
         return (clone.textContent || '').replace(/\s+/g, ' ').trim();
     }

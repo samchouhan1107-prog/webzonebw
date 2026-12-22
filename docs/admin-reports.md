@@ -208,4 +208,5 @@ only, consider normalizing in a future pass.
 | `sitemap.xml` | lastmod bump for router article |
 | `js/er-studio-accessibility.js` | Alt+E / Alt+S shortcuts, hover-persistent + click-dismiss toasts |
 | `er/index.html` | accessibility script cache-bust v3.0.0 → v3.1.0 |
+| `js/article-actions.js` | Fixed `getArticleText()` function to properly extract content from router article (lacks `.article-body/.article-content` wrapper) |
 | `docs/admin-reports.md` | This entry |
