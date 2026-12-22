@@ -24,18 +24,19 @@
     <link rel="apple-touch-icon" href="../../assets/favicon/favicon.png">
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <meta property="og:type" content="article">
     <meta property="og:title" content="Network Monitoring and Observability: A Practical Guide | WEBZONEBW">
     <meta property="og:description" content="Build a useful network monitoring and observability practice with reliable telemetry, actionable alerts, and clear incident workflows.">
     <meta property="og:url" content="https://webzonebw.in/articles/network-monitoring-observability/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/network-monitoring-observability/hero-network-monitoring-observability.jpg">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Network Monitoring and Observability: A Practical Guide | WEBZONEBW">
     <meta name="twitter:description" content="Build a useful network monitoring and observability practice with reliable telemetry, actionable alerts, and clear incident workflows.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/network-monitoring-observability/hero-network-monitoring-observability.jpg">
 
     <script type="application/ld+json">
 {
@@ -162,7 +163,22 @@
                 </div>
             </header>
 
-            <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+            <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+                <figure class="wz-hero-figure">
+                    <div class="wz-hero-media">
+                        <img src="/articles/network-monitoring-observability/hero-network-monitoring-observability.jpg"
+                             alt="Isometric dark-glass telemetry monoliths emitting glowing cyan and emerald waveform pulses"
+                             width="1376" height="768" decoding="async" fetchpriority="high">
+                    </div>
+                    <figcaption class="wz-hero-caption">
+                        <span>Connect metrics, logs, flows, and synthetic traces to calm baselines and actionable incident alerts.</span>
+                        <span class="wz-meta-pills">
+                            <span class="wz-pill wz-pill--cyan">Telemetry</span>
+                            <span class="wz-pill wz-pill--green">Baselines</span>
+                            <span class="wz-pill wz-pill--lava">Alerting</span>
+                        </span>
+                    </figcaption>
+                </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to network monitoring and observability covering metrics, logs, traces, alert design, baselines, dashboards, and incident response.</p></div>
                 <section class="featured-card article-section" style="margin-bottom: 30px;">
                     <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; color: var(--text-muted);">
@@ -176,6 +192,43 @@
                     <h2>Why monitoring is more than uptime</h2>
                     <p>Monitoring tells you that a device or service is responding. Observability helps you understand why a user experience is degrading and where the failure is occurring. A useful practice connects both views: device health, traffic behaviour, application symptoms, and the timeline of an incident.</p>
                     <p>The goal is not to collect every possible metric. The goal is to collect the right signals, establish a normal baseline, and make the next operational decision obvious.</p>
+                    <div class="wz-diagram-card">
+                        <div class="wz-diagram-header">
+                            <div>
+                                <p class="wz-diagram-kicker wz-diagram-kicker--green">Signal-to-Action Loop</p>
+                                <h3 class="wz-diagram-title">Turning Network Telemetry Into Incident Response</h3>
+                            </div>
+                        </div>
+                        <div class="wz-svg-scroll" role="region" aria-label="Scrollable observability loop diagram" tabindex="0">
+                            <svg class="wz-svg" viewBox="0 0 860 156" role="img" aria-labelledby="wzMonSvgT wzMonSvgD">
+                                <title id="wzMonSvgT">Observability signal-to-action loop</title>
+                                <desc id="wzMonSvgD">Four telemetry inputs (metrics, logs, flows, synthetic traces) feed baselines, which power impact-based alerts, dashboards, and faster incident response.</desc>
+                                <path class="wz-wire wz-wire--cyan" d="M 196 78 L 228 78" />
+                                <path class="wz-wire wz-wire--green" d="M 412 78 L 444 78" />
+                                <path class="wz-wire wz-wire--lava" d="M 628 78 L 660 78" />
+                                <rect class="wz-node wz-node--cyan" x="20" y="28" width="176" height="100" rx="10" />
+                                <text class="wz-title" x="108" y="56" text-anchor="middle">1. Telemetry</text>
+                                <text class="wz-code" x="108" y="78" text-anchor="middle">Metrics • Logs</text>
+                                <text class="wz-sub" x="108" y="98" text-anchor="middle">Flows &amp; synthetic checks</text>
+                                <text class="wz-sub" x="108" y="114" text-anchor="middle">Time-synced sources</text>
+                                <rect class="wz-node wz-node--green" x="228" y="28" width="184" height="100" rx="10" />
+                                <text class="wz-title" x="320" y="56" text-anchor="middle">2. Baselines</text>
+                                <text class="wz-code wz-code--green" x="320" y="78" text-anchor="middle">Normal vs. Spike</text>
+                                <text class="wz-sub" x="320" y="98" text-anchor="middle">Business hours &amp; peaks</text>
+                                <text class="wz-sub" x="320" y="114" text-anchor="middle">Latency, loss &amp; jitter</text>
+                                <rect class="wz-node wz-node--lava" x="444" y="28" width="184" height="100" rx="10" />
+                                <text class="wz-title" x="536" y="56" text-anchor="middle">3. Alerting</text>
+                                <text class="wz-code wz-code--lava" x="536" y="78" text-anchor="middle">Page / Ticket / View</text>
+                                <text class="wz-sub" x="536" y="98" text-anchor="middle">Grouped by root cause</text>
+                                <text class="wz-sub" x="536" y="114" text-anchor="middle">Actionable context</text>
+                                <rect class="wz-node wz-node--purple" x="660" y="28" width="180" height="100" rx="10" />
+                                <text class="wz-title" x="750" y="56" text-anchor="middle">4. Response</text>
+                                <text class="wz-code wz-code--purple" x="750" y="78" text-anchor="middle">Verify &amp; Resolve</text>
+                                <text class="wz-sub" x="750" y="98" text-anchor="middle">Timeline &amp; impact</text>
+                                <text class="wz-sub" x="750" y="114" text-anchor="middle">Post-incident review</text>
+                            </svg>
+                        </div>
+                    </div>
                 </section>
 
                 <section class="featured-card article-section" style="margin-bottom: 30px;">

@@ -23,16 +23,17 @@
     <link rel="apple-touch-icon" href="../../assets/favicon/favicon.png">
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
     <meta property="og:type" content="article">
     <meta property="og:title" content="Windows Network Troubleshooting: A Practical Field Guide | WEBZONEBW">
     <meta property="og:description" content="Diagnose Windows connectivity issues in a repeatable order using built-in Wi-Fi, IP, DNS, route, and port checks.">
     <meta property="og:url" content="https://webzonebw.in/articles/windows-network-troubleshooting/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/windows-network-troubleshooting/hero-windows-network-troubleshooting.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Windows Network Troubleshooting: A Practical Field Guide | WEBZONEBW">
     <meta name="twitter:description" content="A practical, safe workflow for troubleshooting Windows network connectivity.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/windows-network-troubleshooting/hero-windows-network-troubleshooting.jpg">
     <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -125,14 +126,72 @@
                 </div>
             </div>
         </header>
-        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width:900px;margin:0 auto;padding:20px 0">
+        <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+            <figure class="wz-hero-figure">
+                <div class="wz-hero-media">
+                    <img src="/articles/windows-network-troubleshooting/hero-windows-network-troubleshooting.jpg"
+                         alt="Stepped dark-glass diagnostic ladder illuminated by cyan and emerald network probe pulses"
+                         width="1376" height="768" decoding="async" fetchpriority="high">
+                </div>
+                <figcaption class="wz-hero-caption">
+                    <span>Isolate Windows connectivity failures layer by layer using built-in tools before resetting anything.</span>
+                    <span class="wz-meta-pills">
+                        <span class="wz-pill wz-pill--cyan">6-Step Ladder</span>
+                        <span class="wz-pill wz-pill--green">DHCP &amp; DNS</span>
+                        <span class="wz-pill wz-pill--purple">Ports &amp; VPN</span>
+                    </span>
+                </figcaption>
+            </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A safe, layer-by-layer Windows network troubleshooting guide with built-in commands for Wi-Fi, DHCP, DNS, routing, ports, and clear escalation notes.</p></div>
-            <section class="featured-card article-section" style="margin-bottom:24px">
+            <section class="featured-card article-section">
                 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:var(--text-muted);font-size:.9rem">
                     <span>📅 Published <time datetime="2026-12-01">December 1, 2026</time> · ⏱️ 9 min read</span>
                     <span style="background:rgba(14,165,233,.15);color:var(--brand-cyan);padding:4px 10px;border-radius:9999px;font-weight:600">Windows · IT Support · Networking</span>
                 </div>
                 <p style="margin-bottom:0">Use this guide when a Windows computer cannot reach a local service or the internet. It helps separate Wi-Fi association, IP configuration, gateway, DNS, route, and application-port problems. Run checks in order, record the output, and change one thing at a time.</p>
+                <div class="wz-diagram-card">
+                    <div class="wz-diagram-header">
+                        <div>
+                            <p class="wz-diagram-kicker">Troubleshooting Ladder</p>
+                            <h3 class="wz-diagram-title">Run Checks in This Order — Change One Thing at a Time</h3>
+                        </div>
+                    </div>
+                    <div class="wz-svg-scroll" role="region" aria-label="Scrollable Windows troubleshooting ladder diagram" tabindex="0">
+                        <svg class="wz-svg" viewBox="0 0 860 144" role="img" aria-labelledby="wzWinSvgT wzWinSvgD">
+                            <title id="wzWinSvgT">Six-step Windows network troubleshooting ladder</title>
+                            <desc id="wzWinSvgD">Run checks sequentially: adapter link, IP and DHCP lease, gateway and IP ping, DNS resolution, TCP service port check, and routes, VPN, and proxy state.</desc>
+                            <path class="wz-wire wz-wire--cyan" d="M 134 72 L 154 72" />
+                            <path class="wz-wire wz-wire--cyan" d="M 274 72 L 294 72" />
+                            <path class="wz-wire wz-wire--green" d="M 414 72 L 434 72" />
+                            <path class="wz-wire wz-wire--green" d="M 554 72 L 574 72" />
+                            <path class="wz-wire wz-wire--purple" d="M 694 72 L 714 72" />
+                            <rect class="wz-node wz-node--cyan" x="14" y="24" width="120" height="96" rx="10" />
+                            <text class="wz-code" x="74" y="48" text-anchor="middle">STEP 1</text>
+                            <text class="wz-title" x="74" y="70" text-anchor="middle">Link/Wi-Fi</text>
+                            <text class="wz-sub" x="74" y="92" text-anchor="middle">Get-NetAdapter</text>
+                            <rect class="wz-node wz-node--cyan" x="154" y="24" width="120" height="96" rx="10" />
+                            <text class="wz-code" x="214" y="48" text-anchor="middle">STEP 2</text>
+                            <text class="wz-title" x="214" y="70" text-anchor="middle">IP &amp; DHCP</text>
+                            <text class="wz-sub" x="214" y="92" text-anchor="middle">ipconfig /all</text>
+                            <rect class="wz-node wz-node--green" x="294" y="24" width="120" height="96" rx="10" />
+                            <text class="wz-code wz-code--green" x="354" y="48" text-anchor="middle">STEP 3</text>
+                            <text class="wz-title" x="354" y="70" text-anchor="middle">Path Ping</text>
+                            <text class="wz-sub" x="354" y="92" text-anchor="middle">GW &amp; 1.1.1.1</text>
+                            <rect class="wz-node wz-node--green" x="434" y="24" width="120" height="96" rx="10" />
+                            <text class="wz-code wz-code--green" x="494" y="48" text-anchor="middle">STEP 4</text>
+                            <text class="wz-title" x="494" y="70" text-anchor="middle">DNS Check</text>
+                            <text class="wz-sub" x="494" y="92" text-anchor="middle">Resolve-DnsName</text>
+                            <rect class="wz-node wz-node--purple" x="574" y="24" width="120" height="96" rx="10" />
+                            <text class="wz-code wz-code--purple" x="634" y="48" text-anchor="middle">STEP 5</text>
+                            <text class="wz-title" x="634" y="70" text-anchor="middle">Port Test</text>
+                            <text class="wz-sub" x="634" y="92" text-anchor="middle">:443 / :3389</text>
+                            <rect class="wz-node wz-node--lava" x="714" y="24" width="132" height="96" rx="10" />
+                            <text class="wz-code wz-code--lava" x="780" y="48" text-anchor="middle">STEP 6</text>
+                            <text class="wz-title" x="780" y="70" text-anchor="middle">Route/VPN</text>
+                            <text class="wz-sub" x="780" y="92" text-anchor="middle">route print</text>
+                        </svg>
+                    </div>
+                </div>
             </section>
 
             <section class="quick-info article-section" style="margin-bottom:24px">

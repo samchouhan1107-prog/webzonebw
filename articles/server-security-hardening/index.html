@@ -43,17 +43,18 @@
     <meta property="og:description" content="Server security hardening guide for production infrastructure protection.">
     <meta property="og:url" content="https://webzonebw.in/articles/server-security-hardening/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/server-security-hardening/hero-server-security-hardening.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Server Security Hardening: Infrastructure Protection Guide | WEBZONEBW">
     <meta name="twitter:description" content="Secure your production infrastructure with WEBZONEBW.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/server-security-hardening/hero-server-security-hardening.jpg">
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -172,11 +173,63 @@
                 </div>
             </header>
 
-            <article class="article-body article-content">
+            <article class="article-body article-content wz-article-body">
+                <figure class="wz-hero-figure">
+                    <div class="wz-hero-media">
+                        <img src="/articles/server-security-hardening/hero-server-security-hardening.jpg"
+                             alt="Hardened dark server blade encased in concentric smoked-glass firewall rings with crimson and cyan security edges"
+                             width="1376" height="768" decoding="async" fetchpriority="high">
+                    </div>
+                    <figcaption class="wz-hero-caption">
+                        <span>Shrink the attack surface across firewall rules, SSH access, TLS encryption, and continuous patching.</span>
+                        <span class="wz-meta-pills">
+                            <span class="wz-pill wz-pill--red">Firewall &amp; Fail2ban</span>
+                            <span class="wz-pill wz-pill--cyan">SSH Keys</span>
+                            <span class="wz-pill wz-pill--green">TLS 1.3 &amp; HSTS</span>
+                        </span>
+                    </figcaption>
+                </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">Comprehensive server security hardening guide covering firewall configuration, SSH hardening, SSL/TLS, and production infrastructure protection.</p></div>
-                <section>
+                <section class="featured-card article-section">
                     <h2>1. Introduction to Server Security</h2>
                     <p>Server security hardening is the process of securing a server by reducing its attack surface and applying security best practices across the infrastructure stack.</p>
+                    <div class="wz-diagram-card">
+                        <div class="wz-diagram-header">
+                            <div>
+                                <p class="wz-diagram-kicker wz-diagram-kicker--red">Defense in Depth</p>
+                                <h3 class="wz-diagram-title">Layered Production Server Hardening Stack</h3>
+                            </div>
+                        </div>
+                        <div class="wz-svg-scroll" role="region" aria-label="Scrollable server hardening stack diagram" tabindex="0">
+                            <svg class="wz-svg" viewBox="0 0 860 156" role="img" aria-labelledby="wzSrvSvgT wzSrvSvgD">
+                                <title id="wzSrvSvgT">Layered server security hardening stack</title>
+                                <desc id="wzSrvSvgD">Incoming traffic passes through host firewall and fail2ban, hardened key-based SSH, TLS 1.2/1.3 with HSTS, and ongoing patching, IDS, and encrypted backups.</desc>
+                                <path class="wz-wire wz-wire--red" d="M 196 78 L 226 78" />
+                                <path class="wz-wire wz-wire--lava" d="M 412 78 L 442 78" />
+                                <path class="wz-wire wz-wire--cyan" d="M 628 78 L 658 78" />
+                                <rect class="wz-node wz-node--red" x="20" y="28" width="176" height="100" rx="10" />
+                                <text class="wz-code wz-code--red" x="108" y="54" text-anchor="middle">LAYER 1</text>
+                                <text class="wz-title" x="108" y="76" text-anchor="middle">Host Firewall</text>
+                                <text class="wz-sub" x="108" y="96" text-anchor="middle">22, 80, 443 only</text>
+                                <text class="wz-sub" x="108" y="113" text-anchor="middle">Rate limit + fail2ban</text>
+                                <rect class="wz-node wz-node--lava" x="226" y="28" width="186" height="100" rx="10" />
+                                <text class="wz-code wz-code--lava" x="319" y="54" text-anchor="middle">LAYER 2</text>
+                                <text class="wz-title" x="319" y="76" text-anchor="middle">SSH Hardening</text>
+                                <text class="wz-sub" x="319" y="96" text-anchor="middle">Key-only auth • no root</text>
+                                <text class="wz-sub" x="319" y="113" text-anchor="middle">Custom port + allowlist</text>
+                                <rect class="wz-node wz-node--cyan" x="442" y="28" width="186" height="100" rx="10" />
+                                <text class="wz-code" x="535" y="54" text-anchor="middle">LAYER 3</text>
+                                <text class="wz-title" x="535" y="76" text-anchor="middle">TLS &amp; Transport</text>
+                                <text class="wz-sub" x="535" y="96" text-anchor="middle">TLS 1.2 / 1.3 + HSTS</text>
+                                <text class="wz-sub" x="535" y="113" text-anchor="middle">Auto-renewing certs</text>
+                                <rect class="wz-node wz-node--green" x="658" y="28" width="182" height="100" rx="10" />
+                                <text class="wz-code wz-code--green" x="749" y="54" text-anchor="middle">LAYER 4</text>
+                                <text class="wz-title" x="749" y="76" text-anchor="middle">Maintenance</text>
+                                <text class="wz-sub" x="749" y="96" text-anchor="middle">Patches • Logs • IDS</text>
+                                <text class="wz-sub" x="749" y="113" text-anchor="middle">Encrypted backups</text>
+                            </svg>
+                        </div>
+                    </div>
                 </section>
 
                 <section>

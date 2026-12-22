@@ -46,17 +46,18 @@
     <meta property="og:description" content="Practical guide to PowerShell scripting for IT automation, user management, and system administration with production-ready examples.">
     <meta property="og:url" content="https://webzonebw.in/articles/powershell-it-automation/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/powershell-it-automation/hero-powershell-it-automation.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="PowerShell IT Automation: Practical Scripts for Everyday Administration | WEBZONEBW">
     <meta name="twitter:description" content="Master PowerShell automation for IT administration with WEBZONEBW.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/powershell-it-automation/hero-powershell-it-automation.jpg">
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -276,7 +277,22 @@
         </header>
 
         <!-- Article Container -->
-        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+            <figure class="wz-hero-figure">
+                <div class="wz-hero-media">
+                    <img src="/articles/powershell-it-automation/hero-powershell-it-automation.jpg"
+                         alt="Isometric automation pipeline modules connected by glowing emerald-green and cyan data conduits feeding server blades"
+                         width="1376" height="768" decoding="async" fetchpriority="high">
+                </div>
+                <figcaption class="wz-hero-caption">
+                    <span>Chain structured .NET objects across Active Directory, health checks, and automated reporting.</span>
+                    <span class="wz-meta-pills">
+                        <span class="wz-pill wz-pill--green">Automation</span>
+                        <span class="wz-pill wz-pill--cyan">Object Pipeline</span>
+                        <span class="wz-pill wz-pill--gold">Active Directory</span>
+                    </span>
+                </figcaption>
+            </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to PowerShell scripting for IT administrators covering user management, service monitoring, automated reporting, and Active Directory tasks with production-ready examples.</p></div>
 
             <!-- Meta Banner -->
@@ -309,9 +325,38 @@
                 <p>
                     Here's our journey through PowerShell automation mastery:
                 </p>
-                <div style="background: var(--surface); border-left: 4px solid var(--brand-green); padding: 15px; border-radius: 4px; margin: 15px 0; font-family: monospace; font-size: 0.88rem; line-height: 1.8;">
-<span style="color: var(--brand-green);">// The PowerShell automation journey</span><br>
-Foundation → Core Concepts → Active Directory → User Management → Service Monitoring → Reporting
+                <div class="wz-diagram-card">
+                    <div class="wz-diagram-header">
+                        <div>
+                            <p class="wz-diagram-kicker wz-diagram-kicker--green">Object Pipeline</p>
+                            <h3 class="wz-diagram-title">Bulk User Provisioning Flow in PowerShell</h3>
+                        </div>
+                    </div>
+                    <div class="wz-svg-scroll" role="region" aria-label="Scrollable PowerShell object pipeline diagram" tabindex="0">
+                        <svg class="wz-svg" viewBox="0 0 860 156" role="img" aria-labelledby="wzPsSvgT wzPsSvgD">
+                            <title id="wzPsSvgT">PowerShell object pipeline for user provisioning</title>
+                            <desc id="wzPsSvgD">Import-Csv reads structured user objects into ForEach-Object, creating AD accounts with New-ADUser, adding groups with Add-ADGroupMember, and exporting audit reports.</desc>
+                            <path class="wz-wire wz-wire--green" d="M 196 78 L 228 78" />
+                            <path class="wz-wire wz-wire--green" d="M 408 78 L 440 78" />
+                            <path class="wz-wire wz-wire--cyan" d="M 632 78 L 664 78" />
+                            <rect class="wz-node wz-node--green" x="20" y="34" width="176" height="88" rx="10" />
+                            <text class="wz-title" x="108" y="64" text-anchor="middle">Import-Csv</text>
+                            <text class="wz-code wz-code--green" x="108" y="84" text-anchor="middle">users.csv</text>
+                            <text class="wz-sub" x="108" y="104" text-anchor="middle">Structured objects</text>
+                            <rect class="wz-node wz-node--green" x="228" y="34" width="180" height="88" rx="10" />
+                            <text class="wz-title" x="318" y="64" text-anchor="middle">ForEach-Object</text>
+                            <text class="wz-code wz-code--green" x="318" y="84" text-anchor="middle">$_ properties</text>
+                            <text class="wz-sub" x="318" y="104" text-anchor="middle">Validate &amp; iterate</text>
+                            <rect class="wz-node wz-node--cyan" x="440" y="34" width="192" height="88" rx="10" />
+                            <text class="wz-title" x="536" y="64" text-anchor="middle">AD Provisioning</text>
+                            <text class="wz-code" x="536" y="84" text-anchor="middle">New-ADUser</text>
+                            <text class="wz-sub" x="536" y="104" text-anchor="middle">+ Add-ADGroupMember</text>
+                            <rect class="wz-node wz-node--gold" x="664" y="34" width="176" height="88" rx="10" />
+                            <text class="wz-title" x="752" y="64" text-anchor="middle">Audit &amp; Report</text>
+                            <text class="wz-code wz-code--gold" x="752" y="84" text-anchor="middle">HTML / CSV / JSON</text>
+                            <text class="wz-sub" x="752" y="104" text-anchor="middle">Try-Catch + logs</text>
+                        </svg>
+                    </div>
                 </div>
                 <p>
                     Each step builds on the previous one, creating a comprehensive automation toolkit that can handle virtually any IT administration task.

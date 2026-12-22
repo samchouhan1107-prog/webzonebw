@@ -46,17 +46,18 @@
     <meta property="og:description" content="Practical guide to enterprise systems integration, cross-platform automation, and hybrid cloud workflows for IT professionals.">
     <meta property="og:url" content="https://webzonebw.in/articles/systems-integration-guide/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/systems-integration-guide/hero-systems-integration-guide.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Systems Integration: Practical Cross-Platform Automation | WEBZONEBW">
     <meta name="twitter:description" content="Master systems integration and cross-platform automation with WEBZONEBW.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/systems-integration-guide/hero-systems-integration-guide.jpg">
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -183,7 +184,7 @@
                 </li>
                 <li>
                     <a href="../../projects.html">
-                        <span class="nav- icon" aria-hidden="true">💼</span>
+                        <span class="nav-icon" aria-hidden="true">💼</span>
                         <span>Projects</span>
                     </a>
                 </li>
@@ -276,7 +277,22 @@
         </header>
 
         <!-- Article Container -->
-        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+            <figure class="wz-hero-figure">
+                <div class="wz-hero-media">
+                    <img src="/articles/systems-integration-guide/hero-systems-integration-guide.jpg"
+                         alt="Interlocking dark smoked-glass system cubes linked by glowing purple, cyan, and mint data conduits"
+                         width="1376" height="768" decoding="async" fetchpriority="high">
+                </div>
+                <figcaption class="wz-hero-caption">
+                    <span>Bridge Windows, Linux, cloud APIs, and legacy databases into one observable, event-driven workflow.</span>
+                    <span class="wz-meta-pills">
+                        <span class="wz-pill wz-pill--purple">Hybrid Systems</span>
+                        <span class="wz-pill wz-pill--cyan">APIs &amp; Events</span>
+                        <span class="wz-pill wz-pill--green">Orchestration</span>
+                    </span>
+                </figcaption>
+            </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to enterprise systems integration, cross-platform automation, directory services, and hybrid cloud workflows for IT professionals.</p></div>
 
             <!-- Meta Banner -->
@@ -309,9 +325,44 @@
                 <p>
                     Here's our journey through building an integrated IT ecosystem:
                 </p>
-                <div style="background: var(--surface); border-left: 4px solid var(--brand-purple); padding: 15px; border-radius: 4px; margin: 15px 0; font-family: monospace; font-size: 0.88rem; line-height: 1.8;">
-<span style="color: var(--brand-purple);">// The integration journey</span><br>
-Foundation → Authentication → Data Flow → Automation → Monitoring → Optimization
+                <div class="wz-diagram-card">
+                    <div class="wz-diagram-header">
+                        <div>
+                            <p class="wz-diagram-kicker wz-diagram-kicker--purple">Integration Architecture</p>
+                            <h3 class="wz-diagram-title">Unified Cross-Platform Ecosystem Hub</h3>
+                        </div>
+                    </div>
+                    <div class="wz-svg-scroll" role="region" aria-label="Scrollable systems integration hub diagram" tabindex="0">
+                        <svg class="wz-svg" viewBox="0 0 860 226" role="img" aria-labelledby="wzIntSvgT wzIntSvgD">
+                            <title id="wzIntSvgT">Cross-platform systems integration hub</title>
+                            <desc id="wzIntSvgD">Windows AD, Linux containers, and SaaS or legacy apps connect through a central authentication and API orchestration hub into automated workflows and centralized logging.</desc>
+                            <path class="wz-wire wz-wire--cyan" d="M 210 50 L 296 100" />
+                            <path class="wz-wire wz-wire--green" d="M 210 113 L 296 113" />
+                            <path class="wz-wire wz-wire--purple" d="M 210 176 L 296 126" />
+                            <path class="wz-wire wz-wire--purple" d="M 556 96 L 640 70" />
+                            <path class="wz-wire wz-wire--cyan" d="M 556 130 L 640 156" />
+                            <rect class="wz-node wz-node--cyan" x="26" y="24" width="184" height="52" rx="10" />
+                            <text class="wz-title" x="118" y="48" text-anchor="middle">Windows &amp; AD</text>
+                            <text class="wz-sub" x="118" y="65" text-anchor="middle">Kerberos • PowerShell</text>
+                            <rect class="wz-node wz-node--green" x="26" y="87" width="184" height="52" rx="10" />
+                            <text class="wz-title" x="118" y="111" text-anchor="middle">Linux &amp; Containers</text>
+                            <text class="wz-sub" x="118" y="128" text-anchor="middle">LDAP • Ansible • Python</text>
+                            <rect class="wz-node wz-node--purple" x="26" y="150" width="184" height="52" rx="10" />
+                            <text class="wz-title" x="118" y="174" text-anchor="middle">Cloud &amp; Legacy DBs</text>
+                            <text class="wz-sub" x="118" y="191" text-anchor="middle">REST • Batch ETL</text>
+                            <rect class="wz-node wz-node--alt wz-node--purple" x="296" y="56" width="260" height="114" rx="12" />
+                            <text class="wz-title" x="426" y="88" text-anchor="middle">Integration &amp; Auth Hub</text>
+                            <text class="wz-code wz-code--purple" x="426" y="110" text-anchor="middle">SSO • OAuth 2.0 • SAML</text>
+                            <text class="wz-sub" x="426" y="132" text-anchor="middle">API Gateway &amp; Message Queues</text>
+                            <text class="wz-sub" x="426" y="150" text-anchor="middle">Schema Mapping &amp; Validation</text>
+                            <rect class="wz-node wz-node--green" x="640" y="34" width="194" height="68" rx="10" />
+                            <text class="wz-title" x="737" y="64" text-anchor="middle">Workflow Automation</text>
+                            <text class="wz-code wz-code--green" x="737" y="84" text-anchor="middle">Provisioning &amp; QA</text>
+                            <rect class="wz-node wz-node--cyan" x="640" y="124" width="194" height="68" rx="10" />
+                            <text class="wz-title" x="737" y="154" text-anchor="middle">Unified Observability</text>
+                            <text class="wz-code" x="737" y="174" text-anchor="middle">Logs • Traces • Alerts</text>
+                        </svg>
+                    </div>
                 </div>
                 <p>
                     Each step addresses a specific integration challenge and builds toward a comprehensive, automated IT environment.

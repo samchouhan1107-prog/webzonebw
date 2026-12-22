@@ -46,17 +46,18 @@
     <meta property="og:description" content="Practical guide to enterprise networking, IPv4 subnetting formulas, VLAN segmentation, and network diagnostics with WEBZONEBW.">
     <meta property="og:url" content="https://webzonebw.in/articles/network-infrastructure-fundamentals/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/network-infrastructure-fundamentals/hero-network-infrastructure-fundamentals.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Enterprise Network Infrastructure & Subnetting: Practical IT Guide | WEBZONEBW">
     <meta name="twitter:description" content="Master IPv4 subnetting calculations, VLAN segmentation, and networking diagnostics with WEBZONEBW.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/network-infrastructure-fundamentals/hero-network-infrastructure-fundamentals.jpg">
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -276,7 +277,22 @@
         </header>
 
         <!-- Article Container -->
-        <article class="article-body" itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+            <figure class="wz-hero-figure">
+                <div class="wz-hero-media">
+                    <img src="/articles/network-infrastructure-fundamentals/hero-network-infrastructure-fundamentals.jpg"
+                         alt="Isometric Layer-3 enterprise switch fabric fanning out into five segmented network zones with green and cyan fiber links"
+                         width="1376" height="768" decoding="async" fetchpriority="high">
+                </div>
+                <figcaption class="wz-hero-caption">
+                    <span>Five clean VLANs, right-sized IPv4 subnets, and Layer-3 security boundaries built step by step.</span>
+                    <span class="wz-meta-pills">
+                        <span class="wz-pill wz-pill--green">5 VLANs</span>
+                        <span class="wz-pill wz-pill--cyan">CIDR Subnetting</span>
+                        <span class="wz-pill wz-pill--purple">DHCP &amp; DNS</span>
+                    </span>
+                </figcaption>
+            </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">A practical guide to designing, implementing and troubleshooting enterprise networks with proper subnetting, VLAN segmentation, and network services.</p></div>
 
             <!-- Meta Banner -->
@@ -309,13 +325,49 @@
                 <p>
                     Let's build this network the way an IT professional would: starting with the people and devices, figuring out how they need to communicate, dividing the network where necessary, connecting those networks safely, and preparing for when something inevitably goes wrong.
                 </p>
-                <div style="background: var(--surface); border-left: 4px solid var(--brand-green); padding: 15px; border-radius: 4px; margin: 15px 0; font-family: monospace; font-size: 0.88rem; line-height: 1.8;">
-<span style="color: var(--brand-green);">// Our target network architecture</span><br>
-Employee Devices   → 192.168.10.0/24<br>
-Servers           → 192.168.20.0/24<br>
-Voice Network     → 192.168.30.0/24<br>
-Management        → 192.168.40.0/24<br>
-Guest Network     → 192.168.50.0/24
+                <div class="wz-diagram-card">
+                    <div class="wz-diagram-header">
+                        <div>
+                            <p class="wz-diagram-kicker wz-diagram-kicker--green">Target Architecture</p>
+                            <h3 class="wz-diagram-title">TechCorp 5-VLAN Segmented Network</h3>
+                        </div>
+                    </div>
+                    <div class="wz-svg-scroll" role="region" aria-label="Scrollable TechCorp five-VLAN network architecture diagram" tabindex="0">
+                        <svg class="wz-svg" viewBox="0 0 860 226" role="img" aria-labelledby="wzNetSvgT wzNetSvgD">
+                            <title id="wzNetSvgT">TechCorp five-VLAN segmented enterprise network</title>
+                            <desc id="wzNetSvgD">A Layer-3 core switch and firewall routes traffic across five isolated VLANs: VLAN 10 Employee, VLAN 20 Servers, VLAN 30 Voice, VLAN 40 Management, and VLAN 50 Guest.</desc>
+                            <path class="wz-wire wz-wire--cyan" d="M 430 82 L 430 106" />
+                            <path class="wz-wire" d="M 96 106 L 764 106" />
+                            <path class="wz-wire wz-wire--cyan" d="M 96 106 L 96 124" />
+                            <path class="wz-wire wz-wire--purple" d="M 263 106 L 263 124" />
+                            <path class="wz-wire wz-wire--lava" d="M 430 106 L 430 124" />
+                            <path class="wz-wire wz-wire--red" d="M 597 106 L 597 124" />
+                            <path class="wz-wire wz-wire--green" d="M 764 106 L 764 124" />
+                            <rect class="wz-node wz-node--alt wz-node--green" x="260" y="18" width="340" height="64" rx="12" />
+                            <text class="wz-title" x="430" y="45" text-anchor="middle">L3 Core Switch &amp; Firewall (SVIs)</text>
+                            <text class="wz-sub" x="430" y="65" text-anchor="middle">Inter-VLAN Routing • ACLs • DHCP Relay</text>
+                            <rect class="wz-node wz-node--cyan" x="20" y="124" width="152" height="82" rx="10" />
+                            <text class="wz-code" x="96" y="149" text-anchor="middle">VLAN 10 • /26</text>
+                            <text class="wz-title" x="96" y="170" text-anchor="middle">Employee</text>
+                            <text class="wz-sub" x="96" y="190" text-anchor="middle">192.168.10.0</text>
+                            <rect class="wz-node wz-node--purple" x="187" y="124" width="152" height="82" rx="10" />
+                            <text class="wz-code wz-code--purple" x="263" y="149" text-anchor="middle">VLAN 20 • /28</text>
+                            <text class="wz-title" x="263" y="170" text-anchor="middle">Servers</text>
+                            <text class="wz-sub" x="263" y="190" text-anchor="middle">192.168.20.0</text>
+                            <rect class="wz-node wz-node--lava" x="354" y="124" width="152" height="82" rx="10" />
+                            <text class="wz-code wz-code--lava" x="430" y="149" text-anchor="middle">VLAN 30 • /28</text>
+                            <text class="wz-title" x="430" y="170" text-anchor="middle">Voice (VoIP)</text>
+                            <text class="wz-sub" x="430" y="190" text-anchor="middle">192.168.30.0</text>
+                            <rect class="wz-node wz-node--red" x="521" y="124" width="152" height="82" rx="10" />
+                            <text class="wz-code wz-code--red" x="597" y="149" text-anchor="middle">VLAN 40 • /29</text>
+                            <text class="wz-title" x="597" y="170" text-anchor="middle">Management</text>
+                            <text class="wz-sub" x="597" y="190" text-anchor="middle">192.168.40.0</text>
+                            <rect class="wz-node wz-node--green" x="688" y="124" width="152" height="82" rx="10" />
+                            <text class="wz-code wz-code--green" x="764" y="149" text-anchor="middle">VLAN 50 • /27</text>
+                            <text class="wz-title" x="764" y="170" text-anchor="middle">Guest Wi-Fi</text>
+                            <text class="wz-sub" x="764" y="190" text-anchor="middle">192.168.50.0</text>
+                        </svg>
+                    </div>
                 </div>
                 <p>
                     By the end of this guide, every line in that architecture diagram will represent a concrete, configured component—not just a theoretical concept.

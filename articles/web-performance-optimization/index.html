@@ -43,17 +43,18 @@
     <meta property="og:description" content="Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, and rendering strategies.">
     <meta property="og:url" content="https://webzonebw.in/articles/web-performance-optimization/">
     <meta property="og:site_name" content="WEBZONEBW">
-    <meta property="og:image" content="https://webzonebw.in/assets/logo.png">
+    <meta property="og:image" content="https://webzonebw.in/articles/web-performance-optimization/hero-web-performance-optimization.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Web Performance Optimization: Core Web Vitals & Speed Guide | WEBZONEBW">
     <meta name="twitter:description" content="Master web performance optimization with WEBZONEBW.">
-    <meta name="twitter:image" content="https://webzonebw.in/assets/logo.png">
+    <meta name="twitter:image" content="https://webzonebw.in/articles/web-performance-optimization/hero-web-performance-optimization.jpg">
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -171,16 +172,51 @@
                 </div>
             </header>
 
-            <article class="article-body article-content">
+            <article class="article-body article-content wz-article-body">
+                <figure class="wz-hero-figure">
+                    <div class="wz-hero-media">
+                        <img src="/articles/web-performance-optimization/hero-web-performance-optimization.jpg"
+                             alt="Aerodynamic cyan and emerald light trails passing smoothly through dark smoked-glass prism frames"
+                             width="1376" height="768" decoding="async" fetchpriority="high">
+                    </div>
+                    <figcaption class="wz-hero-caption">
+                        <span>Optimize loading, responsiveness, and layout stability around real-world Core Web Vitals targets.</span>
+                        <span class="wz-meta-pills">
+                            <span class="wz-pill wz-pill--cyan">LCP &lt; 2.5s</span>
+                            <span class="wz-pill wz-pill--green">INP &lt; 200ms</span>
+                            <span class="wz-pill wz-pill--purple">CLS &lt; 0.1</span>
+                        </span>
+                    </figcaption>
+                </figure>
             <div class="article-intro" aria-label="Article overview"><p class="article-intro-label">In this guide</p><p class="article-lede">Comprehensive guide to web performance optimization covering Core Web Vitals, page speed, rendering optimization, and production deployment strategies.</p></div>
                 <section>
                     <h2>1. Introduction to Web Performance</h2>
                     <p>Web performance optimization is the practice of improving the speed and efficiency of website delivery and rendering. Fast websites improve user experience, SEO rankings, and conversion rates.</p>
                 </section>
 
-                <section>
+                <section class="featured-card article-section">
                     <h2>2. Core Web Vitals</h2>
                     <p>Google's Core Web Vitals measure real-world user experience across three key metrics:</p>
+                    <div class="wz-metric-grid" role="list" aria-label="Core Web Vitals good threshold targets">
+                        <div class="wz-metric-card" role="listitem">
+                            <span class="wz-metric-value">&lt; 2.5s</span>
+                            <span class="wz-metric-label">LCP — Loading</span>
+                            <span class="wz-metric-desc">Largest Contentful Paint measures how quickly primary content renders.</span>
+                            <div class="wz-meter-bar wz-meter-bar--cyan" aria-hidden="true"><span style="width:76%"></span></div>
+                        </div>
+                        <div class="wz-metric-card" role="listitem">
+                            <span class="wz-metric-value wz-metric-value--green">&lt; 200ms</span>
+                            <span class="wz-metric-label">INP — Interactivity</span>
+                            <span class="wz-metric-desc">Interaction to Next Paint tracks input responsiveness across visits.</span>
+                            <div class="wz-meter-bar wz-meter-bar--green" aria-hidden="true"><span style="width:84%"></span></div>
+                        </div>
+                        <div class="wz-metric-card" role="listitem">
+                            <span class="wz-metric-value wz-metric-value--purple">&lt; 0.1</span>
+                            <span class="wz-metric-label">CLS — Stability</span>
+                            <span class="wz-metric-desc">Cumulative Layout Shift guards against unexpected visual jumps.</span>
+                            <div class="wz-meter-bar wz-meter-bar--purple" aria-hidden="true"><span style="width:90%"></span></div>
+                        </div>
+                    </div>
                     <ul>
                         <li><strong>LCP (Largest Contentful Paint)</strong> — Loading performance. Target: &lt; 2.5 seconds.</li>
                         <li><strong>INP (Interaction to Next Paint)</strong> — Interactivity. Target: &lt; 200 milliseconds.</li>
@@ -188,8 +224,41 @@
                     </ul>
                 </section>
 
-                <section>
+                <section class="quick-info article-section">
                     <h2>3. Optimization Techniques</h2>
+                    <div class="wz-diagram-card">
+                        <div class="wz-diagram-header">
+                            <div>
+                                <p class="wz-diagram-kicker">Critical Rendering Path</p>
+                                <h3 class="wz-diagram-title">Where Optimization Wins Happen</h3>
+                            </div>
+                        </div>
+                        <div class="wz-svg-scroll" role="region" aria-label="Scrollable critical rendering path diagram" tabindex="0">
+                            <svg class="wz-svg" viewBox="0 0 860 144" role="img" aria-labelledby="wzPerfSvgT wzPerfSvgD">
+                                <title id="wzPerfSvgT">Web critical rendering path and CDN delivery</title>
+                                <desc id="wzPerfSvgD">Edge CDN caching serves compressed assets into HTML/CSS parsing, Render Tree construction, Layout stability, and fast browser Paint.</desc>
+                                <path class="wz-wire wz-wire--cyan" d="M 188 72 L 216 72" />
+                                <path class="wz-wire wz-wire--cyan" d="M 380 72 L 408 72" />
+                                <path class="wz-wire wz-wire--green" d="M 572 72 L 600 72" />
+                                <rect class="wz-node wz-node--cyan" x="20" y="28" width="168" height="88" rx="10" />
+                                <text class="wz-title" x="104" y="58" text-anchor="middle">CDN &amp; HTTP/2</text>
+                                <text class="wz-code" x="104" y="79" text-anchor="middle">Brotli / Gzip</text>
+                                <text class="wz-sub" x="104" y="99" text-anchor="middle">Edge cache hit</text>
+                                <rect class="wz-node wz-node--cyan" x="216" y="28" width="164" height="88" rx="10" />
+                                <text class="wz-title" x="298" y="58" text-anchor="middle">Parse &amp; Build</text>
+                                <text class="wz-code" x="298" y="79" text-anchor="middle">DOM + CSSOM</text>
+                                <text class="wz-sub" x="298" y="99" text-anchor="middle">Minified assets</text>
+                                <rect class="wz-node wz-node--purple" x="408" y="28" width="164" height="88" rx="10" />
+                                <text class="wz-title" x="490" y="58" text-anchor="middle">Layout</text>
+                                <text class="wz-code wz-code--purple" x="490" y="79" text-anchor="middle">Zero Shift (CLS)</text>
+                                <text class="wz-sub" x="490" y="99" text-anchor="middle">Explicit width/height</text>
+                                <rect class="wz-node wz-node--green" x="600" y="28" width="240" height="88" rx="10" />
+                                <text class="wz-title" x="720" y="58" text-anchor="middle">Paint &amp; Interactive</text>
+                                <text class="wz-code wz-code--green" x="720" y="79" text-anchor="middle">WebP / AVIF + Lazy Load</text>
+                                <text class="wz-sub" x="720" y="99" text-anchor="middle">Fast LCP &amp; crisp INP</text>
+                            </svg>
+                        </div>
+                    </div>
                     <ul>
                         <li>Minify and compress CSS, JavaScript, and HTML</li>
                         <li>Use modern image formats (WebP, AVIF) with responsive images</li>

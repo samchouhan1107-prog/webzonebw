@@ -77,11 +77,11 @@
     <meta property="og:site_name" content="WEBZONEBW">
     <meta
         property="og:image"
-        content="https://webzonebw.in/assets/logo.png"
+        content="https://webzonebw.in/articles/cybersecurity-incident-response/hero-cybersecurity-incident-response.jpg"
     >
     <meta
         property="og:image:alt"
-        content="WEBZONEBW cybersecurity and technology publication"
+        content="Layered dark-glass cybersecurity shield vault with crimson perimeter rings and gold immutable core"
     >
 
     <!-- X / Twitter -->
@@ -96,12 +96,13 @@
     >
     <meta
         name="twitter:image"
-        content="https://webzonebw.in/assets/logo.png"
+        content="https://webzonebw.in/articles/cybersecurity-incident-response/hero-cybersecurity-incident-response.jpg"
     >
 
     <!-- Shared stylesheets -->
     <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="/css/article-visuals.css?v=1.0.0">
 
     <!-- =====================================================
          STRUCTURED DATA — TECHNICAL ARTICLE
@@ -330,7 +331,22 @@
         </header>
 
         <!-- Article Container -->
-        <article itemscope itemtype="https://schema.org/TechArticle" style="max-width: 900px; margin: 0 auto; padding: 20px 0;">
+        <article class="article-body wz-article-body" itemscope itemtype="https://schema.org/TechArticle">
+            <figure class="wz-hero-figure">
+                <div class="wz-hero-media">
+                    <img src="/articles/cybersecurity-incident-response/hero-cybersecurity-incident-response.jpg"
+                         alt="Layered smoked-glass cybersecurity shield vault with crimson defense arcs and a warm gold immutable backup core"
+                         width="1376" height="768" decoding="async" fetchpriority="high">
+                </div>
+                <figcaption class="wz-hero-caption">
+                    <span>Zero Trust verification, tiered admin isolation, immutable backups, and a 4-phase incident response.</span>
+                    <span class="wz-meta-pills">
+                        <span class="wz-pill wz-pill--red">Zero Trust</span>
+                        <span class="wz-pill wz-pill--gold">3-2-1-1-0 Backup</span>
+                        <span class="wz-pill wz-pill--cyan">4-Phase IR</span>
+                    </span>
+                </figcaption>
+            </figure>
 
             <!-- Meta Banner -->
             <section class="featured-card" style="margin-bottom: 30px;">
@@ -451,6 +467,33 @@ Threat Reality → Zero Trust → Access Control → Backup Defense → Incident
                 <p>
                     An effective ransomware defense requires multiple layers of protection for your critical data. The 3-2-1-1-0 framework provides comprehensive coverage:
                 </p>
+                <div class="wz-metric-grid wz-metric-grid--five" role="list" aria-label="3-2-1-1-0 backup rule">
+                    <div class="wz-metric-card" role="listitem">
+                        <span class="wz-metric-value wz-metric-value--gold">3</span>
+                        <span class="wz-metric-label">Copies</span>
+                        <span class="wz-metric-desc">Production data copies</span>
+                    </div>
+                    <div class="wz-metric-card" role="listitem">
+                        <span class="wz-metric-value wz-metric-value--cyan">2</span>
+                        <span class="wz-metric-label">Media Types</span>
+                        <span class="wz-metric-desc">Diverse storage tiers</span>
+                    </div>
+                    <div class="wz-metric-card" role="listitem">
+                        <span class="wz-metric-value wz-metric-value--purple">1</span>
+                        <span class="wz-metric-label">Off-Site</span>
+                        <span class="wz-metric-desc">Geographically separate</span>
+                    </div>
+                    <div class="wz-metric-card" role="listitem">
+                        <span class="wz-metric-value wz-metric-value--red">1</span>
+                        <span class="wz-metric-label">Immutable</span>
+                        <span class="wz-metric-desc">Air-gapped / Object Lock</span>
+                    </div>
+                    <div class="wz-metric-card" role="listitem">
+                        <span class="wz-metric-value wz-metric-value--green">0</span>
+                        <span class="wz-metric-label">Errors</span>
+                        <span class="wz-metric-desc">Tested restore checks</span>
+                    </div>
+                </div>
                 <div style="background: var(--surface); padding: 15px; border-radius: 6px; margin: 15px 0;">
                     <h4 style="color: var(--brand-gold); margin: 0 0 10px 0;">The 3-2-1-1-0 Recovery Framework</h4>
                     <ul>
@@ -482,12 +525,38 @@ Threat Reality → Zero Trust → Access Control → Backup Defense → Incident
                 <p>
                     When you suspect a security incident, time is your most valuable resource. Every minute counts in containing the damage. Follow this precise sequence:
                 </p>
-                <div style="background: var(--surface); border-left: 4px solid var(--brand-red); padding: 15px; border-radius: 4px; margin: 15px 0; font-family: monospace; font-size: 0.88rem; line-height: 1.6;">
-<span style="color: var(--text-muted);"># Incident response timeline</span><br>
-Phase 1: Identification → Confirm via EDR telemetry<br>
-Phase 2: Containment → Isolate host, preserve evidence<br>
-Phase 3: Eradication → Remove persistence mechanisms<br>
-Phase 4: Recovery → Restore from clean backups
+                <div class="wz-diagram-card">
+                    <div class="wz-diagram-header">
+                        <div>
+                            <p class="wz-diagram-kicker wz-diagram-kicker--red">Incident Response Protocol</p>
+                            <h3 class="wz-diagram-title">The 4-Phase Response Timeline</h3>
+                        </div>
+                    </div>
+                    <div class="wz-svg-scroll" role="region" aria-label="Scrollable 4-phase incident response diagram" tabindex="0">
+                        <svg class="wz-svg" viewBox="0 0 860 144" role="img" aria-labelledby="wzIrSvgT wzIrSvgD">
+                            <title id="wzIrSvgT">Four-phase cybersecurity incident response timeline</title>
+                            <desc id="wzIrSvgD">Identification via EDR telemetry leads to Containment and evidence preservation, then Eradication of persistence mechanisms, and Recovery from clean immutable backups.</desc>
+                            <path class="wz-wire wz-wire--red" d="M 206 72 L 236 72" />
+                            <path class="wz-wire wz-wire--lava" d="M 416 72 L 446 72" />
+                            <path class="wz-wire wz-wire--green" d="M 626 72 L 656 72" />
+                            <rect class="wz-node wz-node--red" x="26" y="26" width="180" height="92" rx="10" />
+                            <text class="wz-code wz-code--red" x="116" y="54" text-anchor="middle">PHASE 1</text>
+                            <text class="wz-title" x="116" y="77" text-anchor="middle">Identification</text>
+                            <text class="wz-sub" x="116" y="98" text-anchor="middle">Confirm via EDR telemetry</text>
+                            <rect class="wz-node wz-node--red" x="236" y="26" width="180" height="92" rx="10" />
+                            <text class="wz-code wz-code--red" x="326" y="54" text-anchor="middle">PHASE 2</text>
+                            <text class="wz-title" x="326" y="77" text-anchor="middle">Containment</text>
+                            <text class="wz-sub" x="326" y="98" text-anchor="middle">Isolate host • keep RAM</text>
+                            <rect class="wz-node wz-node--lava" x="446" y="26" width="180" height="92" rx="10" />
+                            <text class="wz-code wz-code--lava" x="536" y="54" text-anchor="middle">PHASE 3</text>
+                            <text class="wz-title" x="536" y="77" text-anchor="middle">Eradication</text>
+                            <text class="wz-sub" x="536" y="98" text-anchor="middle">Remove persistence</text>
+                            <rect class="wz-node wz-node--green" x="656" y="26" width="180" height="92" rx="10" />
+                            <text class="wz-code wz-code--green" x="746" y="54" text-anchor="middle">PHASE 4</text>
+                            <text class="wz-title" x="746" y="77" text-anchor="middle">Recovery</text>
+                            <text class="wz-sub" x="746" y="98" text-anchor="middle">Restore clean backups</text>
+                        </svg>
+                    </div>
                 </div>
                 <p>
                     <strong>Important:</strong> Never immediately power off an infected system. The volatile RAM contains critical evidence—cryptographic keys, process memory, and network connections—that forensic investigators need to understand the full scope of the breach.
