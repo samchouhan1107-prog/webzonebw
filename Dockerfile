@@ -1,19 +1,18 @@
 # Multi-stage build for WebZoneBW ER Studio
-FROM node:18-alpine AS deps
+FROM node:20-alpine AS deps
 WORKDIR /app
 # Build tools for native modules (better-sqlite3)
 RUN apk add --no-cache python3 make g++
 COPY package*.json ./
-RUN npm install --only=production
+RUN npm ci --omit=dev
 
-FROM node:18-alpine AS builder
+FROM node:20-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm install
 RUN npm run build
 
-FROM node:18-alpine AS runner
+FROM node:20-alpine AS runner
 WORKDIR /app
 
 # Create non-root user
@@ -22,8 +21,6 @@ RUN adduser --system --uid 1001 nodejs
 
 # Copy built application and build output
 COPY --from=builder /app .
-COPY --from=builder /app/dist ./dist
-COPY --from=deps /app/node_modules ./node_modules
 
 # Set correct permissions
 RUN chown -R nodejs:nodejs /app
