@@ -36,7 +36,8 @@
                 var sections = main.querySelectorAll('section');
                 var text = '';
                 sections.forEach(function(section) {
-                    if (!section.classList.contains('article-service-connection')) {
+                    if (!section.classList.contains('article-service-connection') &&
+                        !section.classList.contains('article-author-card')) {
                         text += section.textContent + ' ';
                     }
                 });
@@ -45,8 +46,20 @@
             return '';
         }
         var clone = body.cloneNode(true);
-        var drop = clone.querySelectorAll('script, style, nav, button, .article-actions, .article-action-bar, .chatbox, form, .sidebar, .mobile-nav-bar, .header-utilities, .article-byline, .article-service-connection');
-        Array.prototype.forEach.call(drop, function (n) { n.parentNode.removeChild(n); });
+        var drop = clone.querySelectorAll(
+            'script, style, svg, nav, button, [aria-hidden="true"], ' +
+            '.article-actions, .article-action-bar, .chatbox, form, ' +
+            '.sidebar, .mobile-nav-bar, .header-utilities, .article-byline, ' +
+            '.article-service-connection, .article-author-card, ' +
+            '.rg-diagram-controls, .rg-diagram-legend'
+        );
+        Array.prototype.forEach.call(drop, function (n) {
+            if (n.parentNode) n.parentNode.removeChild(n);
+        });
+        var blocks = clone.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, dt, dd, th, td, figcaption, pre, blockquote');
+        Array.prototype.forEach.call(blocks, function (el) {
+            el.appendChild(document.createTextNode(' '));
+        });
         return (clone.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
@@ -74,17 +87,23 @@
         return chunks.filter(Boolean);
     }
 
+    function setReadBtnState(isReading) {
+        if (!readBtn) return;
+        readBtn.classList.toggle('is-active', isReading);
+        readBtn.setAttribute('aria-pressed', isReading ? 'true' : 'false');
+        readBtn.setAttribute('aria-label', isReading ? 'Stop reading' : 'Read article aloud');
+        var label = readBtn.querySelector('span');
+        if (label) label.textContent = isReading ? 'Stop reading' : 'Read aloud';
+    }
+
     function stopSpeech() {
         if (synth) synth.cancel();
         speaking = false;
+        currentUtterance = null;
         chunkQueue = [];
         chunkIndex = 0;
         if (voiceWatchdog) { clearInterval(voiceWatchdog); voiceWatchdog = null; }
-        if (readBtn) {
-            readBtn.classList.remove('is-active');
-            readBtn.setAttribute('aria-pressed', 'false');
-            readBtn.setAttribute('aria-label', 'Read article aloud');
-        }
+        setReadBtnState(false);
     }
 
     /* Watchdog: some browsers (Chrome desktop/Android) stop speaking
@@ -111,6 +130,7 @@
         }
         chunkIndex = index;
         var utterance = new SpeechSynthesisUtterance(chunkQueue[index]);
+        currentUtterance = utterance;
         utterance.rate = 1;
         utterance.pitch = 1;
         utterance.lang = document.documentElement.lang || 'en';
@@ -147,11 +167,7 @@
         speaking = true;
         speakChunk(0);
         startWatchdog();
-        if (readBtn) {
-            readBtn.classList.add('is-active');
-            readBtn.setAttribute('aria-pressed', 'true');
-            readBtn.setAttribute('aria-label', 'Stop reading');
-        }
+        setReadBtnState(true);
         if (status) {
             status.textContent = 'Reading aloud… select stop to end.';
         }
