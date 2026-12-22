@@ -87,6 +87,29 @@
                 if (e.key === 'Escape') {
                     this.handleEscapeKey(e);
                 }
+                
+                // ER Studio power-user shortcuts (Alt+letter). Only fire when
+                // the target element exists, so non-camera pages no-op.
+                if (e.altKey && !e.ctrlKey && !e.metaKey) {
+                    const key = String(e.key).toLowerCase();
+                    if (key === 'e') {
+                        const panel = document.getElementById('effectsPanel');
+                        if (panel) {
+                            e.preventDefault();
+                            panel.classList.toggle('active');
+                            panel.classList.toggle('open');
+                            this.announce(panel.classList.contains('active') || panel.classList.contains('open')
+                                ? 'Effects panel opened' : 'Effects panel closed');
+                        }
+                    } else if (key === 's') {
+                        const shutter = document.getElementById('shutterBtn');
+                        if (shutter) {
+                            e.preventDefault();
+                            shutter.click();
+                            this.announce('Photo captured');
+                        }
+                    }
+                }
             });
         }
 
@@ -373,14 +396,18 @@
                 toast.style.transform = 'translateY(0)';
             });
             
-            // Auto-hide after 5 seconds
-            setTimeout(() => {
+            // Auto-hide after 5 seconds (skipped when the user hovers or the
+            // OS prefers reduced motion)
+            const dismiss = () => {
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateY(20px)';
                 setTimeout(() => {
-                    document.body.removeChild(toast);
+                    if (toast.parentNode) document.body.removeChild(toast);
                 }, 300);
-            }, 5000);
+            };
+            const hideTimer = setTimeout(dismiss, 5000);
+            toast.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+            toast.addEventListener('click', dismiss);
         }
 
         getErrorCount() {

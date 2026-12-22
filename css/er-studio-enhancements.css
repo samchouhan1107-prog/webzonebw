@@ -617,12 +617,10 @@ a:focus-visible {
    17. IMPROVED SCROLL BEHAVIOR
    ----------------------------------------------------- */
 
-html {
-    scroll-behavior: smooth;
-}
-
-.er-sidebar {
-    scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+    .er-sidebar {
+        scroll-behavior: smooth;
+    }
 }
 
 /* Hide scrollbar for clean look */

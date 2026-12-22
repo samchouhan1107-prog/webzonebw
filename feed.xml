@@ -42,7 +42,7 @@
         </copyright>
 
         <lastBuildDate>
-            Mon, 15 Dec 2026 00:00:00 +0530
+            Mon, 22 Dec 2026 00:00:00 +0530
         </lastBuildDate>
 
         <atom:link
@@ -207,6 +207,18 @@
             <category>Networking</category>
             <category>Windows</category>
             <category>Troubleshooting</category>
+            <dc:creator>Sameer Chouhan</dc:creator>
+        </item>
+
+        <item>
+            <title>Router, Gateway &amp; Traffic Management — A Practical Configuration Guide</title>
+            <link>https://webzonebw.in/articles/router-gateway-traffic-management/</link>
+            <description>Configure routers and gateways with confidence: NAT, port forwarding, QoS traffic shaping, VLANs, firmware hygiene, and WAN failover — with safe step-by-step checklists.</description>
+            <pubDate>Thu, 18 Dec 2026 00:00:00 +0530</pubDate>
+            <guid>https://webzonebw.in/articles/router-gateway-traffic-management/</guid>
+            <category>Networking</category>
+            <category>Router</category>
+            <category>Traffic Management</category>
             <dc:creator>Sameer Chouhan</dc:creator>
         </item>
 

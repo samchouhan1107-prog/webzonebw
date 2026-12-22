@@ -304,8 +304,14 @@ app.use((req, res, next) => {
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
     .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+    .map(s => s.trim())
+    .filter(Boolean)
+    .concat([
+        "https://webzonebw.in",
+        "https://www.webzonebw.in",
+        "http://localhost:5500",
+        "http://127.0.0.1:5500"
+    ]);
 
 app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -753,12 +759,14 @@ function parseCookies(header) {
 }
 
 function getSessionCookieOptions() {
+    // SameSite=None is required for cross-origin admin calls
+    // (webzonebw.in -> webzonebw.onrender.com). None requires Secure in modern browsers.
     return [
         "Path=/",
         `Max-Age=${Math.floor(SESSION_TIMEOUT / 1000)}`,
         "HttpOnly",
-        "SameSite=Lax",
-        IS_PRODUCTION ? "Secure" : ""
+        "SameSite=None",
+        "Secure"
     ].filter(Boolean).join("; ");
 }
 
@@ -767,8 +775,7 @@ function setSessionCookie(res, sessionId) {
 }
 
 function clearSessionCookie(res) {
-    res.setHeader("Set-Cookie", "session_id=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" +
-        (IS_PRODUCTION ? "; Secure" : ""));
+    res.setHeader("Set-Cookie", "session_id=; Path=/; Max-Age=0; HttpOnly; SameSite=None; Secure");
 }
 
 // Create user session (called on login or first access)
@@ -1035,7 +1042,8 @@ app.post("/api/admin/reset-password", requireAdminDiagnostics, (req, res) => {
  * ADMIN SESSION AUTHENTICATION (session-based, replaces header-only)
  * ============================================================ */
 
-const ADMIN_SESSION_TIMEOUT = 24 * 60 * 60 * 1000; // 24 hours
+/* Hardening (admin-reports.md §5): admin session TTL capped at 8 hours. */
+const ADMIN_SESSION_TIMEOUT = 8 * 60 * 60 * 1000; // 8 hours
 
 /* AUDIT FIX — scrypt with per-user random salt (replaces bare SHA-256).
    Stored format: scrypt$<saltHex>$<hashHex> */
