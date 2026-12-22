@@ -724,12 +724,11 @@ select {
 .theme-transitioning *::before,
 .theme-transitioning *::after {
     transition:
-        background-color var(--theme-transition-duration) var(--theme-transition-timing) !important,
-        background var(--theme-transition-duration) var(--theme-transition-timing) !important,
-        color var(--theme-transition-duration) var(--theme-transition-timing) !important,
-        border-color var(--theme-transition-duration) var(--theme-transition-timing) !important,
-        box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important,
-        fill var(--theme-transition-duration) var(--theme-transition-timing) !important,
+        background-color var(--theme-transition-duration) var(--theme-transition-timing),
+        color var(--theme-transition-duration) var(--theme-transition-timing),
+        border-color var(--theme-transition-duration) var(--theme-transition-timing),
+        box-shadow var(--theme-transition-duration) var(--theme-transition-timing),
+        fill var(--theme-transition-duration) var(--theme-transition-timing),
         stroke var(--theme-transition-duration) var(--theme-transition-timing) !important;
     transition-delay: 0s !important;
 }

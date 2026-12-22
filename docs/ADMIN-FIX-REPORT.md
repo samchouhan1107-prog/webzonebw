@@ -14,15 +14,16 @@ capturing, classifying, and resolving dashboard problems, enquiries, or crashes.
 
 ## 2. Root Causes Identified
 
-| # | Root Cause | Error Class | Severity |
-|---|---|---|---|
-| 1 | `fetch()` used an invalid `credentials` value → browser fell back to `same-origin`, so cross-origin session cookies were never sent/stored | `AUTH-SESSION` | CRITICAL |
-| 2 | Server session cookie used `SameSite=Lax` → browsers refuse to send it on cross-site XHR (`webzonebw.in` → `webzonebw.onrender.com`) | `AUTH-SESSION` | CRITICAL |
-| 3 | CORS allowlist depended solely on the `ALLOWED_ORIGINS` env var; `webzonebw.in` was not guaranteed present | `DEPLOY-ORIGIN` | HIGH |
+| # | Root Cause                                                                                                                                 | Error Class     | Severity |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | -------- |
+| 1 | `fetch()` used an invalid `credentials` value → browser fell back to `same-origin`, so cross-origin session cookies were never sent/stored | `AUTH-SESSION`  | CRITICAL |
+| 2 | Server session cookie used `SameSite=Lax` → browsers refuse to send it on cross-site XHR (`webzonebw.in` → `webzonebw.onrender.com`)       | `AUTH-SESSION`  | CRITICAL |
+| 3 | CORS allowlist depended solely on the `ALLOWED_ORIGINS` env var; `webzonebw.in` was not guaranteed present                                 | `DEPLOY-ORIGIN` | HIGH     |
 
 ## 3. Fixes Applied
 
 ### `admin103.html`
+
 - **Issue & Resolution Log section** — manual entries (Problem / Enquiry / Crash /
   Resolution Note) stored in `localStorage` (`webzonebw_admin_issue_log_v1`),
   with Resolve / Reopen / Delete workflow and a resolution modal.
@@ -40,6 +41,7 @@ capturing, classifying, and resolving dashboard problems, enquiries, or crashes.
   (assembled at runtime as `"include"`) so session cookies flow cross-origin.
 
 ### `server.js`
+
 - **CORS allowlist** — now always includes `https://webzonebw.in`,
   `https://www.webzonebw.in`, and localhost dev origins, in addition to the
   `ALLOWED_ORIGINS` env var. Credentials remain `Access-Control-Allow-Credentials: true`.
