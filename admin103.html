@@ -233,6 +233,41 @@
                 </div>
             </div>
 
+            <!-- Security Monitoring Section -->
+            <div class="section">
+                <h2>🔒 Security Monitoring</h2>
+                <div class="grid">
+                    <div class="stat-card">
+                        <div class="label">Active Sessions</div>
+                        <div class="value" id="stat-security-sessions">-</div>
+                        <div class="sub">Currently active admin sessions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Security Alerts (24h)</div>
+                        <div class="value" id="stat-security-alerts">-</div>
+                        <div class="sub">High/Critical alerts</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Failed Logins (24h)</div>
+                        <div class="value" id="stat-security-failed">-</div>
+                        <div class="sub">Authentication attempts</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Admin Actions (24h)</div>
+                        <div class="value" id="stat-security-actions">-</div>
+                        <div class="sub">API operations performed</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Security Events -->
+            <div class="section">
+                <h2>🚨 Recent Security Events</h2>
+                <div id="security-events-container">
+                    <div class="empty">Loading security events...</div>
+                </div>
+            </div>
+
             <div class="section">
                 <h2>Licenses</h2>
                 <div id="licenses-table-container">
@@ -538,6 +573,40 @@
             }
 
             document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
+        }
+
+        /* =====================================================
+           SECURITY MONITORING FUNCTIONS
+           ===================================================== */
+        async function loadSecurityData() {
+            try {
+                const securityStats = await apiRequest("/api/admin/security-stats");
+                
+                // Update security statistics
+                document.getElementById("stat-security-sessions").textContent = securityStats.stats.activeSessions;
+                document.getElementById("stat-security-alerts").textContent = securityStats.stats.securityAlerts;
+                document.getElementById("stat-security-failed").textContent = securityStats.stats.failedLogins;
+                document.getElementById("stat-security-actions").textContent = securityStats.stats.adminActions;
+                
+                // Render recent security events
+                const container = document.getElementById("security-events-container");
+                if (securityStats.recentAlerts && securityStats.recentAlerts.length > 0) {
+                    renderTable("security-events-container", securityStats.recentAlerts, [
+                        { label: "Event", key: "eventType", format: v => '<span class="badge badge-' + (v.includes('LOGIN') ? 'expired' : v.includes('SECURITY') ? 'danger' : 'created') + '">' + escapeHtml(v) + '</span>' },
+                        { label: "Severity", key: "severity", format: v => '<span class="badge badge-' + (v === 'CRITICAL' ? 'expired' : v === 'HIGH' ? 'danger' : 'warning') + '">' + escapeHtml(v) + '</span>' },
+                        { label: "User", key: "userEmail" },
+                        { label: "Time", key: "timestamp", format: v => new Date(v).toLocaleString() },
+                        { label: "IP", key: "ip" },
+                        { label: "Details", key: "details", format: v => escapeHtml(JSON.stringify(v).substring(0, 100) + '...') }
+                    ]);
+                } else {
+                    container.innerHTML = '<div class="empty">No security alerts in the last 24 hours.</div>';
+                }
+            } catch (error) {
+                console.error("Failed to load security data:", error);
+                const container = document.getElementById("security-events-container");
+                container.innerHTML = '<div class="error">Failed to load security data. Please refresh the page.</div>';
+            }
         }
 
         /* =====================================================
@@ -935,6 +1004,10 @@
             const session = await checkSession();
             if (session) {
                 await loadDashboard();
+                await loadSecurityData();
+                
+                // Refresh security data every 30 seconds
+                setInterval(loadSecurityData, 30000);
             }
         })();
     </script>

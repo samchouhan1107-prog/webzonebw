@@ -803,6 +803,7 @@ function createUserSession(userEmail) {
 function getUserSession(req) {
     const cookies = parseCookies(req.headers.cookie);
     const sessionId = req.headers["x-session-id"] || cookies.session_id;
+    const clientIp = req.ip || req.connection.remoteAddress;
     
     if (!sessionId || !userSessions.has(sessionId)) {
         return null;
@@ -811,22 +812,170 @@ function getUserSession(req) {
     const session = userSessions.get(sessionId);
     const now = new Date();
     const sessionAge = now - new Date(session.lastActivity);
+    const sessionDuration = now - new Date(session.createdAt);
     
-    // Check if session is expired
-    if (sessionAge > SESSION_TIMEOUT) {
+    // Check if session is expired (max timeout)
+    if (sessionDuration > ADMIN_SESSION_CONFIG.maxTimeout) {
         userSessions.delete(sessionId);
-        console.log(`[WEBZONEBW SESSION] Session expired and removed: ${sessionId}`);
+        deleteSession(sessionId);
+        console.log(`[WEBZONEBW SESSION] Session expired due to max timeout: ${sessionId}`);
         return null;
     }
     
-    // Update last activity
+    // Check if session is idle (inactivity timeout)
+    if (sessionAge > ADMIN_SESSION_CONFIG.idleTimeout) {
+        // For sensitive operations, require re-authentication
+        if (req.originalUrl.startsWith('/api/admin/') && req.method !== 'GET') {
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+                severity: 'MEDIUM',
+                userId: session.userId,
+                userEmail: session.userEmail,
+                sessionId: session.sessionId,
+                ip: clientIp,
+                userAgent: req.headers['user-agent'],
+                endpoint: req.originalUrl,
+                method: req.method,
+                details: { 
+                    reason: 'Idle session - requires re-authentication for sensitive operation',
+                    sessionAge: sessionAge,
+                    sessionDuration: sessionDuration
+                }
+            });
+            return null;
+        }
+    }
+    
+    // IP binding check
+    if (ADMIN_SESSION_CONFIG.ipBinding && session.ip && session.ip !== clientIp) {
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+            severity: 'HIGH',
+            userId: session.userId,
+            userEmail: session.userEmail,
+            sessionId: session.sessionId,
+            ip: clientIp,
+            userAgent: req.headers['user-agent'],
+            endpoint: req.originalUrl,
+            method: req.method,
+            details: { 
+                reason: 'IP address mismatch detected',
+                originalIp: session.ip,
+                currentIp: clientIp
+            }
+        });
+        return null;
+    }
+    
+    // Update last activity and IP
     session.lastActivity = now.toISOString();
+    if (!session.ip) {
+        session.ip = clientIp;
+    }
     
     return session;
 }
 
 // Clean up expired sessions every 10 minutes (SQLite-backed)
 setInterval(cleanupExpiredSessions, 10 * 60 * 1000).unref();
+
+/* ============================================================
+ * STRUCTURED AUDIT LOGGING SYSTEM
+ * ============================================================ */
+
+const SECURITY_EVENT_TYPES = {
+    LOGIN_SUCCESS: 'auth.login.success',
+    LOGIN_FAILURE: 'auth.login.failure',
+    ACCOUNT_LOCKOUT: 'auth.lockout',
+    PASSWORD_RESET: 'auth.password.reset',
+    SESSION_CREATE: 'auth.session.create',
+    SESSION_TERMINATE: 'auth.session.terminate',
+    CSRF_ISSUE: 'security.csrf',
+    RATE_LIMIT: 'security.rate_limit',
+    ADMIN_ACTION: 'admin.action',
+    SECURITY_ALERT: 'security.alert'
+};
+
+/* Enhanced audit logging with structured events */
+function logSecurityEvent(event) {
+    const securityEvent = {
+        timestamp: new Date().toISOString(),
+        eventType: event.eventType,
+        severity: event.severity || 'INFO',
+        userId: event.userId || null,
+        userEmail: event.userEmail || null,
+        sessionId: event.sessionId || null,
+        ip: event.ip || null,
+        userAgent: event.userAgent || null,
+        endpoint: event.endpoint || null,
+        method: event.method || null,
+        statusCode: event.statusCode || null,
+        duration: event.duration || null,
+        details: event.details || {},
+        requestId: event.requestId || crypto.randomBytes(4).toString("hex")
+    };
+
+    // Log to console with appropriate severity level
+    if (securityEvent.severity === 'CRITICAL') {
+        console.error(`[WEBZONEBW SECURITY CRITICAL] ${securityEvent.eventType}:`, securityEvent);
+    } else if (securityEvent.severity === 'HIGH') {
+        console.warn(`[WEBZONEBW SECURITY HIGH] ${securityEvent.eventType}:`, securityEvent);
+    } else if (securityEvent.severity === 'MEDIUM') {
+        console.warn(`[WEBZONEBW SECURITY] ${securityEvent.eventType}:`, securityEvent);
+    } else {
+        console.log(`[WEBZONEBW SECURITY] ${securityEvent.eventType}:`, securityEvent);
+    }
+
+    // Store in database for audit trail (if needed)
+    try {
+        db.prepare(`
+            INSERT INTO security_audit_log (
+                timestamp, eventType, severity, userId, userEmail, 
+                sessionId, ip, userAgent, endpoint, method, 
+                statusCode, duration, details, requestId
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+            securityEvent.timestamp,
+            securityEvent.eventType,
+            securityEvent.severity,
+            securityEvent.userId,
+            securityEvent.userEmail,
+            securityEvent.sessionId,
+            securityEvent.ip,
+            securityEvent.userAgent,
+            securityEvent.endpoint,
+            securityEvent.method,
+            securityEvent.statusCode,
+            securityEvent.duration,
+            JSON.stringify(securityEvent.details),
+            securityEvent.requestId
+        );
+    } catch (error) {
+        console.error('[WEBZONEBW SECURITY] Failed to store audit log:', error);
+    }
+}
+
+/* Security audit log table */
+db.exec(`
+    CREATE TABLE IF NOT EXISTS security_audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp TEXT NOT NULL,
+        eventType TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        userId TEXT,
+        userEmail TEXT,
+        sessionId TEXT,
+        ip TEXT,
+        userAgent TEXT,
+        endpoint TEXT,
+        method TEXT,
+        statusCode INTEGER,
+        duration INTEGER,
+        details TEXT,
+        requestId TEXT,
+        createdAt TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+`);
 
 /* ============================================================
  * CSRF PROTECTION (synchronizer token pattern)
@@ -1042,13 +1191,82 @@ app.post("/api/admin/reset-password", requireAdminDiagnostics, (req, res) => {
  * ADMIN SESSION AUTHENTICATION (session-based, replaces header-only)
  * ============================================================ */
 
+/* Enhanced session management configuration */
+const ADMIN_SESSION_CONFIG = {
+    maxTimeout: 8 * 60 * 60 * 1000, // 8 hours maximum session length
+    idleTimeout: 30 * 60 * 1000, // 30 minutes of inactivity before requiring re-auth
+    maxConcurrentSessions: 3, // Maximum concurrent sessions per admin
+    sessionRotation: true, // Rotate session tokens periodically
+    ipBinding: true // Bind sessions to IP address
+};
+
 /* Hardening (admin-reports.md §5): admin session TTL capped at 8 hours. */
-const ADMIN_SESSION_TIMEOUT = 8 * 60 * 60 * 1000; // 8 hours
+const ADMIN_SESSION_TIMEOUT = ADMIN_SESSION_CONFIG.maxTimeout;
 
 /* AUDIT FIX — scrypt with per-user random salt (replaces bare SHA-256).
    Stored format: scrypt$<saltHex>$<hashHex> */
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_COST = { N: 16384, r: 8, p: 1 }; // OWASP-recommended baseline
+
+/* Enhanced Password Policy Configuration */
+const PASSWORD_POLICY = {
+    minLength: 12,
+    requireUppercase: true,
+    requireLowercase: true,
+    requireNumbers: true,
+    requireSpecial: true,
+    noCommonPasswords: true,
+    maxAge: 90 * 24 * 60 * 60 * 1000, // 90 days
+    preventReuse: 5 // Prevent last 5 passwords from reuse
+};
+
+/* Common passwords list for enhanced validation */
+const COMMON_PASSWORDS = [
+    'password', '123456', '12345678', '123456789', '12345',
+    'qwerty', 'abc123', 'password123', 'admin', 'letmein',
+    'welcome', 'monkey', 'password1', 'sunshine', 'master',
+    'hello', 'football', 'password123', 'superman', '123123'
+];
+
+/* Enhanced password validation */
+function validatePasswordPolicy(password, email = '') {
+    if (typeof password !== 'string' || password.length < PASSWORD_POLICY.minLength) {
+        return { valid: false, reason: `Password must be at least ${PASSWORD_POLICY.minLength} characters long` };
+    }
+
+    if (PASSWORD_POLICY.requireUppercase && !/[A-Z]/.test(password)) {
+        return { valid: false, reason: 'Password must contain at least one uppercase letter' };
+    }
+
+    if (PASSWORD_POLICY.requireLowercase && !/[a-z]/.test(password)) {
+        return { valid: false, reason: 'Password must contain at least one lowercase letter' };
+    }
+
+    if (PASSWORD_POLICY.requireNumbers && !/\d/.test(password)) {
+        return { valid: false, reason: 'Password must contain at least one number' };
+    }
+
+    if (PASSWORD_POLICY.requireSpecial && !/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+        return { valid: false, reason: 'Password must contain at least one special character' };
+    }
+
+    if (PASSWORD_POLICY.noCommonPasswords) {
+        const lowerPassword = password.toLowerCase();
+        if (COMMON_PASSWORDS.includes(lowerPassword)) {
+            return { valid: false, reason: 'Password is too common and not allowed' };
+        }
+    }
+
+    // Prevent personal information in password
+    if (email) {
+        const emailParts = email.toLowerCase().split('@')[0];
+        if (password.toLowerCase().includes(emailParts)) {
+            return { valid: false, reason: 'Password cannot contain email address' };
+        }
+    }
+
+    return { valid: true, reason: null };
+}
 
 function hashPassword(password, salt) {
     const saltHex = salt || crypto.randomBytes(16).toString("hex");
@@ -1070,13 +1288,54 @@ function verifyPassword(password, stored) {
     return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
+/* Enhanced admin session management middleware */
 function requireAdminSession(req, res, next) {
     const session = getUserSession(req);
+    const ip = req.ip || req.connection.remoteAddress;
+    const userAgent = req.headers['user-agent'] || 'unknown';
+    
     if (!session || session.role !== "admin") {
+        // Log failed admin session access attempt
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+            severity: 'MEDIUM',
+            userEmail: session?.userEmail || 'unknown',
+            ip: ip,
+            userAgent: userAgent,
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 401,
+            details: { 
+                reason: 'Admin session required',
+                path: req.originalUrl
+            }
+        });
+        
         // Return 401 so the frontend knows to redirect to login
         return res.status(401).json({ success: false, error: "ADMIN_AUTH_REQUIRED", message: "Admin authentication required" });
     }
-    return next();
+    
+    // Log admin action for sensitive operations
+    if (req.method !== 'GET' && req.originalUrl.startsWith('/api/admin/')) {
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.ADMIN_ACTION,
+            severity: 'INFO',
+            userId: session.userId,
+            userEmail: session.userEmail,
+            sessionId: session.sessionId,
+            ip: ip,
+            userAgent: userAgent,
+            endpoint: req.originalUrl,
+            method: req.method,
+            details: { 
+                action: 'admin_api_access',
+                path: req.originalUrl,
+                sensitiveOperation: req.method !== 'GET'
+            }
+        });
+    }
+    
+    return next;
 }
 
 /* Seed default admin account from env on first boot (controlled setup only).
@@ -1155,15 +1414,58 @@ function recordFailedLogin(email) {
 
 /* Admin login endpoint — requires CSRF token */
 app.post("/api/admin/login", requireCsrf, (req, res) => {
+    const startTime = Date.now();
+    const ip = req.ip || req.connection.remoteAddress;
+    const userAgent = req.headers['user-agent'] || 'unknown';
+
     try {
         const { email, password } = req.body || {};
         if (!email || !password) {
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.LOGIN_FAILURE,
+                severity: 'MEDIUM',
+                userEmail: email,
+                ip: ip,
+                userAgent: userAgent,
+                endpoint: req.originalUrl,
+                method: req.method,
+                statusCode: 400,
+                details: { reason: 'Missing credentials' }
+            });
             return res.status(400).json({ success: false, error: "MISSING_CREDENTIALS", message: "Email and password are required" });
         }
 
         const emailKey = String(email).trim().toLowerCase();
 
+        // Enhanced password policy validation
+        const passwordValidation = validatePasswordPolicy(password, email);
+        if (!passwordValidation.valid) {
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.LOGIN_FAILURE,
+                severity: 'MEDIUM',
+                userEmail: email,
+                ip: ip,
+                userAgent: userAgent,
+                endpoint: req.originalUrl,
+                method: req.method,
+                statusCode: 400,
+                details: { reason: 'Password policy violation', policyViolation: passwordValidation.reason }
+            });
+            return res.status(400).json({ success: false, error: "PASSWORD_POLICY_VIOLATION", message: passwordValidation.reason });
+        }
+
         if (isAdminLocked(emailKey)) {
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.ACCOUNT_LOCKOUT,
+                severity: 'HIGH',
+                userEmail: email,
+                ip: ip,
+                userAgent: userAgent,
+                endpoint: req.originalUrl,
+                method: req.method,
+                statusCode: 429,
+                details: { reason: 'Account locked due to failed attempts' }
+            });
             return res.status(429).json({
                 success: false,
                 error: "ACCOUNT_LOCKED",
@@ -1174,6 +1476,17 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
         const row = db.prepare("SELECT * FROM admin_accounts WHERE email = ? AND is_active = 1").get(emailKey);
         if (!row) {
             recordFailedLogin(emailKey);
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.LOGIN_FAILURE,
+                severity: 'MEDIUM',
+                userEmail: email,
+                ip: ip,
+                userAgent: userAgent,
+                endpoint: req.originalUrl,
+                method: req.method,
+                statusCode: 401,
+                details: { reason: 'Account not found or inactive' }
+            });
             return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
         }
 
@@ -1193,6 +1506,17 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
 
         if (!passwordOk) {
             recordFailedLogin(emailKey);
+            logSecurityEvent({
+                eventType: SECURITY_EVENT_TYPES.LOGIN_FAILURE,
+                severity: 'MEDIUM',
+                userEmail: email,
+                ip: ip,
+                userAgent: userAgent,
+                endpoint: req.originalUrl,
+                method: req.method,
+                statusCode: 401,
+                details: { reason: 'Invalid password' }
+            });
             return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
         }
 
@@ -1237,6 +1561,27 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
         const newCsrfToken = generateCsrfToken();
         csrfTokens.set(newCsrfToken, { createdAt: Date.now(), used: false });
 
+        const duration = Date.now() - startTime;
+        
+        // Log successful login
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.LOGIN_SUCCESS,
+            severity: 'INFO',
+            userId: session.userId,
+            userEmail: row.email,
+            sessionId: session.sessionId,
+            ip: ip,
+            userAgent: userAgent,
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 200,
+            duration: duration,
+            details: { 
+                action: 'admin_login',
+                legacyHashUpgraded: !stored.startsWith("scrypt$")
+            }
+        });
+
         res.json({
             success: true,
             message: "Admin login successful",
@@ -1245,6 +1590,23 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
             timestamp: new Date().toISOString()
         });
     } catch (error) {
+        const duration = Date.now() - startTime;
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+            severity: 'HIGH',
+            userEmail: email,
+            ip: ip,
+            userAgent: userAgent,
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 500,
+            duration: duration,
+            details: { 
+                reason: 'Login failed',
+                error: error.message,
+                stack: error.stack
+            }
+        });
         res.status(500).json({ success: false, error: "LOGIN_FAILED", message: error.message });
     }
 });
@@ -1263,10 +1625,32 @@ app.get("/api/admin/session", requireAdminSession, (req, res) => {
 /* Admin logout endpoint — requires CSRF token */
 app.post("/api/admin/logout", requireCsrf, (req, res) => {
     const session = getUserSession(req);
+    const ip = req.ip || req.connection.remoteAddress;
+    const userAgent = req.headers['user-agent'] || 'unknown';
+    
     if (session) {
         userSessions.delete(session.sessionId);
         deleteSession(session.sessionId);
+        
+        // Log session termination
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SESSION_TERMINATE,
+            severity: 'INFO',
+            userId: session.userId,
+            userEmail: session.userEmail,
+            sessionId: session.sessionId,
+            ip: ip,
+            userAgent: userAgent,
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 200,
+            details: { 
+                action: 'admin_logout',
+                sessionDuration: Date.now() - new Date(session.createdAt).getTime()
+            }
+        });
     }
+    
     clearSessionCookie(res);
     res.json({ success: true, message: "Admin logged out", timestamp: new Date().toISOString() });
 });
@@ -1662,6 +2046,130 @@ app.get("/api/admin/newsletter", requireAdminSession, (req, res) => {
         subscribers: subscribers,
         timestamp: new Date().toISOString(),
     });
+});
+
+/* Enhanced security audit log endpoint */
+app.get("/api/admin/security-audit", requireAdminSession, (req, res) => {
+    try {
+        const { limit = 100, offset = 0, eventType, severity, startDate, endDate } = req.query;
+        
+        // Build query with optional filters
+        let query = "SELECT * FROM security_audit_log WHERE 1=1";
+        const params = [];
+        
+        if (eventType) {
+            query += " AND eventType = ?";
+            params.push(eventType);
+        }
+        
+        if (severity) {
+            query += " AND severity = ?";
+            params.push(severity);
+        }
+        
+        if (startDate) {
+            query += " AND timestamp >= ?";
+            params.push(startDate);
+        }
+        
+        if (endDate) {
+            query += " AND timestamp <= ?";
+            params.push(endDate);
+        }
+        
+        query += " ORDER BY timestamp DESC LIMIT ? OFFSET ?";
+        params.push(parseInt(limit), parseInt(offset));
+        
+        const logs = db.prepare(query).all(...params);
+        
+        // Get total count for pagination
+        const countQuery = query.replace("SELECT * FROM", "SELECT COUNT(*) as count FROM").split(" LIMIT ")[0];
+        const totalCount = db.prepare(countQuery).get(...params.slice(0, -2)).count;
+        
+        res.json({
+            success: true,
+            total: totalCount,
+            logs: logs,
+            pagination: {
+                limit: parseInt(limit),
+                offset: parseInt(offset),
+                hasMore: parseInt(offset) + parseInt(limit) < totalCount
+            },
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+            severity: 'HIGH',
+            userId: req.session?.userId,
+            userEmail: req.session?.userEmail,
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 500,
+            details: { 
+                reason: 'Failed to retrieve security audit logs',
+                error: error.message
+            }
+        });
+        res.status(500).json({ success: false, error: "AUDIT_LOG_ERROR", message: error.message });
+    }
+});
+
+/* Security dashboard statistics endpoint */
+app.get("/api/admin/security-stats", requireAdminSession, (req, res) => {
+    try {
+        const now = new Date();
+        const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        const last7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        
+        // Get security event counts
+        const stats = {
+            totalEvents: db.prepare("SELECT COUNT(*) as count FROM security_audit_log").get().count,
+            events24h: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE timestamp >= ?").get(last24h.toISOString()).count,
+            events7d: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE timestamp >= ?").get(last7d.toISOString()).count,
+            loginAttempts: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE eventType = ? AND timestamp >= ?").get(SECURITY_EVENT_TYPES.LOGIN_FAILURE, last24h.toISOString()).count,
+            failedLogins: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE eventType = ? AND timestamp >= ?").get(SECURITY_EVENT_TYPES.LOGIN_FAILURE, last24h.toISOString()).count,
+            accountLockouts: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE eventType = ? AND timestamp >= ?").get(SECURITY_EVENT_TYPES.ACCOUNT_LOCKOUT, last7d.toISOString()).count,
+            adminActions: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE eventType = ? AND timestamp >= ?").get(SECURITY_EVENT_TYPES.ADMIN_ACTION, last24h.toISOString()).count,
+            activeSessions: userSessions.size,
+            securityAlerts: db.prepare("SELECT COUNT(*) as count FROM security_audit_log WHERE severity IN (?, ?) AND timestamp >= ?").get('HIGH', 'CRITICAL', last24h.toISOString()).count
+        };
+        
+        // Get recent security alerts
+        const recentAlerts = db.prepare(`
+            SELECT eventType, severity, timestamp, userEmail, ip, details 
+            FROM security_audit_log 
+            WHERE severity IN (?, ?) 
+            ORDER BY timestamp DESC 
+            LIMIT 10
+        `).all('HIGH', 'CRITICAL');
+        
+        res.json({
+            success: true,
+            stats: stats,
+            recentAlerts: recentAlerts,
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        logSecurityEvent({
+            eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+            severity: 'HIGH',
+            userId: req.session?.userId,
+            userEmail: req.session?.userEmail,
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+            endpoint: req.originalUrl,
+            method: req.method,
+            statusCode: 500,
+            details: { 
+                reason: 'Failed to retrieve security statistics',
+                error: error.message
+            }
+        });
+        res.status(500).json({ success: false, error: "SECURITY_STATS_ERROR", message: error.message });
+    }
 });
 
 app.use("/api", (req, res, next) => {
