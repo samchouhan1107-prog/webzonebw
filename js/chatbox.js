@@ -28,6 +28,11 @@
             description: "Network connectivity, router configuration, and wireless signal issues."
         },
         {
+            id: "router-switch-troubleshooting",
+            name: "Router / Switch Troubleshooting",
+            description: "Professional network troubleshooting and configuration support for home and business environments. Diagnose router connectivity, switch port issues, IP conflicts, DHCP, DNS, LAN communication, Wi-Fi performance and network interruptions. Includes technical assessment, authorised configuration assistance, connectivity restoration and post-service verification. Service approach: Diagnose → Identify → Resolve → Verify → Report."
+        },
+        {
             id: "printer-network-setup",
             name: "Printer / Network Setup",
             description: "Printer installation, network sharing, and peripheral setup."
@@ -112,7 +117,7 @@
      * articles and services. Selecting one navigates directly.
      * ============================================================ */
     const LOOKUP_ENTRIES = [
-        { type: "page", title: "Paid Services", keywords: "paid service repair laptop computer windows software wifi router printer network remote assistance appointment", url: siteUrl("paid-service.html") },
+        { type: "page", title: "Paid Services", keywords: "paid service repair laptop computer windows software wifi router switch router switch troubleshooting dhcp dns ip conflict lan printer network remote assistance appointment", url: siteUrl("paid-service.html") },
         { type: "page", title: "Contact / Request a Quote", keywords: "contact request quote email message support inquiry", url: siteUrl("contact.html") },
         { type: "page", title: "Blog — All Articles", keywords: "blog articles guides reading", url: siteUrl("blog.html") },
         { type: "page", title: "ER Studio (Lenses & VR)", keywords: "er studio lens vr camera pose halloween 3d filter", url: siteUrl("er/index.html") },
@@ -203,6 +208,9 @@
             }
             if (q.includes("wifi") || q.includes("wi-fi") || q.includes("router")) {
                 if (service.id === "wifi-router-support") return service;
+            }
+            if (q.includes("switch") || q.includes("switch port") || q.includes("router switch") || q.includes("dhcp") || q.includes("dns") || q.includes("ip conflict") || q.includes("lan")) {
+                if (service.id === "router-switch-troubleshooting") return service;
             }
             if (q.includes("printer") || q.includes("network")) {
                 if (service.id === "printer-network-setup") return service;
