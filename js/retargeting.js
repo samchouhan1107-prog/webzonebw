@@ -188,4 +188,32 @@
         bindLandingPageClicks();
     }
 
+    /* ----------------------------------------------------------
+       AUTO-TRACK CONTACT FORM SUBMISSION (conversion)
+       Fires a Google Ads conversion event when the platform's
+       contact form is submitted, but only after advertising
+       consent has been granted.
+       ---------------------------------------------------------- */
+
+    function bindContactForm() {
+        var form = document.getElementById("contactMessageForm");
+        if (!form) return;
+
+        form.addEventListener("submit", function () {
+            if (!isReady) return;
+            window.gtag("event", "contact_form_submit", {
+                event_category: "Conversion",
+                event_label: "Contact Form",
+                value: 1
+            });
+        });
+    }
+
+    /* Auto-bind once DOM is ready. */
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bindContactForm);
+    } else {
+        bindContactForm();
+    }
+
 })();
