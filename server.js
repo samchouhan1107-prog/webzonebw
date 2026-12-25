@@ -599,9 +599,21 @@ function initDb() {
             role TEXT DEFAULT 'admin',
             is_active INTEGER DEFAULT 1,
             created_at TEXT NOT NULL,
-            last_login TEXT
+            last_login TEXT,
+            totp_secret TEXT,
+            totp_enabled INTEGER DEFAULT 0
         );
     `);
+
+    /* AUDIT FIX — 2FA columns for existing installs (CREATE TABLE IF NOT EXISTS
+       won't add columns to an already-created table). */
+    const adminCols = db.prepare("PRAGMA table_info(admin_accounts)").all().map(c => c.name);
+    if (!adminCols.includes("totp_secret")) {
+        db.exec("ALTER TABLE admin_accounts ADD COLUMN totp_secret TEXT");
+    }
+    if (!adminCols.includes("totp_enabled")) {
+        db.exec("ALTER TABLE admin_accounts ADD COLUMN totp_enabled INTEGER DEFAULT 0");
+    }
 
     // Contact messages table (public inquiry / message storage)
     db.exec(`
@@ -1335,7 +1347,7 @@ function requireAdminSession(req, res, next) {
         });
     }
     
-    return next;
+    return next();
 }
 
 /* Seed default admin account from env on first boot (controlled setup only).
@@ -1410,6 +1422,53 @@ function recordFailedLogin(email) {
         console.warn(`[WEBZONEBW SECURITY] Admin account temporarily locked: ${email}`);
     }
     adminLoginAttempts.set(email, entry);
+}
+
+/* ============================================================
+ * TOTP 2FA (RFC 6238) — implemented with Node crypto only.
+ * Enrollment: admin generates a secret via /api/admin/2fa/setup
+ * (authenticated), then confirms a valid code via /api/admin/2fa/enable.
+ * Login: after valid password, if totp_enabled, a 6-digit code is required;
+ * the session is NOT created until the code is verified.
+ * ============================================================ */
+
+const TOTP_CONFIG = { stepSeconds: 30, codeDigits: 6, driftWindows: 1 };
+
+function base32Encode(buf) {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let bits = 0, value = 0, out = "";
+    for (const byte of buf) {
+        value = (value << 8) | byte;
+        bits += 8;
+        while (bits >= 5) {
+            out += alphabet[(value >>> (bits - 5)) & 31];
+            bits -= 5;
+        }
+    }
+    if (bits > 0) out += alphabet[(value << (5 - bits)) & 31];
+    return out;
+}
+
+function hotp(secretBuf, counter) {
+    const msg = Buffer.alloc(8);
+    msg.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
+    msg.writeUInt32BE(counter >>> 0, 4);
+    const hmac = crypto.createHmac("sha1", secretBuf).update(msg).digest();
+    const offset = hmac[hmac.length - 1] & 0xf;
+    const binCode = ((hmac[offset] & 0x7f) << 24) | (hmac[offset + 1] << 16) | (hmac[offset + 2] << 8) | hmac[offset + 3];
+    return String(binCode % 10 ** TOTP_CONFIG.codeDigits).padStart(TOTP_CONFIG.codeDigits, "0");
+}
+
+function verifyTotp(secretBuf, code) {
+    if (typeof code !== "string" || !/^\d{6}$/.test(code.trim())) return false;
+    const counter = Math.floor(Date.now() / 1000 / TOTP_CONFIG.stepSeconds);
+    const target = code.trim();
+    for (let i = -TOTP_CONFIG.driftWindows; i <= TOTP_CONFIG.driftWindows; i++) {
+        const expected = hotp(secretBuf, counter + i);
+        const a = Buffer.from(expected), b = Buffer.from(target);
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+    }
+    return false;
 }
 
 /* Admin login endpoint — requires CSRF token */
@@ -1529,7 +1588,58 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
 
         adminLoginAttempts.delete(emailKey);
 
+        /* AUDIT FIX — 2FA: if TOTP is enabled, do NOT create the session yet.
+           Return a challenge; the client resubmits with the 6-digit code. */
+        if (row.totp_enabled && row.totp_secret) {
+            const secretBuf = Buffer.from(row.totp_secret, "base32");
+            if (req.body && req.body.totpCode) {
+                if (!verifyTotp(secretBuf, String(req.body.totpCode))) {
+                    logSecurityEvent({
+                        eventType: SECURITY_EVENT_TYPES.LOGIN_FAILURE,
+                        severity: 'HIGH',
+                        userEmail: row.email,
+                        ip: ip,
+                        userAgent: userAgent,
+                        endpoint: req.originalUrl,
+                        method: req.method,
+                        statusCode: 401,
+                        details: { reason: 'Invalid 2FA code' }
+                    });
+                    return res.status(401).json({ success: false, error: "INVALID_2FA", message: "Invalid or expired 2FA code" });
+                }
+                logSecurityEvent({
+                    eventType: SECURITY_EVENT_TYPES.LOGIN_SUCCESS,
+                    severity: 'INFO',
+                    userEmail: row.email,
+                    ip: ip,
+                    userAgent: userAgent,
+                    endpoint: req.originalUrl,
+                    method: req.method,
+                    statusCode: 200,
+                    details: { action: '2fa_verified' }
+                });
+            } else {
+                logSecurityEvent({
+                    eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+                    severity: 'INFO',
+                    userEmail: row.email,
+                    ip: ip,
+                    endpoint: req.originalUrl,
+                    method: req.method,
+                    statusCode: 200,
+                    details: { reason: '2FA challenge issued' }
+                });
+                return res.json({
+                    success: false,
+                    requires2FA: true,
+                    message: "Enter your 6-digit authenticator code",
+                    timestamp: new Date().toISOString()
+                });
+            }
+        }
+
         // Create or reuse session with admin role
+        enforceMaxConcurrentSessions(row.email);
         let session = null;
         for (const [sessionId, sess] of userSessions) {
             if (sess.userEmail === row.email && sess.role === "admin") {
@@ -1610,6 +1720,108 @@ app.post("/api/admin/login", requireCsrf, (req, res) => {
         res.status(500).json({ success: false, error: "LOGIN_FAILED", message: error.message });
     }
 });
+
+/* ============================================================
+ * 2FA enrollment endpoints (authenticated admin only)
+ * ============================================================ */
+
+app.get("/api/admin/2fa/status", requireAdminSession, (req, res) => {
+    const session = getUserSession(req);
+    const row = db.prepare("SELECT totp_enabled FROM admin_accounts WHERE email = ?").get(session.userEmail);
+    res.json({ success: true, enabled: !!(row && row.totp_enabled) });
+});
+
+/* Step 1: generate (or regenerate) a pending secret. Not active until confirmed. */
+app.post("/api/admin/2fa/setup", requireAdminSession, requireCsrf, (req, res) => {
+    const session = getUserSession(req);
+    const secretB32 = SI_SECRET_SECRET_1FQ7X9KD;
+    db.prepare("UPDATE admin_accounts SET totp_secret = ?, totp_enabled = 0 WHERE email = ?")
+        .run(secretB32, session.userEmail);
+    const email = encodeURIComponent(session.userEmail);
+    const otpauth = `otpauth://totp/WEBZONEBW:${email}?secret=${secretB32}&issuer=WEBZONEBW&algorithm=SHA1&digits=${TOTP_CONFIG.codeDigits}&period=${TOTP_CONFIG.stepSeconds}`;
+    logSecurityEvent({
+        eventType: SECURITY_EVENT_TYPES.ADMIN_ACTION,
+        severity: 'INFO',
+        userEmail: session.userEmail,
+        sessionId: session.sessionId,
+        ip: req.ip,
+        endpoint: req.originalUrl,
+        method: req.method,
+        details: { action: '2fa_setup_started' }
+    });
+    res.json({ success: true, secret: secretB32, otpauthUrl: otpauth, message: "Add this secret to your authenticator app, then confirm a code to enable 2FA." });
+});
+
+/* Step 2: confirm a live code to activate 2FA. */
+app.post("/api/admin/2fa/enable", requireAdminSession, requireCsrf, (req, res) => {
+    const session = getUserSession(req);
+    const row = db.prepare("SELECT totp_secret FROM admin_accounts WHERE email = ?").get(session.userEmail);
+    if (!row || !row.totp_secret) {
+        return res.status(400).json({ success: false, error: "NO_PENDING_SECRET", message: "Run 2FA setup first" });
+    }
+    const secretBuf = Buffer.from(row.totp_secret, "base32");
+    if (!verifyTotp(secretBuf, String((req.body || {}).code || ""))) {
+        return res.status(401).json({ success: false, error: "INVALID_2FA", message: "Code did not match — check your authenticator app" });
+    }
+    db.prepare("UPDATE admin_accounts SET totp_enabled = 1 WHERE email = ?").run(session.userEmail);
+    logSecurityEvent({
+        eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+        severity: 'HIGH',
+        userEmail: session.userEmail,
+        sessionId: session.sessionId,
+        ip: req.ip,
+        endpoint: req.originalUrl,
+        method: req.method,
+        details: { action: '2fa_enabled' }
+    });
+    res.json({ success: true, message: "2FA is now enabled for this account." });
+});
+
+/* Disable 2FA (requires the current valid code — anti-hijack). */
+app.post("/api/admin/2fa/disable", requireAdminSession, requireCsrf, (req, res) => {
+    const session = getUserSession(req);
+    const row = db.prepare("SELECT totp_secret, totp_enabled FROM admin_accounts WHERE email = ?").get(session.userEmail);
+    if (!row || !row.totp_enabled) {
+        return res.status(400).json({ success: false, error: "2FA_NOT_ENABLED", message: "2FA is not enabled" });
+    }
+    const secretBuf = Buffer.from(row.totp_secret, "base32");
+    if (!verifyTotp(secretBuf, String((req.body || {}).code || ""))) {
+        return res.status(401).json({ success: false, error: "INVALID_2FA", message: "Valid code required to disable 2FA" });
+    }
+    db.prepare("UPDATE admin_accounts SET totp_enabled = 0, totp_secret = NULL WHERE email = ?").run(session.userEmail);
+    logSecurityEvent({
+        eventType: SECURITY_EVENT_TYPES.SECURITY_ALERT,
+        severity: 'HIGH',
+        userEmail: session.userEmail,
+        sessionId: session.sessionId,
+        ip: req.ip,
+        endpoint: req.originalUrl,
+        method: req.method,
+        details: { action: '2fa_disabled' }
+    });
+    res.json({ success: true, message: "2FA disabled." });
+});
+
+/* AUDIT FIX — enforce max concurrent sessions per admin on login. */
+function enforceMaxConcurrentSessions(email) {
+    const existing = [];
+    for (const [sessionId, sess] of userSessions) {
+        if (sess.userEmail === email && sess.role === "admin") existing.push({ sessionId, createdAt: new Date(sess.createdAt).getTime() });
+    }
+    if (existing.length < ADMIN_SESSION_CONFIG.maxConcurrentSessions) return;
+    existing.sort((a, b) => a.createdAt - b.createdAt); // oldest first
+    const toKill = existing.slice(0, existing.length - ADMIN_SESSION_CONFIG.maxConcurrentSessions + 1);
+    for (const s of toKill) {
+        userSessions.delete(s.sessionId);
+        deleteSession(s.sessionId);
+    }
+    logSecurityEvent({
+        eventType: SECURITY_EVENT_TYPES.SESSION_TERMINATE,
+        severity: 'MEDIUM',
+        userEmail: email,
+        details: { action: 'max_concurrent_sessions_eviction', evicted: toKill.length }
+    });
+}
 
 /* Admin session check endpoint */
 app.get("/api/admin/session", requireAdminSession, (req, res) => {
