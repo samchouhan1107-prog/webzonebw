@@ -38,6 +38,11 @@
             description: "Printer installation, network sharing, and peripheral setup."
         },
         {
+            id: "windows-repair-toolkit",
+            name: "Windows & Network Repair Toolkit",
+            description: "Windows & Network Repair Toolkit — practical Windows system maintenance and network troubleshooting using built-in diagnostic utilities. Repair areas: Windows Component Repair (DISM), System File Integrity (sfc /scannow), DNS Troubleshooting (ipconfig /flushdns), Network Stack Recovery (netsh winsock reset), Disk File-System Diagnostics (chkdsk C: /scan). Service approach: Diagnose → Repair → Verify → Report."
+        },
+        {
             id: "remote-technical-assistance",
             name: "Remote Technical Assistance",
             description: "Remote desktop support and guided technical help."
@@ -117,7 +122,8 @@
      * articles and services. Selecting one navigates directly.
      * ============================================================ */
     const LOOKUP_ENTRIES = [
-        { type: "page", title: "Paid Services", keywords: "paid service repair laptop computer windows software wifi router switch router switch troubleshooting dhcp dns ip conflict lan printer network remote assistance appointment", url: siteUrl("paid-service.html") },
+        { type: "page", title: "Paid Services", keywords: "paid service repair laptop computer windows software wifi router switch router switch troubleshooting dhcp dns ip conflict lan printer network remote assistance appointment windows repair toolkit dism sfc chkdsk winsock flushdns", url: siteUrl("paid-service.html") },
+        { type: "page", title: "Windows & Network Repair Toolkit", keywords: "repair toolkit dism sfc flushdns winsock chkdsk disk scan system repair windows repair network troubleshooting commands", url: siteUrl("paid-service.html") },
         { type: "page", title: "Contact / Request a Quote", keywords: "contact request quote email message support inquiry", url: siteUrl("contact.html") },
         { type: "page", title: "Blog — All Articles", keywords: "blog articles guides reading", url: siteUrl("blog.html") },
         { type: "page", title: "ER Studio (Lenses & VR)", keywords: "er studio lens vr camera pose halloween 3d filter", url: siteUrl("er/index.html") },
@@ -200,6 +206,10 @@
             const name = normalize(service.name);
             const desc = normalize(service.description);
             if (q === name || q.includes(name) || name.includes(q)) return service;
+            // Repair toolkit first — specific intent overrides generic keywords
+            if (q.includes("repair") || q.includes("dism") || q.includes("sfc") || q.includes("winsock") || q.includes("chkdsk") || q.includes("disk scan") || q.includes("toolkit") || q.includes("system file") || q.includes("system repair")) {
+                if (service.id === "windows-repair-toolkit") return service;
+            }
             if (q.includes("computer") || q.includes("laptop")) {
                 if (service.id === "computer-laptop-troubleshooting") return service;
             }
@@ -244,6 +254,47 @@
                 text: "WebZoneBW offers request-based paid access services:\n" + list + "\n\nPricing is quoted per request after you describe what you need. No paid work begins before you approve a quote.",
                 suggestions: ["Pricing", "Request a quote", "Contact us"],
                 link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
+            };
+        }
+
+        // Repair Toolkit — standard Windows repair commands with usage guidance
+        if (/\b(repair|dism|sfc|flushdns|winsock|chkdsk|disk scan|toolkit|system file|system repair)\b/.test(m)) {
+            return {
+                text: "Windows & Network Repair Toolkit — run Command Prompt as Administrator\n\nPractical Windows system maintenance and network troubleshooting using built-in diagnostic utilities.\n\n--- Repair Areas ---\n• Windows Component Repair — DISM /Online /Cleanup-Image /RestoreHealth (repairs Windows component-store corruption)\n• System File Integrity — sfc /scannow (scans and repairs protected Windows system files)\n• DNS Troubleshooting — ipconfig /flushdns (clears outdated DNS cache for domain-resolution problems)\n• Network Stack Recovery — netsh winsock reset (resets Winsock config when application-level connectivity is affected)\n• Disk File-System Diagnostics — chkdsk C: /scan (scans Windows drives for logical file-system errors)\n\n--- Service Process ---\n1. Assess the reported problem\n2. Run relevant diagnostic commands\n3. Review results and identify likely cause\n4. Obtain approval before applying repairs\n5. Execute the appropriate repair procedure\n6. Verify system or network functionality\n7. Provide summary of findings and actions\n\nImportant: Repair outcomes depend on the underlying cause and hardware condition. Physical hardware failures, severe storage damage, and unsupported configurations may require additional intervention.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows system repair", "System file repair", "DNS repair", "Network stack reset", "Disk scan"],
+                link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
+            };
+        }
+
+        // Individual repair commands (suggestion chip targets)
+        if (/windows system repair/.test(m)) {
+            return {
+                text: "Windows Component Repair — where to use: Windows component-store corruption, update failures, missing/corrupt system components.\n\nCommand:\nDISM /Online /Cleanup-Image /RestoreHealth\n\nRun Command Prompt as Administrator.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows Repair Toolkit", "Paid services", "Request a quote"]
+            };
+        }
+        if (/system file repair/.test(m)) {
+            return {
+                text: "System File Integrity — where to use: corrupt or missing protected Windows system files, blue screens, app crashes.\n\nCommand:\nsfc /scannow\n\nRun Command Prompt as Administrator.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows Repair Toolkit", "Paid services", "Request a quote"]
+            };
+        }
+        if (/dns repair/.test(m)) {
+            return {
+                text: "DNS Troubleshooting — where to use: websites not loading, domain-resolution failures, outdated DNS cache.\n\nCommand:\nipconfig /flushdns\n\nRun Command Prompt as Administrator.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows Repair Toolkit", "Paid services", "Request a quote"]
+            };
+        }
+        if (/network stack reset/.test(m)) {
+            return {
+                text: "Network Stack Recovery — where to use: application-level connectivity problems, Winsock corruption, limited or no network access.\n\nCommand:\nnetsh winsock reset\n\nRun Command Prompt as Administrator. Restart your computer after running this command.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows Repair Toolkit", "Paid services", "Request a quote"]
+            };
+        }
+        if (/disk scan/.test(m)) {
+            return {
+                text: "Disk File-System Diagnostics — where to use: logical file-system errors, bad sectors, drive corruption, slow disk performance.\n\nCommand:\nchkdsk C: /scan\n\nRun Command Prompt as Administrator. May require a restart to scan the system drive.\n\nWebZoneBW Service Approach: Diagnose → Repair → Verify → Report.",
+                suggestions: ["Windows Repair Toolkit", "Paid services", "Request a quote"]
             };
         }
 

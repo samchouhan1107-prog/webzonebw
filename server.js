@@ -946,6 +946,92 @@ app.get("/api/health", (req, res) => {
     res.json({ status: "healthy" });
 });
 
+/* ============================================================
+ * CONVERSATIONAL INTELLIGENCE — Chatbot API
+ * ============================================================ */
+
+const CHAT_SERVICE_MAP = {
+    "computer": "Computer/Laptop Repair — hardware and software diagnostics, repairs, and optimization.",
+    "laptop": "Computer/Laptop Repair — hardware and software diagnostics, repairs, and optimization.",
+    "repair": "Windows & Network Repair Toolkit — practical Windows system maintenance and network troubleshooting. Repair areas: Windows Component Repair (DISM /Online /Cleanup-Image /RestoreHealth), System File Integrity (sfc /scannow), DNS Troubleshooting (ipconfig /flushdns), Network Stack Recovery (netsh winsock reset), Disk File-System Diagnostics (chkdsk C: /scan). Service approach: Diagnose → Repair → Verify → Report.",
+    "dism": "Windows & Network Repair Toolkit — practical Windows system maintenance and network troubleshooting. Repair areas: Windows Component Repair (DISM /Online /Cleanup-Image /RestoreHealth), System File Integrity (sfc /scannow), DNS Troubleshooting (ipconfig /flushdns), Network Stack Recovery (netsh winsock reset), Disk File-System Diagnostics (chkdsk C: /scan). Service approach: Diagnose → Repair → Verify → Report.",
+    "sfc": "Windows & Network Repair Toolkit — practical Windows system maintenance and network troubleshooting. Repair areas: Windows Component Repair (DISM /Online /Cleanup-Image /RestoreHealth), System File Integrity (sfc /scannow), DNS Troubleshooting (ipconfig /flushdns), Network Stack Recovery (netsh winsock reset), Disk File-System Diagnostics (chkdsk C: /scan). Service approach: Diagnose → Repair → Verify → Report.",
+    "window": "Windows/Software Setup — installation, configuration, and setup of Windows and applications.",
+    "software": "Windows/Software Setup — installation, configuration, and setup of Windows and applications.",
+    "wifi": "Wi-Fi / Router Support — network connectivity, router configuration, and wireless signal issues.",
+    "wi-fi": "Wi-Fi / Router Support — network connectivity, router configuration, and wireless signal issues.",
+    "router": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "switch": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "printer": "Printer / Network Setup — printer installation, network sharing, and peripheral setup.",
+    "network": "Printer / Network Setup — printer installation, network sharing, and peripheral setup.",
+    "remote": "Remote Technical Assistance — remote desktop support and guided technical help.",
+    "appointment": "Appointment / Follow-Up — scheduled service appointments and post-service follow-up.",
+    "dhcp": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "dns": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "lan": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "ip conflict": "Router / Switch Troubleshooting — professional network troubleshooting and configuration support for home and business environments.",
+    "er studio": "ER Studio Premium — lifetime license for $5.99 USD (one-time) via PayPal. Unlocks all VR scenes, 3D body pose tracking, and premium lenses.",
+    "premium": "ER Studio Premium — lifetime license for $5.99 USD (one-time) via PayPal. Unlocks all VR scenes, 3D body pose tracking, and premium lenses.",
+    "paypal": "ER Studio Premium — lifetime license for $5.99 USD (one-time) via PayPal. Unlocks all VR scenes, 3D body pose tracking, and premium lenses."
+};
+
+function matchChatService(text) {
+    const t = String(text || "").toLowerCase();
+    for (const [key, info] of Object.entries(CHAT_SERVICE_MAP)) {
+        if (t.includes(key)) return info;
+    }
+    return null;
+}
+
+app.post("/api/chat", (req, res) => {
+    try {
+        const { message, history, source } = req.body || {};
+        if (!message || typeof message !== "string" || message.trim().length < 1) {
+            return createErrorResponse(res, 400, "INVALID_MESSAGE", "Message is required");
+        }
+
+        const m = message.trim().toLowerCase();
+        const serviceInfo = matchChatService(m);
+
+        let reply;
+
+        // Greetings
+        if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
+            reply = "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?";
+        }
+        // Service-specific
+        else if (serviceInfo) {
+            reply = `${serviceInfo} This is a paid access service. For a quote, visit the Paid Services page or submit a request via the Contact page.`;
+        }
+        // Pricing
+        else if (/\b(price|pricing|cost|how much|fee|charge|quote|estimate)\b/.test(m)) {
+            reply = "WebZoneBW paid services are quote-based. Pricing depends on your specific request. After you submit a request through the Contact page, we recommend the right service and provide a quote for your approval before any paid work begins. No fixed prices are published.";
+        }
+        // Contact / request
+        else if (/\b(request|contact|quote|how to|order|buy|purchase|get started|start)\b/.test(m)) {
+            reply = "To request a paid service, go to the Contact page and submit a request describing what you need. We'll recommend the right service and send a quote for your approval. No paid work begins before you approve the quote.";
+        }
+        // Subscription
+        else if (/\b(subscription|recurring|monthly|annual|membership|renew)\b/.test(m)) {
+            reply = "WebZoneBW paid access services are request-based (one-time quotes), not subscriptions. Each service is quoted individually before work begins.";
+        }
+        // Free vs paid
+        else if (/\b(free|unlock|locked|access|premium access)\b/.test(m)) {
+            reply = "WebZoneBW distinguishes free services, paid services and premium access. Paid access services are request-based and quoted before work. ER Studio Premium ($5.99 USD one-time) unlocks premium features. Nothing is shown as unlocked without server-side payment verification.";
+        }
+        // Fallback conversational response
+        else {
+            reply = "I'm here to help with WebZoneBW Paid Access Services. You can ask about specific services (computer repair, Windows setup, Windows & Network Repair Toolkit with DISM/SFC/DNS/Winsock/CHKDSK commands, Wi-Fi/router, printer/network, remote assistance, router/switch troubleshooting), pricing, or how to request a quote. What would you like to know?";
+        }
+
+        res.setHeader("Cache-Control", "no-store");
+        res.json({ reply });
+    } catch (err) {
+        console.error("[/api/chat] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to process chat message");
+    }
+});
+
 /* CSP Report Endpoint */
 app.post("/api/security-csp-report", (req, res) => {
     if (SECURITY_CONFIG.monitoring.enableSecurityAlerts) {
