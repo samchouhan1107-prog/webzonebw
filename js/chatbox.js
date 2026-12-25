@@ -63,6 +63,50 @@
     const CONTACT_URL = siteUrl("contact.html");
 
     /* ============================================================
+     * CONVERSATIONAL INTELLIGENCE — standard API call
+     * Replace CONVERSATIONAL_API_URL with your conversational AI
+     * endpoint (e.g. OpenAI, Anthropic, Azure OpenAI, custom LLM).
+     * The endpoint should accept { message, history } and return
+     * { reply } as JSON.
+     * ============================================================ */
+    const CONVERSATIONAL_API_URL = "/api/chat"; // set your endpoint here
+    const CONVERSATIONAL_API_TIMEOUT = 15000;
+
+    /**
+     * Standard conversational AI API call.
+     * Sends the user message plus recent history to the endpoint.
+     * Returns the assistant reply string, or null on failure.
+     */
+    async function callConversationalAI(message, history) {
+        if (!CONVERSATIONAL_API_URL) return null;
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), CONVERSATIONAL_API_TIMEOUT);
+            const payload = {
+                message,
+                history: (history || []).slice(-8),
+                source: "webzonebw-chatbox"
+            };
+            const res = await fetch(CONVERSATIONAL_API_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (!res.ok) return null;
+            const data = await res.json();
+            return data && typeof data.reply === "string" ? data.reply : null;
+        } catch (err) {
+            console.warn("[Conversational AI] call failed:", err.message);
+            return null;
+        }
+    }
+
+    /* ============================================================
      * LOOKUP RECOMMENDATIONS
      * In-chat site search: as the user types, recommend matching pages,
      * articles and services. Selecting one navigates directly.
@@ -116,6 +160,16 @@
     let badgeEl = null;
     let inputEl = null;
     let idleTimer = null;
+    let messageHistory = []; // array of { role: "user"|"bot", text: string }
+
+    function getHistory() {
+        return messageHistory.slice();
+    }
+
+    function addToHistory(role, text) {
+        messageHistory.push({ role, text });
+        if (messageHistory.length > 20) messageHistory.shift();
+    }
     const IDLE_MS = 999 * 1000; // 999 seconds auto-close
 
     // ---------- Helpers ----------
@@ -164,18 +218,10 @@
     }
 
     // ---------- Responses ----------
-    function buildResponse(message) {
+    async function buildResponse(message, history) {
         const m = normalize(message);
 
-        // Greeting
-        if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
-            return {
-                text: "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?",
-                suggestions: ["Paid services", "Pricing", "Request a quote"]
-            };
-        }
-
-        // Paid services / service catalog
+        // Service-specific queries: keep catalog-based answers
         if (/\b(paid service|paid access|services|what (do you|does webzone) offer|service catalog|it assistance|technical assistance)\b/.test(m)) {
             const svc = matchService(message);
             if (svc) {
@@ -235,7 +281,24 @@
             };
         }
 
-        // Fallback
+        // Greeting
+        if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
+            return {
+                text: "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?",
+                suggestions: ["Paid services", "Pricing", "Request a quote"]
+            };
+        }
+
+        // Everything else: use Conversational Intelligence API (standard call)
+        const aiReply = await callConversationalAI(message, history);
+        if (aiReply) {
+            return {
+                text: aiReply,
+                suggestions: ["Paid services", "Pricing", "Request a quote", "Contact us"]
+            };
+        }
+
+        // Fallback if AI unavailable
         return {
             text: "I can help with questions about WebZoneBW Paid Access Services, pricing, and how to request a quote. Ask about a specific service or visit the Paid Services page.",
             suggestions: ["Paid services", "Pricing", "Request a quote"],
@@ -383,8 +446,8 @@
             clearSuggestions();
             stopIdleTimer(); // user activity resets inactivity timer
 
-            setTimeout(function () {
-                const response = buildResponse(text);
+            setTimeout(async function () {
+                const response = await buildResponse(text, getHistory());
                 addMessage(response.text, "bot", response.suggestions, response.link, lookupRecommendations(text));
                 startIdleTimer(); // restart timer after bot responds
             }, 400);
@@ -419,6 +482,9 @@
         const bubble = document.createElement("div");
         bubble.className = "webzonebw-chatbox-bubble webzonebw-chatbox-" + sender;
 
+        // Track conversation history for Conversational Intelligence
+        addToHistory(sender === "user" ? "user" : "bot", text);
+
         let content = escapeHTML(text);
 
         if (link) {
@@ -442,8 +508,8 @@
                 chip.textContent = s; /* textContent is already safe — no HTML escaping needed */
                 chip.addEventListener("click", function () {
                     addMessage(s, "user");
-                    setTimeout(function () {
-                        const response = buildResponse(s);
+                    setTimeout(async function () {
+                        const response = await buildResponse(s, getHistory());
                         addMessage(response.text, "bot", response.suggestions, response.link);
                     }, 400);
                 });
