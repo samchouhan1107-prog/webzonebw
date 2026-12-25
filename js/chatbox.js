@@ -236,8 +236,173 @@
     }
 
     // ---------- Responses ----------
+    /* ============================================================
+       GUIDED TROUBLESHOOTING WIZARD
+       Walks users through step-by-step Windows repair and network
+       diagnosis before offering paid service escalation.
+       ============================================================ */
+
+    var troubleshootingSession = null; // { flow, flowId, stepIndex, answers }
+
+    var TROUBLESHOOTING_FLOWS = {
+        "windows-repair": {
+            title: "Windows System Repair",
+            intro: "I'll walk you through the built-in Windows repair toolkit, step by step. Open Command Prompt as Administrator when I ask.\n\nSay \"cancel\" anytime to stop.",
+            steps: [
+                {
+                    id: "restart",
+                    prompt: "Step 1/4 — Have you restarted your PC since the problem started? (yes/no)",
+                    next: "sfc"
+                },
+                {
+                    id: "sfc",
+                    prompt: "Step 2/4 — Run a system file integrity scan:\n\nCommand: sfc /scannow\n\nRun Command Prompt as Administrator. Let me know when it's done.",
+                    next: "dism"
+                },
+                {
+                    id: "dism",
+                    prompt: "Step 3/4 — Repair the Windows component store:\n\nCommand: DISM /Online /Cleanup-Image /RestoreHealth\n\nRun Command Prompt as Administrator. Let me know when it's done.",
+                    next: "chkdsk"
+                },
+                {
+                    id: "chkdsk",
+                    prompt: "Step 4/4 — Scan the drive for file-system errors:\n\nCommand: chkdsk C: /scan\n\n(This may restart your PC to scan the system drive.) Let me know the result.",
+                    next: null,
+                    terminal: true
+                }
+            ],
+            escalate: {
+                text: "That completes the built-in Windows repair steps. If the issue is still not fixed, I can help you request a paid service:",
+                services: [
+                    { id: "windows-software-setup", name: "Windows/Software Setup", description: "Installation, configuration, and setup of Windows and applications." },
+                    { id: "remote-technical-assistance", name: "Remote Technical Assistance", description: "Remote desktop support and guided technical help." }
+                ]
+            }
+        },
+        "network-diagnosis": {
+            title: "Network & Internet Diagnosis",
+            intro: "Let's diagnose your network connection step by step. Say \"cancel\" anytime to stop.",
+            steps: [
+                {
+                    id: "connection-type",
+                    prompt: "Step 1/4 — Are you on Wi-Fi or a wired Ethernet connection? (wifi/ethernet)",
+                    next: "flushdns"
+                },
+                {
+                    id: "flushdns",
+                    prompt: "Step 2/4 — Clear the DNS cache:\n\nCommand: ipconfig /flushdns\n\nRun Command Prompt as Administrator. Let me know when done.",
+                    next: "winsock"
+                },
+                {
+                    id: "winsock",
+                    prompt: "Step 3/4 — Reset the network stack (Winsock):\n\nCommand: netsh winsock reset\n\nThen restart your computer. Let me know once you've restarted.",
+                    next: "ipconfig"
+                },
+                {
+                    id: "ipconfig",
+                    prompt: "Step 4/4 — Release and renew your IP address:\n\nCommands:\nipconfig /release\nipconfig /renew\n\nRun Command Prompt as Administrator. Did your connection return?",
+                    next: null,
+                    terminal: true
+                }
+            ],
+            escalate: {
+                text: "That completes the network diagnosis steps. If you still can't connect, I can recommend a paid service:",
+                services: [
+                    { id: "wifi-router-support", name: "Wi-Fi / Router Support", description: "Network connectivity, router configuration, and wireless signal issues." },
+                    { id: "router-switch-troubleshooting", name: "Router / Switch Troubleshooting", description: "Professional network troubleshooting for home and business environments." }
+                ]
+            }
+        }
+    };
+
+    function cmdReferenceText() {
+        return "CMD Commands — Windows Repair & Network (run Command Prompt as Administrator):\n\n" +
+            "• sfc /scannow — System file integrity scan\n" +
+            "• DISM /Online /Cleanup-Image /RestoreHealth — Component store repair\n" +
+            "• ipconfig /flushdns — Clear DNS cache\n" +
+            "• netsh winsock reset — Network stack reset\n" +
+            "• ipconfig /release — Release current IP address\n" +
+            "• ipconfig /renew — Obtain a new IP address\n" +
+            "• chkdsk C: /scan — Disk file-system error scan\n\n" +
+            "Want me to walk you through Windows repair or network diagnosis step by step?";
+    }
+
+    function detectTroubleshootingStart(q) {
+        if (/\b(fix my pc|fix windows|repair windows|windows won.t|won.t start|blue screen|system corrupt|sfc|scannow|dism|chkdsk|system file repair|pc not booting)\b/i.test(q)) {
+            return "windows-repair";
+        }
+        if (/\b(internet not working|wifi not connecting|wi-fi not connecting|cannot connect|no internet|network not working|fix my internet|connection problem|cannot connect to internet)\b/i.test(q)) {
+            return "network-diagnosis";
+        }
+        if (/\b(list of commands|all cmd commands|command list|cmd commands list|cmd reference)\b/i.test(q)) {
+            return "cmd-reference";
+        }
+        return null;
+    }
+
+    function startTroubleshooting(flowId) {
+        var flow = TROUBLESHOOTING_FLOWS[flowId];
+        if (!flow) return null;
+        troubleshootingSession = {
+            flow: flow,
+            flowId: flowId,
+            stepIndex: 0,
+            answers: []
+        };
+        return flow.intro + "\n\n" + flow.steps[0].prompt;
+    }
+
+    function continueTroubleshooting(userInput) {
+        if (!troubleshootingSession) return null;
+        var session = troubleshootingSession;
+        var flow = session.flow;
+        var step = flow.steps[session.stepIndex];
+
+        if (/^(cancel|stop|quit|exit)$/i.test(userInput.trim())) {
+            troubleshootingSession = null;
+            return "Troubleshooting cancelled. You can ask about paid services or start a new diagnosis anytime.";
+        }
+
+        session.answers.push({ step: step.id, answer: userInput });
+
+        var nextId = step.next;
+        if (!nextId || step.terminal) {
+            var svcList = flow.escalate.services.map(function (s) {
+                return "• " + s.name + " — " + s.description;
+            }).join("\n");
+            troubleshootingSession = null;
+            return flow.escalate.text + "\n\n" + svcList + "\n\nAsk me about any of these services or request a quote on the Contact page.";
+        }
+
+        var nextIndex = null;
+        for (var i = 0; i < flow.steps.length; i++) {
+            if (flow.steps[i].id === nextId) { nextIndex = i; break; }
+        }
+        if (nextIndex === null) {
+            troubleshootingSession = null;
+            return "That completes the troubleshooting steps. Would you like to explore paid services?";
+        }
+        session.stepIndex = nextIndex;
+        return flow.steps[nextIndex].prompt;
+    }
+
     async function buildResponse(message, history) {
         const m = normalize(message);
+
+        // Guided troubleshooting wizard (in-progress)
+        if (troubleshootingSession) {
+            return { text: continueTroubleshooting(message), suggestions: ["Cancel troubleshooting", "Paid services", "Contact us"] };
+        }
+
+        // Start a guided troubleshooting flow
+        var flowStart = detectTroubleshootingStart(m);
+        if (flowStart === "cmd-reference") {
+            return { text: cmdReferenceText(), suggestions: ["Windows repair", "Network diagnosis", "Paid services", "Contact us"] };
+        }
+        if (flowStart) {
+            var intro = startTroubleshooting(flowStart);
+            return { text: intro, suggestions: ["Cancel troubleshooting"] };
+        }
 
         // Service-specific queries: keep catalog-based answers
         if (/\b(paid service|paid access|services|what (do you|does webzone) offer|service catalog|it assistance|technical assistance)\b/.test(m)) {

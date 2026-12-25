@@ -197,14 +197,68 @@
 
     function bindContactForm() {
         var form = document.getElementById("contactMessageForm");
+        var result = document.getElementById("contactFormResult");
+        var submitBtn = document.getElementById("contactSubmitBtn");
+        var submitText = document.getElementById("contactSubmitText");
         if (!form) return;
 
-        form.addEventListener("submit", function () {
-            if (!isReady) return;
-            window.gtag("event", "contact_form_submit", {
-                event_category: "Conversion",
-                event_label: "Contact Form",
-                value: 1
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+
+            var nameEl = document.getElementById("contactName");
+            var emailEl = document.getElementById("contactEmail");
+            var subjectEl = document.getElementById("contactSubject");
+            var serviceEl = document.getElementById("contactService");
+            var messageEl = document.getElementById("contactMessage");
+
+            var payload = {
+                name: nameEl ? nameEl.value.trim() : "",
+                email: emailEl ? emailEl.value.trim() : "",
+                subject: subjectEl ? subjectEl.value.trim() : "",
+                message: messageEl ? messageEl.value.trim() : "",
+                service: serviceEl ? serviceEl.value : ""
+            };
+
+            /* UI loading state. */
+            if (submitBtn) submitBtn.disabled = true;
+            if (submitText) submitText.textContent = "Sending…";
+            if (result) { result.classList.add("hidden"); result.textContent = ""; }
+
+            fetch("/api/contact/message", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data && data.success) {
+                    if (result) {
+                        result.classList.remove("hidden");
+                        result.textContent = "Thank you! Your message has been sent.";
+                    }
+                    form.reset();
+                    /* Fire Google Ads conversion only on successful submission. */
+                    if (isReady) {
+                        window.gtag("event", "contact_form_submit", {
+                            event_category: "Conversion",
+                            event_label: "Contact Form",
+                            value: 1
+                        });
+                    }
+                } else {
+                    throw new Error(data && data.message ? data.message : "Submission failed");
+                }
+            })
+            .catch(function (err) {
+                if (result) {
+                    result.classList.remove("hidden");
+                    result.textContent = "Sorry, something went wrong. Please try again.";
+                }
+                console.warn("[Contact Form] " + err.message);
+            })
+            .finally(function () {
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitText) submitText.textContent = "Send Message";
             });
         });
     }
