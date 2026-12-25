@@ -1,0 +1,590 @@
+/* ==========================================================
+   WEBZONEBW v2.4 - Premium Image Experience
+   ========================================================== */
+
+/* ==========================================================
+   01 — Premium Image Container with Hover Zoom
+   ========================================================== */
+
+/* Enhanced Image Container */
+.image-premium-container {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    margin: 1.5rem 0;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--surface-card);
+    border: 1px solid var(--border-color);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+}
+
+.image-premium-container:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-elevated);
+    border-color: var(--brand-lava);
+}
+
+/* Base Image Styles */
+.image-premium-container img {
+    display: block;
+    width: 100%;
+    height: auto;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-origin: center center;
+    max-height: 600px;
+    object-fit: contain;
+}
+
+/* Hover Zoom Effect - Smooth 1.1x scale */
+.image-premium-container:hover img {
+    transform: scale(1.1);
+}
+
+/* Premium Cursor Indicator */
+.image-premium-container::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    background: rgba(249, 115, 22, 0.9);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.image-premium-container:hover::before {
+    opacity: 0;
+    transform: scale(0);
+}
+
+/* Magnifying Glass Icon on Hover */
+.image-zoom-indicator {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    background: rgba(249, 115, 22, 0.9);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.image-zoom-indicator::before {
+    content: '🔍';
+    font-size: 18px;
+    color: white;
+}
+
+.image-premium-container:hover .image-zoom-indicator {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Premium Image Border Glow */
+.image-premium-container::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border: 2px solid transparent;
+    border-radius: var(--radius-lg);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.image-premium-container:hover::after {
+    opacity: 1;
+    border-color: var(--brand-lava);
+    box-shadow: 0 0 20px rgba(249, 115, 22, 0.3);
+}
+
+/* ==========================================================
+   02 — Premium Lightbox Viewer
+   ========================================================== */
+
+/* Lightbox Overlay */
+.image-lightbox-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(5, 6, 7, 0.95);
+    backdrop-filter: blur(10px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    padding: 20px;
+}
+
+.image-lightbox-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Lightbox Container */
+.image-lightbox-container {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+    background: var(--surface-card);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.image-lightbox-overlay.active .image-lightbox-container {
+    transform: scale(1);
+}
+
+/* Lightbox Image */
+.image-lightbox-container img {
+    display: block;
+    max-width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Lightbox Controls */
+.image-lightbox-controls {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    display: flex;
+    gap: 10px;
+    z-index: 10001;
+}
+
+.lightbox-control-btn {
+    width: 44px;
+    height: 44px;
+    background: rgba(249, 115, 22, 0.9);
+    border: none;
+    border-radius: 50%;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.lightbox-control-btn:hover {
+    background: var(--brand-lava-hover);
+    transform: scale(1.1);
+}
+
+.lightbox-control-btn:active {
+    transform: scale(0.95);
+}
+
+/* Lightbox Navigation */
+.image-lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(249, 115, 22, 0.9);
+    border: none;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    z-index: 10001;
+}
+
+.image-lightbox-nav:hover {
+    background: var(--brand-lava-hover);
+    transform: translateY(-50%) scale(1.1);
+}
+
+.image-lightbox-nav.prev {
+    left: 20px;
+}
+
+.image-lightbox-nav.next {
+    right: 20px;
+}
+
+/* Lightbox Close Button */
+.image-lightbox-close {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 44px;
+    height: 44px;
+    background: rgba(249, 115, 22, 0.9);
+    border: none;
+    border-radius: 50%;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    z-index: 10001;
+}
+
+.image-lightbox-close:hover {
+    background: var(--brand-lava-hover);
+    transform: scale(1.1);
+}
+
+/* Lightbox Zoom Controls */
+.image-lightbox-zoom-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    background: rgba(20, 23, 25, 0.9);
+    padding: 8px;
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(10px);
+    z-index: 10001;
+}
+
+.lightbox-zoom-btn {
+    width: 36px;
+    height: 36px;
+    background: rgba(249, 115, 22, 0.9);
+    border: none;
+    border-radius: var(--radius-md);
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.lightbox-zoom-btn:hover {
+    background: var(--brand-lava-hover);
+    transform: scale(1.1);
+}
+
+/* Lightbox Zoom Indicator */
+.lightbox-zoom-info {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(20, 23, 25, 0.9);
+    color: var(--text-secondary);
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    backdrop-filter: blur(10px);
+    z-index: 10001;
+}
+
+/* Lightbox Loading State */
+.lightbox-loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(249, 115, 22, 0.3);
+    border-top: 3px solid var(--brand-lava);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* ==========================================================
+   03 — Gallery Navigation
+   ========================================================== */
+
+.image-gallery-info {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(20, 23, 25, 0.9);
+    color: var(--text-secondary);
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    backdrop-filter: blur(10px);
+    z-index: 10001;
+}
+
+.image-gallery-info .current-image {
+    color: var(--brand-lava);
+    font-weight: 600;
+}
+
+/* ==========================================================
+   04 — Responsive Design
+   ========================================================== */
+
+/* Mobile Optimizations */
+@media (max-width: 768px) {
+    .image-premium-container {
+        margin: 1rem 0;
+        border-radius: var(--radius-md);
+    }
+    
+    .image-premium-container:hover img {
+        transform: scale(1.05);
+    }
+    
+    .image-lightbox-container {
+        max-width: 95vw;
+        max-height: 95vh;
+        border-radius: var(--radius-md);
+    }
+    
+    .image-lightbox-container img {
+        max-height: 70vh;
+    }
+    
+    .lightbox-control-btn,
+    .image-lightbox-close,
+    .image-lightbox-nav {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
+    }
+    
+    .image-lightbox-nav {
+        width: 44px;
+        height: 44px;
+    }
+    
+    .lightbox-zoom-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+    
+    .image-lightbox-controls {
+        top: 15px;
+        right: 15px;
+    }
+    
+    .image-lightbox-close {
+        top: 15px;
+        left: 15px;
+    }
+}
+
+/* Touch Device Optimizations */
+@media (hover: none) {
+    .image-premium-container::before,
+    .image-zoom-indicator {
+        display: none;
+    }
+    
+    .image-premium-container {
+        cursor: pointer;
+    }
+    
+    .image-premium-container:active {
+        transform: scale(0.98);
+    }
+}
+
+/* ==========================================================
+   05 — Accessibility
+   ========================================================== */
+
+/* Keyboard Navigation */
+.image-premium-container:focus-visible {
+    outline: 2px solid var(--brand-lava);
+    outline-offset: 2px;
+}
+
+.image-lightbox-overlay:focus-within {
+    outline: none;
+}
+
+/* Screen Reader Only */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+    .image-premium-container img,
+    .image-premium-container::before,
+    .image-premium-container::after,
+    .image-lightbox-overlay,
+    .image-lightbox-container,
+    .lightbox-control-btn,
+    .image-lightbox-nav,
+    .image-lightbox-close,
+    .lightbox-zoom-btn {
+        transition: none;
+    }
+    
+    .image-premium-container:hover img {
+        transform: none;
+    }
+}
+
+/* ==========================================================
+   06 — Light Theme Support
+   ========================================================== */
+
+body.light-mode .image-premium-container {
+    background: var(--surface-card);
+    border-color: var(--border-color);
+}
+
+body.light-mode .image-premium-container:hover {
+    border-color: var(--brand-lava);
+    box-shadow: 0 8px 32px rgba(249, 115, 22, 0.15);
+}
+
+body.light-mode .image-zoom-indicator {
+    background: var(--brand-lava);
+}
+
+body.light-mode .image-lightbox-overlay {
+    background: rgba(229, 232, 234, 0.95);
+}
+
+body.light-mode .image-lightbox-container {
+    background: var(--surface-card);
+    border-color: var(--border-color);
+}
+
+body.light-mode .lightbox-control-btn,
+body.light-mode .image-lightbox-nav,
+body.light-mode .image-lightbox-close,
+body.light-mode .lightbox-zoom-btn {
+    background: var(--brand-lava);
+}
+
+body.light-mode .image-lightbox-controls,
+body.light-mode .image-lightbox-zoom-controls,
+body.light-mode .image-gallery-info,
+body.light-mode .lightbox-zoom-info {
+    background: rgba(255, 255, 255, 0.95);
+}
+
+body.light-mode .image-gallery-info,
+body.light-mode .lightbox-zoom-info {
+    color: var(--text-secondary);
+}
+
+body.light-mode .image-gallery-info .current-image {
+    color: var(--brand-lava);
+}
+
+/* ==========================================================
+   07 — Image Caption Support
+   ========================================================== */
+
+.image-with-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+}
+
+.image-with-caption .image-premium-container {
+    margin: 0;
+}
+
+.image-caption {
+    color: var(--text-secondary);
+    font-size: 14px;
+    text-align: center;
+    font-style: italic;
+}
+
+/* ==========================================================
+   08 — Loading States
+   ========================================================== */
+
+.image-loading {
+    position: relative;
+}
+
+.image-loading::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2px solid var(--surface-highlight);
+    border-top: 2px solid var(--brand-lava);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+/* ==========================================================
+   09 — Error States
+   ========================================================== */
+
+.image-error {
+    position: relative;
+    background: var(--surface-highlight);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.image-error::before {
+    content: '⚠️';
+    font-size: 24px;
+    margin-right: 8px;
+}
