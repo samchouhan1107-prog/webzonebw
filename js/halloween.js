@@ -244,50 +244,63 @@ function initWebZoneERStudio() {
   }
 
   // Apply zoom level to the active video track.
-  // Levels: 0.1x, 1.0x, 2.0x where hardware supports it.
+  // Levels: 0.1x, 1.0x, 2.0x. Uses optical zoom via MediaTrackConstraints
+  // when the hardware reports a zoom range, and falls back to a CSS transform
+  // (digital zoom) on the video element for levels outside that range so the
+  // 0.1x / 1.0x / 2.0x cycle behaves consistently on every device.
   async function erSetZoomLevel(level) {
     if (!mediaStream) return false;
     const caps = erCameraCapabilities;
-    if (!caps.hasZoom) {
-      // Zoom unsupported — report but keep UI in sync
-      showSwipeToast("🔍", "Zoom not supported on this camera");
-      return false;
-    }
+    const requested = Math.max(0.1, Number(level) || 1.0);
+    const clampedOptical = caps.hasZoom
+      ? Math.max(caps.minZoom, Math.min(caps.maxZoom, requested))
+      : 1.0;
 
-    const clamped = Math.max(caps.minZoom, Math.min(caps.maxZoom, Number(level) || 1.0));
-    erCurrentZoom = clamped;
+    erCurrentZoom = requested;
 
-    const tracks = mediaStream.getVideoTracks();
-    for (const track of tracks) {
-      try {
-        await track.applyConstraints({ advanced: [{ zoom: clamped }] });
-      } catch (e) {
-        // Some browsers reject zoom via applyConstraints; try facingMode-preserving fallback
-        console.warn("[WEBZONE ER] Zoom applyConstraints failed:", e);
-        return false;
+    // Try optical zoom first (hardware-supported range only).
+    let opticalOk = false;
+    if (caps.hasZoom && clampedOptical >= caps.minZoom && clampedOptical <= caps.maxZoom) {
+      const tracks = mediaStream.getVideoTracks();
+      for (const track of tracks) {
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: clampedOptical }] });
+          opticalOk = true;
+        } catch (e) {
+          console.warn("[WEBZONE ER] Zoom applyConstraints failed:", e);
+        }
       }
     }
 
+    // Digital zoom fallback: scale the video element so 0.1x (wide) and
+    // 2.0x (tele) feel consistent even when the camera has no optical zoom.
+    const video = document.getElementById("cameraVideo");
+    if (video) {
+      const scale = caps.hasZoom && opticalOk ? 1.0 : requested;
+      video.style.transformOrigin = "center center";
+      video.style.transform = `scale(${scale})`;
+      video.style.willChange = "transform";
+    }
+
     const zoomBtn = document.getElementById("zoomLevelText");
-    if (zoomBtn) zoomBtn.textContent = clamped.toFixed(1) + "x";
-    showSwipeToast("🔍", "Zoom " + clamped.toFixed(1) + "x");
+    if (zoomBtn) zoomBtn.textContent = requested.toFixed(1) + "x";
+    showSwipeToast("🔍", "Zoom " + requested.toFixed(1) + "x");
     return true;
   }
 
-  // Cycle through supported zoom levels: 0.1x → 1.0x → 2.0x → 0.1x
+  // Cycle through zoom levels: 0.1x → 1.0x → 2.0x → 0.1x
   async function erCycleZoom() {
-    if (!erCameraCapabilities.hasZoom) {
-      await erDetectCameraCapabilities();
-      if (!erCameraCapabilities.hasZoom) return false;
+    await erDetectCameraCapabilities();
+
+    let next;
+    if (erCurrentZoom <= 0.1) {
+      next = 1.0;
+    } else if (erCurrentZoom <= 1.0) {
+      next = 2.0;
+    } else {
+      next = 0.1;
     }
 
-    let next = erCurrentZoom;
-    if (erCurrentZoom <= 1.0) next = 2.0;
-    else if (erCurrentZoom < 2.0) next = 2.0;
-    else next = erCameraCapabilities.minZoom;
-
-    // Clamp to supported range
-    next = Math.max(erCameraCapabilities.minZoom, Math.min(erCameraCapabilities.maxZoom, next));
     return await erSetZoomLevel(next);
   }
 
@@ -3780,6 +3793,11 @@ function initWebZoneERStudio() {
     }
 
     setHighlightStep(7);
+
+    /* Track recently used lens (persisted in localStorage by studio UI). */
+    if (window.WEBZONEBW_STUDIO_UI && typeof window.WEBZONEBW_STUDIO_UI.addToRecentlyUsed === "function") {
+      window.WEBZONEBW_STUDIO_UI.addToRecentlyUsed(filterName);
+    }
   }
 
   window.WEBZONEBW_ER = window.WEBZONEBW_ER || {};
@@ -4618,24 +4636,7 @@ function initWebZoneERStudio() {
 
   if (zoomLevelBtn && zoomLevelText) {
     zoomLevelBtn.addEventListener("click", async () => {
-      // Detect capabilities on first use
-      await erDetectCameraCapabilities();
-
-      const ok = await erCycleZoom();
-      if (!ok && !erCameraCapabilities.hasZoom) {
-        // Fallback: CSS-scale only if hardware zoom unsupported
-        let currentZoom = Number(zoomLevelText.textContent.replace("x", "")) || 1.0;
-        const zoomLevels = [1.0, 2.0, 0.5];
-        let idx = zoomLevels.indexOf(currentZoom);
-        idx = (idx + 1) % zoomLevels.length;
-        currentZoom = zoomLevels[idx];
-        zoomLevelText.textContent = `${currentZoom.toFixed(1)}x`;
-        if (canvas) {
-          canvas.style.transform = `scale(${currentZoom})`;
-          canvas.style.transition = "transform 0.25s ease";
-        }
-        showSwipeToast("🔍", `Zoom: ${currentZoom.toFixed(1)}x (digital fallback)`);
-      }
+      await erCycleZoom();
     });
   }
 

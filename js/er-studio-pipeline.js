@@ -1263,6 +1263,77 @@
     getStandardLens: getStandardLens,
     getStandardLensByFilter: getStandardLensByFilter,
 
+    /* =========================================================
+     * FAVOURITES & RECENTLY USED — persisted in localStorage only
+     * (never sent to the server, never cached by the service worker).
+     * ========================================================= */
+    FAVORITES_KEY: "wzb_er_favorites",
+    RECENTLY_USED_KEY: "wzb_er_recently_used",
+    MAX_RECENTLY_USED: 8,
+
+    favorites: new Set(),
+    recentlyUsed: [],
+
+    loadFavorites: function () {
+      try {
+        var raw = localStorage.getItem(this.FAVORITES_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            this.favorites = new Set(parsed);
+          }
+        }
+      } catch (e) {
+        this.favorites = new Set();
+      }
+    },
+
+    saveFavorites: function () {
+      try {
+        localStorage.setItem(this.FAVORITES_KEY, JSON.stringify(Array.from(this.favorites)));
+      } catch (e) {}
+    },
+
+    isFavorite: function (lensId) {
+      return this.favorites.has(lensId);
+    },
+
+    toggleFavorite: function (lensId) {
+      if (this.favorites.has(lensId)) {
+        this.favorites.delete(lensId);
+      } else {
+        this.favorites.add(lensId);
+      }
+      this.saveFavorites();
+      return this.favorites.has(lensId);
+    },
+
+    addToRecentlyUsed: function (filterId) {
+      if (!filterId) return;
+      this.recentlyUsed = this.recentlyUsed.filter(function (id) { return id !== filterId; });
+      this.recentlyUsed.unshift(filterId);
+      if (this.recentlyUsed.length > this.MAX_RECENTLY_USED) {
+        this.recentlyUsed.length = this.MAX_RECENTLY_USED;
+      }
+      try {
+        localStorage.setItem(this.RECENTLY_USED_KEY, JSON.stringify(this.recentlyUsed));
+      } catch (e) {}
+    },
+
+    loadRecentlyUsed: function () {
+      try {
+        var raw = localStorage.getItem(this.RECENTLY_USED_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            this.recentlyUsed = parsed;
+          }
+        }
+      } catch (e) {
+        this.recentlyUsed = [];
+      }
+    },
+
     showToast: function (msg) {
       var toast = document.getElementById("canvasSwipeToast");
       if (toast) {
@@ -1584,6 +1655,9 @@
                                 <button type="button" class="btn btn-sm er-try-lens-btn" data-lens-id="${lens.id}" title="Activate this lens on live camera">
                                     ⚡ Try Live in Studio
                                 </button>
+                                <button type="button" class="btn btn-sm er-fav-btn ${this.isFavorite(lens.id) ? "favorited" : ""}" data-lens-id="${lens.id}" title="${this.isFavorite(lens.id) ? "Remove from favourites" : "Add to favourites"}" aria-pressed="${this.isFavorite(lens.id)}">
+                                    ${this.isFavorite(lens.id) ? "★" : "☆"}
+                                </button>
                                 <button type="button" class="btn btn-sm view-pack-btn" data-lens-id="${lens.id}" title="Inspect full feature pack assets and sounds">
                                     📦 View Feature Pack
                                 </button>
@@ -1632,13 +1706,28 @@
                             </div>
 
                             <div class="er-hub-filter-tabs" role="tablist" aria-label="Filter Lens Packs">
+                                <input type="search" class="er-hub-search" placeholder="Search lenses…" aria-label="Search lenses" autocomplete="off" />
                                 <button type="button" class="er-hub-tab active" data-filter="all">All Packs (${allLensCount})</button>
                                 <button type="button" class="er-hub-tab" data-filter="free">Free Included (${freeLensCount})</button>
                                 <button type="button" class="er-hub-tab" data-filter="premium">Premium Pro 💎 (${premiumLensCount})</button>
+                                <button type="button" class="er-hub-tab" data-filter="favorites">★ Favourites</button>
                             </div>
                         </div>
 
                         <div class="er-hub-grid" id="erHubGrid">${lensesHtml}</div>
+                    </section>
+
+                    <section class="er-section-block" id="erRecentlyUsedHub">
+                        <div class="er-section-header">
+                            <div class="er-section-title-wrap">
+                                <span class="er-section-sparkle" aria-hidden="true">⏱️</span>
+                                <div>
+                                    <h2>Recently Used Lenses</h2>
+                                    <p class="er-section-desc">Lenses you've activated most recently. Tap any lens to apply it to live camera.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="er-hub-grid" id="erRecentlyUsedGrid"></div>
                     </section>
 
                     <section class="er-section-block" id="newsUpdatesHub">
@@ -1667,16 +1756,40 @@
             var filter = tab.getAttribute("data-filter");
             var cards = hubDiv.querySelectorAll(".er-hub-card");
             cards.forEach(function (card) {
+              var show = false;
               if (filter === "all") {
-                card.style.display = "flex";
+                show = true;
               } else if (filter === "free") {
-                card.style.display = card.classList.contains("cat-free") ? "flex" : "none";
+                show = card.classList.contains("cat-free");
               } else if (filter === "premium") {
-                card.style.display = card.classList.contains("cat-premium") ? "flex" : "none";
+                show = card.classList.contains("cat-premium");
+              } else if (filter === "favorites") {
+                var lid = card.getAttribute("data-lens-id");
+                show = window.WEBZONEBW_STUDIO_UI.isFavorite(lid);
               }
+              card.style.display = show ? "flex" : "none";
             });
           });
         });
+
+        // Bind search input
+        var searchInput = hubDiv.querySelector(".er-hub-search");
+        if (searchInput) {
+          var debounceTimer = null;
+          searchInput.addEventListener("input", function () {
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(function () {
+              var term = searchInput.value.toLowerCase().trim();
+              var cards = hubDiv.querySelectorAll(".er-hub-card");
+              cards.forEach(function (card) {
+                var title = card.querySelector("h4");
+                var desc = card.querySelector(".er-hub-card-desc");
+                var text = ((title ? title.textContent : "") + " " + (desc ? desc.textContent : "")).toLowerCase();
+                card.style.display = term === "" || text.includes(term) ? "flex" : "none";
+              });
+            }, 150);
+          });
+        }
 
         // Bind Try Live Lens buttons
         hubDiv.querySelectorAll(".er-try-lens-btn").forEach(function (btn) {
@@ -1721,7 +1834,88 @@
             window.WEBZONEBW_STUDIO_UI.openFeaturePackModal(lid);
           });
         });
+        // Bind favourite toggle buttons
+        hubDiv.querySelectorAll(".er-fav-btn").forEach(function (btn) {
+          btn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var lid = btn.getAttribute("data-lens-id");
+            var nowFavorited = window.WEBZONEBW_STUDIO_UI.toggleFavorite(lid);
+            btn.classList.toggle("favorited", nowFavorited);
+            btn.setAttribute("aria-pressed", String(nowFavorited));
+            btn.textContent = nowFavorited ? "★" : "☆";
+          });
+        });
       }
+      window.WEBZONEBW_STUDIO_UI.renderRecentlyUsed();
+    },
+
+    renderRecentlyUsed: function () {
+      var grid = document.getElementById("erRecentlyUsedGrid");
+      if (!grid) return;
+      grid.innerHTML = "";
+      if (this.recentlyUsed.length === 0) {
+        grid.innerHTML = '<p style="color:#94a3b8; font-size:13px; text-align:center; padding:20px;">No recently used lenses yet. Try a lens to see it here.</p>';
+        return;
+      }
+      var registry = window.WEBZONEBW_STUDIO_REGISTRY || { lenses: [] };
+      this.recentlyUsed.forEach(function (filterId) {
+        var lens = registry.lenses.find(function (l) { return l.id === filterId || l.filterId === filterId; }) || {};
+        var owned = window.WEBZONEBW_ENTITLEMENT_MANAGER ? window.WEBZONEBW_ENTITLEMENT_MANAGER.isLensOwned(lens.id || filterId) : false;
+        var standardLens = getStandardLens ? getStandardLens(lens.id || filterId) : {};
+        var lensName = standardLens.name || lens.name || (lens.id || filterId).replace(/-/g, " ").toUpperCase();
+        var icon = lens.icon || "✨";
+        grid.insertAdjacentHTML("beforeend", `
+          <div class="er-hub-card standard-card cat-free" data-lens-id="${lens.id || filterId}">
+            <div class="er-hub-card-topbar">
+              <span class="er-hub-badge badge-included">${lens.category || "Scene"} ✨</span>
+              <span class="er-owner-status status-owned">${owned ? "✅ Included / Active" : "🔒 Pro Pack · $5.99"}</span>
+            </div>
+            <div class="er-hub-card-title-row">
+              <span class="er-lens-icon" aria-hidden="true">${icon}</span>
+              <div>
+                <h4>${lensName}</h4>
+                <span class="er-pack-name">Recently used</span>
+              </div>
+            </div>
+            <div class="er-hub-card-footer">
+              <button type="button" class="btn btn-sm er-try-lens-btn" data-lens-id="${lens.id || filterId}" title="Activate this lens on live camera">
+                ⚡ Try Live in Studio
+              </button>
+              <button type="button" class="btn btn-sm er-fav-btn ${this.isFavorite(lens.id || filterId) ? "favorited" : ""}" data-lens-id="${lens.id || filterId}" title="${this.isFavorite(lens.id || filterId) ? "Remove from favourites" : "Add to favourites"}" aria-pressed="${this.isFavorite(lens.id || filterId)}">
+                ${this.isFavorite(lens.id || filterId) ? "★" : "☆"}
+              </button>
+            </div>
+          </div>
+        `);
+      }, this);
+      // Bind the newly created cards
+      grid.querySelectorAll(".er-try-lens-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var lid = btn.getAttribute("data-lens-id");
+          var lens = window.WEBZONEBW_STUDIO_REGISTRY.lenses.find(function (item) { return item.id === lid; });
+          var standardLens = getStandardLens(lid);
+          var filterTarget = (standardLens && standardLens.filterId) || (lens && lens.filterId) || "studiohd";
+          var cameraNavigation = document.querySelector('[data-er-nav="camera"]');
+          if (cameraNavigation) { cameraNavigation.click(); }
+          if (window.WEBZONEBW_ER && typeof window.WEBZONEBW_ER.applyFilter === "function") {
+            window.WEBZONEBW_ER.applyFilter(filterTarget, "lens");
+          }
+          window.WEBZONEBW_STUDIO_UI.addToRecentlyUsed(filterTarget);
+          var toastLens = getStandardLens(lid);
+          var toastName = (toastLens && toastLens.name) || lid.replace(/-/g, " ").toUpperCase();
+          window.WEBZONEBW_STUDIO_UI.showToast("⚡ Activated " + toastName + " in Studio!");
+        });
+      });
+      grid.querySelectorAll(".er-fav-btn").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var lid = btn.getAttribute("data-lens-id");
+          var nowFavorited = window.WEBZONEBW_STUDIO_UI.toggleFavorite(lid);
+          btn.classList.toggle("favorited", nowFavorited);
+          btn.setAttribute("aria-pressed", String(nowFavorited));
+          btn.textContent = nowFavorited ? "★" : "☆";
+        });
+      });
     },
 
     // Updates the "✅ Included / Active" vs "🔒 Pro Pack" badges on the
@@ -1742,6 +1936,8 @@
   };
 
   function initStudioPipeline() {
+    window.WEBZONEBW_STUDIO_UI.loadFavorites();
+    window.WEBZONEBW_STUDIO_UI.loadRecentlyUsed();
     window.WEBZONEBW_STUDIO_UI.renderHubSections();
     window.WEBZONEBW_STUDIO_UI.setupStudioControls();
 

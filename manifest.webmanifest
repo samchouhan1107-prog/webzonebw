@@ -2,20 +2,56 @@
   "id": "/",
   "name": "WEBZONEBW",
   "short_name": "WEBZONEBW",
-  "description": "The WEBZONEBW portfolio, articles, and creative studio.",
+  "description": "WEBZONEBW technology platform — ER Studio, projects, blog, and creative tools.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#030712",
-  "theme_color": "#030712",
-  "categories": ["education", "productivity", "utilities"],
+  "background_color": "#090807",
+  "theme_color": "#090807",
+  "categories": ["utilities", "photo", "video"],
   "icons": [
+    {
+      "src": "/assets/favicon/favicon.png",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/assets/logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "ER Studio",
+      "short_name": "ER Studio",
+      "url": "/er/",
+      "description": "Open WEBZONEBW-ER Studio camera and face lens workspace",
+      "icons": [{ "src": "/assets/logo.png", "sizes": "512x512", "type": "image/png" }]
+    },
+    {
+      "name": "Projects",
+      "short_name": "Projects",
+      "url": "/projects.html",
+      "description": "Browse WEBZONEBW projects",
+      "icons": [{ "src": "/assets/logo.png", "sizes": "512x512", "type": "image/png" }]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
 }

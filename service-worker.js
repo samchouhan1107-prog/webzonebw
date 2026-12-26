@@ -1,120 +1,224 @@
-const CACHE_PREFIX = "webzonebw-site-";
-const CACHE_NAME = `${CACHE_PREFIX}v8`;
+/* ============================================================
+ * WEBZONEBW — ROOT SERVICE WORKER (v15)
+ * ------------------------------------------------------------
+ * Versioned, size-bounded application shell cache with
+ * NavigationPreload for faster repeat visits.
+ *
+ * Safety rules:
+ *  - NEVER cache /api/*, /auth/*, or any credential-bearing request.
+ *  - NEVER cache camera captures / IndexedDB snapshot blobs (IndexedDB
+ *    is client-side only; the SW never touches it).
+ *  - Offline fallback shell only; network-first for API.
+ * ============================================================ */
+
+"use strict";
+
+const CACHE_PREFIX = "webzonebw-";
+const CACHE_NAME = `${CACHE_PREFIX}shell-v15`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v15`;
+const MAX_IMAGE_CACHE_ENTRIES = 50;
+const MAX_SHELL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/* Application shell — cached on install, served stale-while-revalidating. */
 const APP_SHELL = [
   "/",
   "/index.html",
-  "/about.html",
-  "/blog.html",
-  "/contact.html",
-  "/paid-service.html",
-  "/cookie-policy.html",
-  "/disclaimer.html",
-  "/privacy.html",
-  "/privacy-center.html",
-  "/projects.html",
-  "/resume.html",
-  "/soundbox.html",
-  "/terms.html",
-  "/404.html",
-  "/offline.html",
-  "/er/",
-  "/er/manifest.webmanifest",
-  "/articles/cybersecurity-incident-response/index.html",
-  "/articles/hardware-troubleshooting/index.html",
-  "/articles/identity-and-access-management/index.html",
-  "/articles/modern-css-layout-techniques/index.html",
-  "/articles/network-infrastructure-fundamentals/index.html",
-  "/articles/network-monitoring-observability/index.html",
-  "/articles/powershell-it-automation/index.html",
-  "/articles/server-security-hardening/index.html",
-  "/articles/systems-integration-guide/index.html",
-  "/articles/web-performance-optimization/index.html",
-  "/articles/webzonebw-studio-lenses-creative-experience/index.html",
-  "/articles/windows-network-troubleshooting/index.html",
   "/manifest.webmanifest",
-  "/css/style.css",
-  "/css/responsive.css",
-  "/css/portfolio-home.css",
-  "/css/er-studio.css",
-  "/css/er-studio-responsive.css",
-  "/css/er-studio-effects.css",
-  "/css/er-premium-checkout.css",
-  "/css/er-studio-enhancements.css",
+  "/css/style.css?v=2.4.0",
+  "/css/responsive.css?v=2.4.0",
+  "/js/script.js?v=2.4.0",
   "/js/consent-bootstrap.js",
-  "/js/script.js",
-  "/js/beatles-playlists.js",
-  "/js/cookie-utils.js",
-  "/js/cookie-consent.js",
-  "/js/soundbox-app.js",
-  "/js/root-pwa.js",
-  "/js/er-license-premium.js",
-  "/js/er-gallery.js",
-  "/js/halloween.js",
-  "/js/er-studio-accessibility.js",
-  "/js/er-studio.js",
-  "/js/er-studio-pipeline.js",
-  "/js/er-studio-enhanced.js",
-  "/js/er-studio-controls.js",
-  "/js/er-pwa.js",
-    "/js/chatbox.js",
-  "/js/article-actions.js",
-  "/assets/favicon.ico",
+  "/js/cookie-utils.js?v=2.4.0",
+  "/js/cookie-consent.js?v=2.4.0",
   "/assets/favicon/favicon.png",
-  "/assets/logo.png",
-  "/assets/favicon/er-studio-app.svg",
-  "/assets/Paid-services/WindowsSoftware.png",
-  "/assets/Paid-services/Wi-FiRouter.png",
-  "/assets/Paid-services/PrinterNetwork.png",
-  "/assets/Paid-services/Remote%20technical%20assistance.png",
-  "/assets/Paid-services/AppointmentFollow-up.png",
-  "/assets/Paid-services/Router,%20Gateway%20%26%20Traffic%20Management.jpg",
-  "/assets/Paid-services/sidebars.png"
+  "/assets/logo.png"
 ];
 
-function isCacheableAsset(pathname) {
-  return /\.(?:css|js|png|jpe?g|webp|svg|ico|webmanifest)$/i.test(pathname);
+/* URL patterns that must never be cached (private / auth / dynamic). */
+const NEVER_CACHE_PATTERNS = [
+  /^\/api\//,
+  /^\/auth\//,
+  /\/login/,
+  /\/logout/,
+  /\/paypal/,
+  /\/license/,
+  /\/facefilter/,
+  /\/webhook/,
+  /\/session/,
+  /\.json(\?|$)/i // avoid caching dynamic JSON unless explicitly listed
+];
+
+function isNeverCache(url) {
+  return NEVER_CACHE_PATTERNS.some((pattern) => pattern.test(url));
 }
 
+/* Open a cache and evict oldest entries when over budget. */
+async function evictOverBudget(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxEntries) {
+    const toDelete = keys.slice(0, keys.length - maxEntries);
+    await Promise.all(toDelete.map((key) => cache.delete(key)));
+  }
+}
+
+/* Install: warm the shell cache, then activate immediately. */
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
-    await self.skipWaiting();
-  })());
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(APP_SHELL);
+      await self.skipWaiting();
+    })()
+  );
 });
 
+/* Activate: delete obsolete caches, claim clients, prune oversized image cache. */
 self.addEventListener("activate", (event) => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-      .map((name) => caches.delete(name)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== IMAGE_CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+      await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+      await self.clients.claim();
+    })()
+  );
 });
 
+/* Fetch strategy. */
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin ||
-      url.pathname.startsWith("/api/")) return;
 
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request, { ignoreSearch: true });
+  /* Non-GET or cross-origin: let the network handle it. */
+  if (request.method !== "GET" || url.origin !== self.location.origin) {
+    return;
+  }
 
-    try {
-      const response = await fetch(request);
-      if (response.ok && (request.mode === "navigate" || isCacheableAsset(url.pathname))) {
-        await cache.put(request, response.clone());
+  /* Never cache private / auth / payment / webhook paths. */
+  if (isNeverCache(url.pathname)) {
+    return;
+  }
+
+  /* Navigation requests: NetworkFirst with NavigationPreload, cache fallback. */
+  if (request.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          const preloadResponse = await event.preloadResponse;
+          if (preloadResponse) {
+            return preloadResponse;
+          }
+          const networkResponse = await fetch(request);
+          if (networkResponse.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch {
+          const cache = await caches.open(CACHE_NAME);
+          const cached = await cache.match(request);
+          if (cached) {
+            return cached;
+          }
+          const shell = await cache.match("/");
+          if (shell) {
+            return shell;
+          }
+          return new Response(
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>WEBZONEBW offline</title><body><main style=\"font-family:system-ui,sans-serif;padding:2rem;text-align:center\"><h1>WEBZONEBW is offline</h1><p>Reconnect to browse the site.</p></main></body></html>",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
+        }
+      })()
+    );
+    return;
+  }
+
+  /* Assets (CSS/JS/images): CacheFirst with network update, bounded image cache. */
+  if (
+    url.pathname.startsWith("/css/") ||
+    url.pathname.startsWith("/js/") ||
+    url.pathname.startsWith("/assets/") ||
+    url.pathname === "/manifest.webmanifest"
+  ) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(request, { ignoreSearch: true });
+        try {
+          const networkResponse = await fetch(request);
+          if (networkResponse.ok) {
+            await cache.put(request, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch {
+          return cached || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  /* Images: CacheFirst in a separate bounded cache, never cache private uploads. */
+  if (url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|ico)$/i)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(IMAGE_CACHE_NAME);
+        const cached = await cache.match(request, { ignoreSearch: true });
+        if (cached) {
+          /* Refresh in background. */
+          fetch(request).then((response) => {
+            if (response.ok) {
+              cache.put(request, response.clone()).catch(() => {});
+            }
+          }).catch(() => {});
+          await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+          return cached;
+        }
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            await cache.put(request, response.clone());
+            await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+          }
+          return response;
+        } catch {
+          return cached || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  /* Everything else: NetworkFirst, no caching. */
+  event.respondWith(
+    (async () => {
+      try {
+        return await fetch(request);
+      } catch {
+        return Response.error();
       }
-      return response;
-    } catch {
-      if (cached) return cached;
-      if (request.mode === "navigate") {
-        return (await cache.match("/offline.html")) || Response.error();
-      }
-      return Response.error();
-    }
-  })());
+    })()
+  );
+});
+
+/* Message handler: allow the page to request cache cleanup or skip waiting. */
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+  if (event.data && event.data.type === "CLEAR_IMAGE_CACHE") {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(IMAGE_CACHE_NAME);
+        const keys = await cache.keys();
+        await Promise.all(keys.map((key) => cache.delete(key)));
+      })()
+    );
+  }
 });

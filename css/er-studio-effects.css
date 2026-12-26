@@ -1674,3 +1674,306 @@
         padding: 12px 14px;
     }
 }
+
+/* ==========================================================
+   LENS DISCOVERY HUB — search, favourites, recently used
+   ========================================================== */
+.er-hub-filter-tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.er-hub-search {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    padding: 8px 14px 8px 36px;
+    color: #fff;
+    font-size: 13px;
+    min-width: 150px;
+    flex: 1 1 auto;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    position: relative;
+}
+
+.er-hub-search:focus {
+    outline: none;
+    border-color: rgba(255, 107, 26, 0.5);
+    box-shadow: 0 0 0 3px rgba(255, 107, 26, 0.15);
+}
+
+.er-hub-tab {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.8);
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.er-hub-tab:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.er-hub-tab.active {
+    background: linear-gradient(135deg, rgba(255, 107, 26, 0.25), rgba(78, 205, 196, 0.15));
+    border-color: rgba(255, 107, 26, 0.5);
+    color: #fff;
+}
+
+.er-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+
+.er-hub-card {
+    position: relative;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.er-hub-card:hover {
+    border-color: rgba(255, 107, 26, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.er-hub-card.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+}
+
+.er-hub-badge {
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.er-hub-badge.badge-included {
+    background: rgba(78, 205, 196, 0.15);
+    color: #7fedd8;
+    border: 1px solid rgba(78, 205, 196, 0.3);
+}
+
+.er-hub-badge.badge-premium {
+    background: rgba(255, 215, 0, 0.15);
+    color: #ffd75b;
+    border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.er-owner-status {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.er-owner-status.status-owned {
+    color: #4ade80;
+}
+
+.er-owner-status.status-locked {
+    color: #f472b6;
+}
+
+.er-hub-card-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.er-lens-icon {
+    font-size: 24px;
+}
+
+.er-hub-card-title-row h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.er-pack-name {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.er-hub-card-desc {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.er-hub-card-footer {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.er-hub-card-footer .btn {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 12px;
+}
+
+.er-fav-btn {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.er-fav-btn:hover {
+    border-color: rgba(255, 215, 0, 0.5);
+    color: #ffd75b;
+    background: rgba(255, 215, 0, 0.1);
+}
+
+.er-fav-btn.favorited {
+    color: #ffd75b;
+    border-color: rgba(255, 215, 0, 0.6);
+    background: rgba(255, 215, 0, 0.15);
+}
+
+.er-fav-btn:focus-visible {
+    outline: 2px solid #ffd75b;
+    outline-offset: 2px;
+}
+
+/* Section wrappers */
+.er-section-block {
+    margin-bottom: 24px;
+}
+
+.er-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.er-section-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.er-section-sparkle {
+    font-size: 18px;
+}
+
+.er-section-header h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.er-section-desc {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+/* Empty states */
+.er-gallery-empty,
+.er-section-block p[style*="text-align:center"] {
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+    padding: 24px;
+    font-size: 13px;
+}
+
+/* Recently used hub */
+#erRecentlyUsedGrid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+@media (max-width: 640px) {
+    .er-hub-grid,
+    #erRecentlyUsedGrid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    .er-hub-filter-tabs {
+        gap: 8px;
+    }
+
+    .er-hub-tab {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+
+    .er-hub-search {
+        min-width: 120px;
+        padding: 7px 12px 7px 32px;
+        font-size: 12px;
+    }
+
+    .er-hub-card {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .er-hub-card-footer {
+        gap: 6px;
+    }
+
+    .er-hub-card-footer .btn {
+        padding: 7px 8px;
+        font-size: 11px;
+    }
+
+    .er-fav-btn {
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        font-size: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-hub-card,
+    .er-hub-tab,
+    .er-fav-btn,
+    .er-hub-search {
+        transition: none;
+        transform: none;
+    }
+
+    .er-hub-card:hover {
+        transform: none;
+    }
+}

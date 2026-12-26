@@ -1,91 +1,193 @@
+/* ============================================================
+ * WEBZONEBW ER STUDIO — SERVICE WORKER (v15)
+ * ------------------------------------------------------------
+ * Versioned, size-bounded cache for the ER Studio shell.
+ *
+ * Safety rules:
+ *  - NEVER cache /api/*, license, PayPal, or facefilter requests.
+ *  - NEVER cache camera captures (IndexedDB gallery is client-side only).
+ *  - Camera start is user-gated; the SW never initiates getUserMedia.
+ * ============================================================ */
+
+"use strict";
+
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v14`;
+const CACHE_NAME = `${CACHE_PREFIX}v15`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v15`;
+const MAX_IMAGE_CACHE_ENTRIES = 40;
+
 const APP_SHELL = [
   "/er/",
   "/er/manifest.webmanifest",
-  "/css/style.css",
-  "/css/responsive.css",
-  "/css/er-studio.css",
-  "/css/er-studio-responsive.css",
-  "/css/er-studio-effects.css",
+  "/css/style.css?v=2.4.0",
+  "/css/responsive.css?v=2.4.0",
+  "/css/er-studio.css?v=3.4.0",
+  "/css/er-studio-responsive.css?v=3.9.1",
+  "/css/er-studio-effects.css?v=3.1.0",
   "/css/er-premium-checkout.css",
   "/css/er-studio-enhancements.css",
-  "/js/script.js",
+  "/js/script.js?v=2.4.0",
   "/js/consent-bootstrap.js",
-  "/js/beatles-playlists.js",
-  "/js/cookie-utils.js",
-  "/js/cookie-consent.js",
-  "/js/er-license-premium.js",
-  "/js/er-gallery.js",
-  "/js/halloween.js",
-  "/js/er-studio-accessibility.js",
-  "/js/er-studio.js",
-  "/js/er-studio-pipeline.js",
-  "/js/er-studio-enhanced.js",
-  "/js/er-studio-controls.js",
-  "/js/er-pwa.js",
+  "/js/cookie-utils.js?v=2.4.0",
+  "/js/cookie-consent.js?v=2.4.0",
+  "/js/er-license-premium.js?v=3.1.0",
+  "/js/er-gallery.js?v=1.2.0",
+  "/js/halloween.js?v=3.0.0",
+  "/js/er-studio-engine.js?v=3.6.2",
+  "/js/er-studio-accessibility.js?v=3.1.0",
+  "/js/er-studio.js?v=3.0.0",
+  "/lens-standard/lens-catalog.js?v=1.0.0",
+  "/js/er-studio-pipeline.js?v=3.2.0",
+  "/js/er-pwa.js?v=1.5.0",
+  "/js/beatles-playlists.js?v=2.0.0",
   "/assets/favicon/favicon.png",
   "/assets/logo.png"
 ];
 
+const NEVER_CACHE_PATTERNS = [
+  /^\/api\//,
+  /\/paypal/,
+  /\/license/,
+  /\/facefilter/,
+  /\/webhook/,
+  /\/session/
+];
+
+function isNeverCache(url) {
+  return NEVER_CACHE_PATTERNS.some((pattern) => pattern.test(url));
+}
+
+async function evictOverBudget(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxEntries) {
+    await Promise.all(keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key)));
+  }
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
-    await self.skipWaiting();
-  })());
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(APP_SHELL);
+      await self.skipWaiting();
+    })()
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys
-      .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-      .map((key) => caches.delete(key)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== IMAGE_CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+      await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+      await self.clients.claim();
+    })()
+  );
 });
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (isNeverCache(url.pathname)) return;
 
   if (request.mode === "navigate") {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
+    event.respondWith(
+      (async () => {
+        try {
+          const preloadResponse = await event.preloadResponse;
+          if (preloadResponse) return preloadResponse;
+          const networkResponse = await fetch(request);
+          if (networkResponse.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put("/er/", response.clone());
+          const cached = await cache.match(request, { ignoreSearch: true }) || (await cache.match("/er/"));
+          if (cached) return cached;
+          return new Response(
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ER Studio offline</title><body><main style=\"font-family:system-ui,sans-serif;padding:2rem;text-align:center\"><h1>ER Studio is offline</h1><p>Camera and saved snapshots remain available. Reconnect for Premium verification and new lenses.</p></main></body></html>",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
         }
-        return response;
-      } catch {
-        const cache = await caches.open(CACHE_NAME);
-        const cached = (await cache.match(request, { ignoreSearch: true })) ||
-          (await cache.match("/er/"));
-        return cached || new Response(
-          "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ER Studio offline</title><body><main><h1>ER Studio is offline</h1><p>The studio shell is not cached on this device yet. Reconnect once, then reopen ER Studio.</p></main></body></html>",
-          { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
-        );
-      }
-    })());
+      })()
+    );
     return;
   }
 
   if (url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/") || url.pathname === "/er/manifest.webmanifest") {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request, { ignoreSearch: true });
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          await cache.put(request, response.clone());
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(request, { ignoreSearch: true });
+        try {
+          const response = await fetch(request);
+          if (response.ok) await cache.put(request, response.clone());
+          return response;
+        } catch {
+          return cached || Response.error();
         }
-        return response;
+      })()
+    );
+    return;
+  }
+
+  if (url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|ico)$/i)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(IMAGE_CACHE_NAME);
+        const cached = await cache.match(request, { ignoreSearch: true });
+        if (cached) {
+          fetch(request).then((response) => {
+            if (response.ok) cache.put(request, response.clone()).catch(() => {});
+          }).catch(() => {});
+          await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+          return cached;
+        }
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            await cache.put(request, response.clone());
+            await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+          }
+          return response;
+        } catch {
+          return cached || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  event.respondWith(
+    (async () => {
+      try {
+        return await fetch(request);
       } catch {
-        return cached || Response.error();
+        return Response.error();
       }
-    })());
+    })()
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+  if (event.data && event.data.type === "CLEAR_IMAGE_CACHE") {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(IMAGE_CACHE_NAME);
+        const keys = await cache.keys();
+        await Promise.all(keys.map((key) => cache.delete(key)));
+      })()
+    );
   }
 });

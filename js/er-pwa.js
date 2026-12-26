@@ -6,6 +6,7 @@
   const offlineStatus = document.getElementById("erOfflineStatus");
   let installPrompt = null;
   let connectionMessageTimer = 0;
+  let swRegistration = null;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
@@ -19,6 +20,11 @@
     if (!message) return;
     message.textContent = text;
     message.hidden = false;
+  }
+
+  function hideMessage() {
+    if (!message) return;
+    message.hidden = true;
   }
 
   function updateConnectionStatus(isReturn = false) {
@@ -40,14 +46,38 @@
     offlineStatus.hidden = true;
   }
 
-  setInstallVisible(!isStandalone);
-  updateConnectionStatus();
-  window.addEventListener("offline", () => updateConnectionStatus());
-  window.addEventListener("online", () => updateConnectionStatus(true));
+  function showUpdateAvailable() {
+    const btn = document.getElementById("erPwaInstallBtn") || document.getElementById("installAppBtn");
+    if (btn) {
+      btn.textContent = "Update App";
+      btn.title = "ER Studio update available";
+    }
+    showMessage("ER Studio update available — tap Install to refresh to the latest version.");
+  }
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+        .then((registration) => {
+          swRegistration = registration;
+          // Track new service worker waiting to activate (update available)
+          if (registration.waiting) {
+            showUpdateAvailable();
+          }
+          registration.addEventListener("updatefound", () => {
+            const installingWorker = registration.installing;
+            if (!installingWorker) return;
+            installingWorker.addEventListener("statechange", () => {
+              if (installingWorker.state === "installed" && !navigator.serviceWorker.controller) {
+                // First install, no update needed
+                return;
+              }
+              if (installingWorker.state === "installed") {
+                showUpdateAvailable();
+              }
+            });
+          });
+        })
         .catch((error) => console.warn("[WEBZONEBW ER] App install support unavailable:", error));
     }, { once: true });
   }
@@ -61,11 +91,18 @@
   window.addEventListener("appinstalled", () => {
     installPrompt = null;
     setInstallVisible(false);
+    hideMessage();
     showMessage("ER Studio was added to your apps.");
   });
 
   installButtons.forEach((button) => {
     button.addEventListener("click", async () => {
+      /* If an update is already waiting, activate it directly. */
+      if (swRegistration && swRegistration.waiting) {
+        swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+        showMessage("ER Studio is updating. Reload the app to apply.");
+        return;
+      }
       if (installPrompt) {
         try {
           await installPrompt.prompt();
