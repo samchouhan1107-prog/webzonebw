@@ -1,0 +1,474 @@
+/* ============================================================
+   WEBZONEBW ER STUDIO — UI v2 DESIGN REFRESH
+   ------------------------------------------------------------
+   Loaded LAST: overrides the legacy "elite premium" look with a
+   modern, cohesive design language while preserving every class
+   name, layout structure, camera element and JS hook.
+
+   Design pillars:
+   1. Calm surfaces — glass cards, 16/20/24px radius scale, no noise
+   2. One accent — volcanic lava (#f97316) with silver support
+   3. Typography-first — tighter hierarchy, tabular numerals
+   4. Soft depth — layered shadows instead of hard glows
+   5. Motion discipline — 160ms ease, reduced-motion respected
+   ============================================================ */
+
+/* ---------- 01 · Design tokens ---------- */
+:root {
+    --er2-radius-sm: 10px;
+    --er2-radius-md: 16px;
+    --er2-radius-lg: 22px;
+    --er2-radius-pill: 999px;
+
+    --er2-space-1: 4px;
+    --er2-space-2: 8px;
+    --er2-space-3: 12px;
+    --er2-space-4: 16px;
+    --er2-space-5: 24px;
+    --er2-space-6: 32px;
+
+    --er2-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --er2-dur: 160ms;
+
+    --er2-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --er2-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.28);
+    --er2-shadow-3: 0 16px 48px rgba(0, 0, 0, 0.35);
+
+    /* Refined glass surfaces (dark) */
+    --er2-surface: rgba(20, 23, 25, 0.82);
+    --er2-surface-raised: rgba(25, 29, 31, 0.9);
+    --er2-border: rgba(255, 255, 255, 0.08);
+    --er2-border-strong: rgba(255, 255, 255, 0.14);
+}
+
+body.light-mode {
+    --er2-surface: rgba(255, 255, 255, 0.86);
+    --er2-surface-raised: rgba(255, 255, 255, 0.95);
+    --er2-border: rgba(9, 11, 13, 0.10);
+    --er2-border-strong: rgba(9, 11, 13, 0.18);
+    --er2-shadow-2: 0 4px 16px rgba(15, 23, 42, 0.10);
+    --er2-shadow-3: 0 16px 48px rgba(15, 23, 42, 0.14);
+}
+
+/* ---------- 02 · Typography & page shell ---------- */
+.er-studio-body {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+.er-main-title {
+    font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+    letter-spacing: -0.02em;
+    font-weight: 800;
+}
+
+.er-main-title .gradient-text {
+    background: linear-gradient(92deg, var(--brand-lava) 0%, var(--brand-lava-hover) 55%, var(--brand-gold) 110%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.er-subtitle {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    max-width: 60ch;
+}
+
+/* Section headings — quiet, tracked labels instead of heavy banners */
+.er-filter-section-heading {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: var(--er2-space-6) var(--er2-space-2) var(--er2-space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--er2-space-3);
+}
+
+.er-filter-section-heading::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--er2-border);
+}
+
+/* ---------- 03 · Top header ---------- */
+.er-top-header {
+    background: transparent;
+    border-bottom: 1px solid var(--er2-border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: var(--er2-space-4) var(--er2-space-5);
+}
+
+.header-icon-btn,
+.er-hamburger-btn {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-sm);
+    color: var(--text-main);
+    transition: background var(--er2-dur) var(--er2-ease),
+                border-color var(--er2-dur) var(--er2-ease),
+                transform var(--er2-dur) var(--er2-ease);
+}
+
+.header-icon-btn:hover,
+.er-hamburger-btn:hover {
+    background: var(--surface-card-hover);
+    border-color: var(--er2-border-strong);
+    transform: translateY(-1px);
+}
+
+/* ---------- 04 · Sidebar ---------- */
+.er-sidebar {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--er2-border);
+}
+
+.sidebar-nav a {
+    border-radius: var(--er2-radius-sm);
+    transition: background var(--er2-dur) var(--er2-ease),
+                color var(--er2-dur) var(--er2-ease);
+}
+
+.sidebar-nav a:hover {
+    background: var(--surface-highlight);
+}
+
+.sidebar-nav a.active.er-nav-pill {
+    background: linear-gradient(90deg, rgba(249, 115, 22, 0.16), rgba(249, 115, 22, 0.06));
+    border-left: 2px solid var(--brand-lava);
+    color: var(--text-heading);
+    font-weight: 600;
+}
+
+/* ---------- 05 · Camera card & viewport ---------- */
+.er-camera-card {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-lg);
+    box-shadow: var(--er2-shadow-3);
+    overflow: hidden;
+}
+
+.camera-viewport-frame {
+    border-radius: var(--er2-radius-md);
+    transition: box-shadow var(--er2-dur) var(--er2-ease);
+}
+
+/* Floating camera controls — unified glass buttons */
+.cam-corner-btn,
+.cam-vertical-btn,
+.mobile-camera-toolbar-btn {
+    background: rgba(9, 11, 13, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--er2-radius-sm);
+    color: #fff;
+    transition: background var(--er2-dur) var(--er2-ease),
+                transform var(--er2-dur) var(--er2-ease),
+                border-color var(--er2-dur) var(--er2-ease);
+}
+
+.cam-corner-btn:hover,
+.cam-vertical-btn:hover,
+.mobile-camera-toolbar-btn:hover {
+    background: rgba(9, 11, 13, 0.8);
+    border-color: rgba(255, 255, 255, 0.22);
+    transform: scale(1.05);
+}
+
+.cam-vertical-btn.active {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.35), rgba(249, 115, 22, 0.18));
+    border-color: rgba(249, 115, 22, 0.55);
+    box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.25);
+}
+
+.cam-zoom-badge {
+    background: rgba(9, 11, 13, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--er2-radius-pill);
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Telemetry chips — quieter, data-first */
+.face-telemetry-chip,
+.face-telemetry-chip-secondary {
+    background: rgba(9, 11, 13, 0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--er2-radius-pill);
+}
+
+/* ---------- 06 · Category pills / tabs ---------- */
+.polished-tabs-container {
+    gap: var(--er2-space-2);
+}
+
+.polished-tab {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-pill);
+    color: var(--text-secondary);
+    font-weight: 600;
+    transition: background var(--er2-dur) var(--er2-ease),
+                color var(--er2-dur) var(--er2-ease),
+                border-color var(--er2-dur) var(--er2-ease),
+                transform var(--er2-dur) var(--er2-ease);
+    animation: none; /* remove legacy infinite pulse */
+}
+
+.polished-tab:hover {
+    background: var(--surface-card-hover);
+    color: var(--text-main);
+    border-color: var(--er2-border-strong);
+    transform: translateY(-1px);
+}
+
+.polished-tab.active {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.9), rgba(194, 65, 12, 0.9));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: var(--er2-shadow-2);
+}
+
+/* Lens bubbles — calmer idle, clearer active */
+.polished-lens {
+    transition: transform 200ms var(--er2-ease), border-color var(--er2-dur) var(--er2-ease);
+    animation: none;
+}
+
+.polished-lens:hover {
+    transform: translateY(-2px) scale(1.03);
+}
+
+.polished-lens.active .polished-circle {
+    box-shadow: 0 0 0 2px var(--brand-lava), 0 8px 24px rgba(249, 115, 22, 0.3);
+}
+
+/* ---------- 07 · Cards: packages, effects, discovery, quick actions ---------- */
+.lens-package-card,
+.effects-card-grid .effect-card,
+.er-feature-discovery,
+.er-quick-actions,
+.er-hub-card {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-md);
+    box-shadow: var(--er2-shadow-1);
+    transition: transform var(--er2-dur) var(--er2-ease),
+                border-color var(--er2-dur) var(--er2-ease),
+                box-shadow var(--er2-dur) var(--er2-ease);
+}
+
+.lens-package-card:hover,
+.effects-card-grid .effect-card:hover,
+.er-hub-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(249, 115, 22, 0.35);
+    box-shadow: var(--er2-shadow-2);
+}
+
+/* Package cards — cleaner preview strip */
+.package-preview {
+    border-radius: var(--er2-radius-md) var(--er2-radius-md) 0 0;
+}
+
+.package-free-badge,
+.package-premium-badge {
+    border-radius: var(--er2-radius-pill);
+    font-weight: 700;
+}
+
+.package-premium-badge {
+    background: rgba(249, 115, 22, 0.14);
+    color: var(--brand-lava-hover);
+    animation: none;
+}
+
+/* Quick actions — unified tile style */
+.quick-action-btn {
+    background: var(--er2-surface-raised);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-md);
+    transition: transform var(--er2-dur) var(--er2-ease),
+                border-color var(--er2-dur) var(--er2-ease),
+                background var(--er2-dur) var(--er2-ease);
+}
+
+.quick-action-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(249, 115, 22, 0.35);
+    background: var(--surface-card-hover);
+}
+
+.quick-action-btn[aria-pressed="true"] {
+    border-color: rgba(249, 115, 22, 0.5);
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.14), rgba(249, 115, 22, 0.05));
+}
+
+/* Discovery items */
+.discovery-item {
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-sm);
+    background: var(--surface-highlight);
+}
+
+/* Premium tags — solid lava chip instead of gradient pulse */
+.premium-tag {
+    background: rgba(249, 115, 22, 0.9);
+    color: #fff;
+    border-radius: var(--er2-radius-pill);
+    animation: none;
+}
+
+.badge-premium,
+.er-hub-badge.badge-premium {
+    background: rgba(249, 115, 22, 0.12);
+    color: var(--brand-lava-hover);
+    animation: none;
+}
+
+/* License chip */
+.er-license-chip {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-md);
+    box-shadow: var(--er2-shadow-1);
+}
+
+.er-license-chip.licensed {
+    border-color: rgba(34, 197, 94, 0.4);
+    background: rgba(34, 197, 94, 0.06);
+}
+
+.er-license-chip-btn {
+    background: #000;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--er2-radius-pill);
+    font-weight: 700;
+    transition: transform var(--er2-dur) var(--er2-ease), box-shadow var(--er2-dur) var(--er2-ease);
+}
+
+.er-license-chip-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(249, 115, 22, 0.25);
+    border-color: rgba(249, 115, 22, 0.45);
+}
+
+/* Weekly subscribe CTA inherits pill system radius */
+.er-subscribe-cta {
+    border-radius: var(--er2-radius-pill);
+    font-weight: 800;
+}
+
+/* ---------- 08 · Buttons ---------- */
+.btn {
+    border-radius: var(--er2-radius-sm);
+    font-weight: 600;
+    transition: background var(--er2-dur) var(--er2-ease),
+                transform var(--er2-dur) var(--er2-ease),
+                box-shadow var(--er2-dur) var(--er2-ease);
+}
+
+.btn:focus-visible,
+.quick-action-btn:focus-visible,
+.polished-tab:focus-visible,
+.cam-corner-btn:focus-visible,
+.cam-vertical-btn:focus-visible,
+.header-icon-btn:focus-visible,
+.er-license-chip-btn:focus-visible,
+.er-subscribe-cta:focus-visible {
+    outline: 2px solid var(--brand-lava);
+    outline-offset: 2px;
+}
+
+/* ---------- 09 · Modals / checkout ---------- */
+.er-modal-card {
+    border-radius: var(--er2-radius-lg);
+    border: 1px solid var(--er2-border-strong);
+    box-shadow: var(--er2-shadow-3);
+}
+
+.er-modal-card::before {
+    background: linear-gradient(90deg, var(--brand-lava), var(--brand-gold), var(--brand-lava));
+    background-size: 200% 100%;
+    animation: shimmer 4s ease-in-out infinite;
+}
+
+.permission-alert-card {
+    border-radius: var(--er2-radius-lg);
+    border: 1px solid var(--er2-border-strong);
+    box-shadow: var(--er2-shadow-3);
+}
+
+.perm-path-btn {
+    border-radius: var(--er2-radius-sm);
+}
+
+/* ---------- 10 · Status banners ---------- */
+.er-pwa-install-banner,
+.er-offline-status,
+.er-cam-verify {
+    background: var(--er2-surface);
+    border: 1px solid var(--er2-border);
+    border-radius: var(--er2-radius-md);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* ---------- 11 · Scrollbar & selection ---------- */
+.er-studio-body ::selection {
+    background: rgba(249, 115, 22, 0.35);
+}
+
+.er-studio-body ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.er-studio-body ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: var(--er2-radius-pill);
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+.er-studio-body ::-webkit-scrollbar-thumb:hover {
+    background: rgba(249, 115, 22, 0.5);
+    background-clip: content-box;
+}
+
+body.light-mode .er-studio-body ::-webkit-scrollbar-thumb {
+    background: rgba(9, 11, 13, 0.22);
+    background-clip: content-box;
+}
+
+/* ---------- 12 · Motion discipline ---------- */
+.tab-badge,
+.premium-tag,
+.polished-tab,
+.polished-lens,
+.package-premium-badge,
+.badge-premium {
+    animation: none !important; /* kill legacy infinite pulse animations */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-studio-body *,
+    .er-studio-body *::before,
+    .er-studio-body *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

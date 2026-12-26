@@ -1039,6 +1039,205 @@ function escapeHTML(value) {
 
   }
 
+  /* ============================================================
+   * WEEKLY RECURRING SUBSCRIPTION (separate from the one-time
+   * lifetime license — existing purchasers are never converted)
+   * ============================================================ */
+
+  var WEEKLY_PLAN_ID = "er-studio-premium-weekly";
+  var SUB_STORAGE_KEY = "wzb_er_sub_v1";
+
+  function readStoredSubscription() {
+    try {
+      var raw = localStorage.getItem(SUB_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.subscriptionId) return parsed;
+    } catch (e) {}
+    return null;
+  }
+
+  function persistSubscription(sub) {
+    try {
+      if (sub) {
+        localStorage.setItem(SUB_STORAGE_KEY, JSON.stringify(sub));
+      } else {
+        localStorage.removeItem(SUB_STORAGE_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function loadPayPalSdk(clientId, vault) {
+    return new Promise(function (resolve, reject) {
+      if (window.paypal) return resolve();
+      var script = document.createElement("script");
+      script.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(clientId) +
+        "&currency=USD&components=buttons" +
+        "&vault=" + (vault ? "true" : "false") +
+        "&intent=subscription";
+      script.onload = function () { resolve(); };
+      script.onerror = function () { reject(new Error("Could not load the PayPal subscription SDK.")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function openSubscriptionCheckout() {
+    var existing = document.getElementById("erSubscribeModal");
+    if (existing) existing.remove();
+
+    var modal = document.createElement("div");
+    modal.id = "erSubscribeModal";
+    modal.className = "er-modal-backdrop";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "subscribe-title");
+
+    function close() { modal.remove(); }
+
+    modal.innerHTML =
+      '<div class="er-modal-card premium-checkout">' +
+      '<div class="er-modal-header">' +
+      '<div>' +
+      '<span class="er-badge-category">⭐ WEEKLY PLAN</span>' +
+      '<h2 id="subscribe-title">ER Studio Premium</h2>' +
+      '</div>' +
+      '<button class="er-modal-close" id="subCloseBtn" aria-label="Close subscription checkout">&times;</button>' +
+      '</div>' +
+      '<div class="er-modal-body">' +
+      '<div class="co-order-box">' +
+      '<div class="co-order-row">' +
+      '<div class="product-icon small">⭐</div>' +
+      '<div class="co-order-info">' +
+      '<h3>ER Studio Premium — Weekly Subscription</h3>' +
+      '<p>All VR scenes, 3D pose tracking &amp; premium filters · renews weekly</p>' +
+      '</div>' +
+      '<div class="co-order-price">$5.99<span>USD/week</span></div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="co-step active">' +
+      '<div class="co-step-body">' +
+      '<div class="email-input-group">' +
+      '<input type="email" id="subEmail" class="email-input" placeholder="you@example.com" autocomplete="email" value="' + escapeHTML(state.email || "") + '" aria-describedby="subEmailHelp">' +
+      '<p id="subEmailHelp" class="email-help">Your weekly subscription is bound to this email address</p>' +
+      '<p id="subEmailError" class="email-error" style="display:none;"></p>' +
+      '</div>' +
+      '<div id="subPaypalButtons" class="payment-section" style="margin-top:14px;"></div>' +
+      '<div id="subStatus" role="status" aria-live="polite" style="margin-top:12px; font-size:0.9rem; color:var(--text-muted);"></div>' +
+      '</div>' +
+      '</section>' +
+      '</div>' +
+      '<div class="modal-footer">' +
+      '<p class="license-terms">Recurring subscription billed at $5.99 USD per week until cancelled. Cancel anytime; access continues to the end of the paid week. Existing lifetime licenses are not affected.</p>' +
+      '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+    modal.querySelector("#subCloseBtn").addEventListener("click", close);
+    modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
+    modal.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+
+    var statusEl = modal.querySelector("#subStatus");
+    var emailEl = modal.querySelector("#subEmail");
+    var emailError = modal.querySelector("#subEmailError");
+    var inFlight = false; // duplicate-click guard
+
+    function setStatus(text) { if (statusEl) statusEl.textContent = text || ""; }
+
+    function validEmail() {
+      var email = (emailEl.value || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        emailError.textContent = "Please enter a valid email address";
+        emailError.style.display = "block";
+        return null;
+      }
+      emailError.style.display = "none";
+      return email;
+    }
+
+    function startSubscription(email) {
+      if (inFlight) return; // duplicate-submission prevention
+      inFlight = true;
+
+      setStatus("Starting secure subscription checkout...");
+
+      fetchJSON(API_BASE + "/api/paypal/create-subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: WEEKLY_PLAN_ID, customerEmail: email })
+      }).then(function (data) {
+        if (!data || !data.success) {
+          throw new Error((data && data.message) || "Subscription checkout unavailable.");
+        }
+        if (data.alreadySubscribed) {
+          setStatus(data.active
+            ? "✅ You already have an active weekly subscription."
+            : "You already have a subscription in progress (status: " + data.status + ").");
+          inFlight = false;
+          return null;
+        }
+        persistSubscription({ subscriptionId: data.subscriptionId, email: email });
+        return loadPayPalSdk(data.clientId, true).then(function () {
+          setStatus("Approve your weekly plan with PayPal...");
+          window.paypal.Buttons({
+            style: { shape: "pill", color: "black", label: "subscribe" },
+            createSubscription: function () {
+              return data.paypalPlanId;
+            },
+            onApprove: function (subscriptionData) {
+              setStatus("Verifying subscription with PayPal...");
+              return fetchJSON(API_BASE + "/api/paypal/verify-subscription", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  subscriptionId: data.subscriptionId,
+                  paypalSubscriptionId: subscriptionData.subscriptionID,
+                  email: email
+                })
+              }).then(function (verify) {
+                if (verify && verify.success && verify.active) {
+                  state.licenseKey = verify.licenseKey;
+                  state.email = verify.email || email;
+                  state.status = "active";
+                  persist();
+                  emit();
+                  setStatus("✅ Weekly subscription active — Premium unlocked!");
+                  if (window.WEBZONEBW_STUDIO_UI && typeof window.WEBZONEBW_STUDIO_UI.showToast === "function") {
+                    window.WEBZONEBW_STUDIO_UI.showToast("💎 Premium unlocked — weekly subscription active!");
+                  }
+                  setTimeout(close, 1800);
+                } else {
+                  setStatus("⚠️ Payment could not be verified (status: " +
+                    ((verify && verify.status) || "unknown") + "). Premium stays locked.");
+                }
+              });
+            },
+            onError: function () {
+              inFlight = false;
+              setStatus("❌ Subscription could not be completed. Premium stays locked.");
+            },
+            onCancel: function () {
+              inFlight = false;
+              setStatus("Subscription checkout cancelled — nothing was charged.");
+            }
+          }).render("#subPaypalButtons");
+        });
+      }).catch(function (err) {
+        inFlight = false;
+        setStatus("❌ " + (err.message || "Subscription checkout failed."));
+      });
+    }
+
+    modal.querySelector("#subPaypalButtons").closest(".co-step-body").insertAdjacentHTML("beforeend",
+      '<button type="button" class="btn btn-primary" id="subEmailContinue" style="margin-top:14px; width:100%;">Continue with $5.99/week</button>');
+    modal.querySelector("#subEmailContinue").addEventListener("click", function () {
+      var email = validEmail();
+      if (email) {
+        state.email = email;
+        startSubscription(email);
+      }
+    });
+  }
+
   function logout() {
     var sessionId = sessionStorage.getItem("webzonebw_session_id");
     if (sessionId) {
@@ -1179,6 +1378,11 @@ function escapeHTML(value) {
       chipBtn.disabled = isLicensed;
     }
 
+    var subscribeWrap = document.querySelector(".er-subscribe-cta-wrap");
+    if (subscribeWrap) {
+      subscribeWrap.style.display = isLicensed ? "none" : "";
+    }
+
     document.querySelectorAll(".effect-card[data-premium='true']").forEach(function (card) {
       var badge = card.querySelector(".effect-access-badge");
       card.classList.toggle("is-unlocked", isLicensed);
@@ -1193,6 +1397,14 @@ function escapeHTML(value) {
       chipBtn.addEventListener("click", function (e) {
         e.preventDefault();
         openCheckout();
+      });
+    }
+
+    var subscribeCta = document.getElementById("erSubscribeCta");
+    if (subscribeCta) {
+      subscribeCta.addEventListener("click", function (e) {
+        e.preventDefault();
+        openSubscriptionCheckout();
       });
     }
 
@@ -1262,6 +1474,7 @@ function escapeHTML(value) {
     },
     isPromoFeatureAvailable: checkPromoFeature,
     openCheckout: openCheckout,
+    openSubscriptionCheckout: openSubscriptionCheckout,
     activatePromo: activatePromo,
     activateManualKey: activateManualKey,
     getHalloweenStatus: getHalloweenStatus,

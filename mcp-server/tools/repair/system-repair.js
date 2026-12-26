@@ -28,14 +28,24 @@ const { execSync } = require("child_process");
 
 const ALLOWED_REPAIR_COMMANDS = {
   sfc_scannow: "sfc /scannow",
+  sfc_verify: "sfc /verifyonly",
   dism_restore: "DISM /Online /Cleanup-Image /RestoreHealth",
+  dism_health: "DISM /Online /Cleanup-Image /CheckHealth",
   dns_flush: "ipconfig /flushdns",
   winsock_reset: "netsh winsock reset",
-  chkdsk_repair: "chkdsk C: /f /perf",
+  chkdsk_repair: (drive) => `chkdsk ${drive} /f /perf`,
+  net_stop: (serviceName) => `net stop "${serviceName}"`,
+  net_start: (serviceName) => `net start "${serviceName}"`,
 };
 
-function runAllowedRepairCommand(cmdKey, timeoutMs = 300000) {
-  const cmd = ALLOWED_REPAIR_COMMANDS[cmdKey];
+function runAllowedRepairCommand(cmdKey, arg, timeoutMs = 300000) {
+  let cmd;
+  if (typeof ALLOWED_REPAIR_COMMANDS[cmdKey] === "function") {
+    if (!arg) throw new Error(`Command ${cmdKey} requires an argument`);
+    cmd = ALLOWED_REPAIR_COMMANDS[cmdKey](arg);
+  } else {
+    cmd = ALLOWED_REPAIR_COMMANDS[cmdKey];
+  }
   if (!cmd) throw new Error(`Repair command not in allowlist: ${cmdKey}`);
   try {
     const output = execSync(cmd, { encoding: "utf-8", timeout: timeoutMs, maxBuffer: 1024 * 1024 * 10 });
@@ -71,7 +81,7 @@ function approveRequest(mcpDb, id, approvedBy) {
   return { id, status: "approved", approvedBy, approvedAt: new Date().toISOString() };
 }
 
-function executeRepairWithVerification(toolName, cmdKey, verificationCommand) {
+function executeRepairWithVerification(cmdKey, verificationCommand) {
   const preCheck = runAllowedRepairCommand(verificationCommand || cmdKey);
   const repairOutput = runAllowedRepairCommand(cmdKey);
   const postCheck = runAllowedRepairCommand(verificationCommand || cmdKey);
@@ -153,7 +163,7 @@ async function windowsRepairSystemFiles(args, auth, context) {
   }
 
   try {
-    const result = executeRepairWithVerification("windows_repair_system_files", "sfc_scannow", "sfc_verify");
+    const result = executeRepairWithVerification("sfc_scannow", "sfc_verify");
 
     // Log the repair
     context.auditLog({
@@ -260,7 +270,7 @@ async function windowsRepairComponentStore(args, auth, context) {
   }
 
   try {
-    const result = executeRepairWithVerification("windows_repair_component_store", "dism_restore", "dism_health");
+    const result = executeRepairWithVerification("dism_restore", "dism_health");
 
     context.auditLog({
       sessionId: auth.sessionId,
@@ -464,8 +474,8 @@ async function systemRestartService(args, auth, context) {
   }
 
   try {
-    const stopOutput = execSync(`net stop "${serviceName}"`, { encoding: "utf-8", timeout: 30000 }).trim();
-    const startOutput = execSync(`net start "${serviceName}"`, { encoding: "utf-8", timeout: 30000 }).trim();
+    const stopOutput = runAllowedRepairCommand("net_stop", serviceName, 30000);
+    const startOutput = runAllowedRepairCommand("net_start", serviceName, 30000);
 
     context.auditLog({
       sessionId: auth.sessionId, toolName: "system_restart_service",
@@ -530,7 +540,7 @@ async function systemCheckDiskRepair(args, auth, context) {
   }
 
   try {
-    const output = runAllowedRepairCommand("chkdsk_repair", 600000);
+    const output = runAllowedRepairCommand("chkdsk_repair", drive, 600000);
     context.auditLog({
       sessionId: auth.sessionId, toolName: "system_check_disk_repair",
       action: "disk_repair_executed", severity: "high",

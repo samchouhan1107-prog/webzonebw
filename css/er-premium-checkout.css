@@ -1763,3 +1763,111 @@
     font-size: 1.05rem;
   }
 }
+
+/* =====================================================
+   WEBZONEBW ER STUDIO — WEEKLY SUBSCRIPTION CTA
+   Black pill button, fully rounded, bold white text.
+   Uses the existing volcanic theme variables so it adapts
+   to dark and light modes.
+   ===================================================== */
+
+.er-subscribe-cta-wrap {
+    margin: 14px 0 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+}
+
+.er-subscribe-cta {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px; /* fully rounded pill */
+    padding: 12px 22px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.18s ease,
+                background 0.18s ease, border-color 0.18s ease;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    max-width: 100%;
+}
+
+.er-subscribe-cta:hover:not(:disabled) {
+    background: #0a0a0a;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(255, 107, 26, 0.25);
+    border-color: rgba(255, 107, 26, 0.45);
+}
+
+.er-subscribe-cta:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+.er-subscribe-cta:focus-visible {
+    outline: 2px solid var(--brand-lava, #ff6b26);
+    outline-offset: 3px;
+}
+
+.er-subscribe-cta:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.er-subscribe-cta-icon {
+    font-size: 1rem;
+}
+
+.er-subscribe-cta-text {
+    white-space: nowrap;
+}
+
+.er-subscribe-cta-note {
+    font-size: 0.75rem;
+    color: var(--text-muted, #94a3b8);
+    margin: 0;
+}
+
+/* Light theme contrast (black pill keeps white text on both) */
+body.light-mode .er-subscribe-cta {
+    background: #000000;
+    color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+body.light-mode .er-subscribe-cta-note {
+    color: var(--text-muted, #64748b);
+}
+
+/* Mobile: allow text wrap, tighten padding */
+@media (max-width: 480px) {
+    .er-subscribe-cta {
+        padding: 11px 18px;
+        font-size: 0.88rem;
+    }
+    .er-subscribe-cta-text {
+        white-space: normal;
+        text-align: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .er-subscribe-cta,
+    .er-subscribe-cta:hover:not(:disabled) {
+        transition: none;
+        transform: none;
+    }
+}

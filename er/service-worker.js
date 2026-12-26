@@ -12,8 +12,8 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v15`;
-const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v15`;
+const CACHE_NAME = `${CACHE_PREFIX}v16`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v16`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
 const APP_SHELL = [
@@ -21,16 +21,17 @@ const APP_SHELL = [
   "/er/manifest.webmanifest",
   "/css/style.css?v=2.4.0",
   "/css/responsive.css?v=2.4.0",
-  "/css/er-studio.css?v=3.4.0",
-  "/css/er-studio-responsive.css?v=3.9.1",
-  "/css/er-studio-effects.css?v=3.1.0",
-  "/css/er-premium-checkout.css",
-  "/css/er-studio-enhancements.css",
+  "/css/er-studio.css?v=3.5.0",
+  "/css/er-studio-responsive.css?v=3.9.2",
+  "/css/er-studio-effects.css?v=3.2.0",
+  "/css/er-premium-checkout.css?v=1.1.0",
+  "/css/er-studio-enhancements.css?v=1.1.0",
+  "/css/er-studio-v2.css?v=1.0.0",
   "/js/script.js?v=2.4.0",
   "/js/consent-bootstrap.js",
   "/js/cookie-utils.js?v=2.4.0",
   "/js/cookie-consent.js?v=2.4.0",
-  "/js/er-license-premium.js?v=3.1.0",
+  "/js/er-license-premium.js?v=3.2.0",
   "/js/er-gallery.js?v=1.2.0",
   "/js/halloween.js?v=3.0.0",
   "/js/er-studio-engine.js?v=3.6.2",

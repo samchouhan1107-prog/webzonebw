@@ -579,6 +579,23 @@ function initDb() {
         );
     `);
 
+    // Weekly recurring subscription records (ER Studio Premium weekly)
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            subscriptionId TEXT PRIMARY KEY,
+            email TEXT,
+            plan TEXT,
+            amount TEXT,
+            currency TEXT,
+            status TEXT,
+            createdAt TEXT,
+            paypalSubscriptionId TEXT,
+            lastPaidThrough TEXT,
+            licenseKey TEXT,
+            updatedAt TEXT
+        );
+    `);
+
     // Newsletter subscribers table
     db.exec(`
         CREATE TABLE IF NOT EXISTS newsletter_subscribers (
@@ -653,8 +670,25 @@ function cleanupExpiredSessions() {
 const licenseStore = {
     orders: new Map(),      // orderId -> order object
     licenses: new Map(),    // licenseKey -> license object
-    faceFilterEntitlements: new Map()  // entitlementId -> entitlement object
+    faceFilterEntitlements: new Map(),  // entitlementId -> entitlement object
+    subscriptions: new Map() // subscriptionId -> weekly subscription record
 };
+
+function saveSubscriptionToDb(sub) {
+    db.prepare(
+        `INSERT OR REPLACE INTO subscriptions (subscriptionId, email, plan, amount, currency, status, createdAt, paypalSubscriptionId, lastPaidThrough, licenseKey, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+        sub.subscriptionId, sub.email, sub.plan, sub.amount, sub.currency,
+        sub.status, sub.createdAt, sub.paypalSubscriptionId || null,
+        sub.lastPaidThrough || null, sub.licenseKey || null,
+        sub.updatedAt || new Date().toISOString()
+    );
+}
+
+function deleteSubscriptionFromDb(subscriptionId) {
+    db.prepare("DELETE FROM subscriptions WHERE subscriptionId = ?").run(subscriptionId);
+}
 
 function loadLicenseStoreFromDb() {
     const orders = db.prepare("SELECT * FROM orders").all();
@@ -668,6 +702,10 @@ function loadLicenseStoreFromDb() {
     const entitlements = db.prepare("SELECT * FROM face_filter_entitlements").all();
     for (const e of entitlements) {
         licenseStore.faceFilterEntitlements.set(e.entitlementId, e);
+    }
+    const subscriptions = db.prepare("SELECT * FROM subscriptions").all();
+    for (const s of subscriptions) {
+        licenseStore.subscriptions.set(s.subscriptionId, s);
     }
 }
 
@@ -1307,6 +1345,9 @@ function saveLicenseStore() {
     }
     for (const [entitlementId, entitlement] of licenseStore.faceFilterEntitlements) {
         saveEntitlementToDb(entitlement);
+    }
+    for (const [subscriptionId, sub] of licenseStore.subscriptions) {
+        saveSubscriptionToDb(sub);
     }
 }
 

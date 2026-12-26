@@ -35,11 +35,13 @@
     <script src="../js/consent-bootstrap.js"></script>
     <link rel="stylesheet" href="../css/style.css?v=2.4.0">
     <link rel="stylesheet" href="../css/responsive.css?v=2.4.0">
-    <link rel="stylesheet" href="../css/er-studio.css?v=3.4.0">
-    <link rel="stylesheet" href="../css/er-studio-effects.css?v=3.1.0">
-    <link rel="stylesheet" href="../css/er-premium-checkout.css">
-    <link rel="stylesheet" href="../css/er-studio-enhancements.css">
-    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.9.1">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.5.0">
+    <link rel="stylesheet" href="../css/er-studio-effects.css?v=3.2.0">
+    <link rel="stylesheet" href="../css/er-premium-checkout.css?v=1.1.0">
+    <link rel="stylesheet" href="../css/er-studio-enhancements.css?v=1.1.0">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.9.2">
+    <!-- UI v2 design refresh — must stay LAST so it overrides the legacy skin -->
+    <link rel="stylesheet" href="../css/er-studio-v2.css?v=1.0.0">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
@@ -492,6 +494,16 @@
                         </span>
                         <button type="button" class="er-license-chip-btn" id="erLicenseChipBtn">View $5.99 Offer</button>
                     </div>
+
+                    <!-- Weekly Subscription CTA (recurring, separate from the one-time license) -->
+                    <div class="er-subscribe-cta-wrap">
+                        <button type="button" class="er-subscribe-cta" id="erSubscribeCta"
+                                aria-label="Subscribe for $5.99 per week">
+                            <span class="er-subscribe-cta-icon" aria-hidden="true">⭐</span>
+                            <span class="er-subscribe-cta-text">Subscribe for $5.99 per week</span>
+                        </button>
+                        <p class="er-subscribe-cta-note">Recurring weekly plan · cancel anytime</p>
+                    </div>
                     
                     <!-- Elite Quick Actions -->
                     <div class="er-quick-actions">
@@ -855,7 +867,7 @@
     <script defer src="../js/cookie-consent.js?v=2.4.0"></script>
 
     <!-- License and active Studio renderer: camera, face tracking, filters, and overlays -->
-    <script defer src="../js/er-license-premium.js?v=3.1.0"></script>
+    <script defer src="../js/er-license-premium.js?v=3.2.0"></script>
     <script defer src="../js/er-gallery.js?v=1.2.0"></script>
     <!-- STANDARD LENS RUNTIME — halloween.js owns camera/renderer + allFilterConfigs (must load before lens catalog) -->
     <script defer src="../js/halloween.js?v=3.0.0"></script>

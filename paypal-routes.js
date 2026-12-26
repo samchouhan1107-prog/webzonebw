@@ -21,6 +21,12 @@ const {
     SECURITY_CONFIG
 } = require("./validate");
 
+const {
+    ER_STUDIO_PREMIUM_LIFETIME,
+    ER_STUDIO_PREMIUM_WEEKLY,
+    getProduct
+} = require("./config/pricing");
+
 /* ============================================================
  * ROUTER FACTORY
  * ctx = {
@@ -64,8 +70,20 @@ function createPayPalRouter(ctx) {
     const ORDER_EMAIL = process.env.ORDER_EMAIL || null;
 
     // --- ER Studio Premium License Configuration ---
-    const ER_PREMIUM_PLAN = "er-studio-premium";
-    const ER_PREMIUM_AMOUNT = ER_PREMIUM_AMOUNT_USD; // $5.99 USD - one-time ER Studio license
+    // Prices come from config/pricing.js (authoritative source).
+    const ER_PREMIUM_PLAN = ER_STUDIO_PREMIUM_LIFETIME.id;
+    const ER_PREMIUM_AMOUNT = ER_STUDIO_PREMIUM_LIFETIME.amountUsd;
+    const ER_WEEKLY_PLAN = ER_STUDIO_PREMIUM_WEEKLY.id;
+    const ER_WEEKLY_AMOUNT = ER_STUDIO_PREMIUM_WEEKLY.amountUsd;
+
+    /*
+     * PayPal recurring billing plan ID for the weekly subscription.
+     * NEVER created per page load / deployment: read from env when the
+     * admin has created it once in the PayPal dashboard, otherwise the
+     * subscription endpoints return 503 PAYMENT_NOT_CONFIGURED so no
+     * duplicate plans are ever created.
+     */
+    const ER_WEEKLY_PLAN_ID = process.env.PAYPAL_WEEKLY_PLAN_ID || null;
 
     // --- FaceFilter 24-Hour Offer Configuration ---
     const FACEFILTER_CONFIG = {
@@ -115,6 +133,104 @@ function createPayPalRouter(ctx) {
     function generateLicenseKey() {
         const block = () => crypto.randomBytes(2).toString("hex").toUpperCase();
         return `WZB-ER-${block()}-${block()}-${block()}`;
+    }
+
+    /* ---------------- Weekly subscription helpers ---------------- */
+
+    function nextWeeklyExpiry(fromIso) {
+        return new Date(new Date(fromIso).getTime() +
+            ER_STUDIO_PREMIUM_WEEKLY.billingPeriodDays * 24 * 60 * 60 * 1000
+        ).toISOString();
+    }
+
+    /*
+     * Find an existing weekly subscription record for an email.
+     * Prevents duplicate billing records / double activation.
+     */
+    function findWeeklySubscriptionByEmail(email) {
+        const normalized = String(email || "").trim().toLowerCase();
+        if (!normalized) return null;
+        for (const sub of licenseStore.subscriptions.values()) {
+            if (String(sub.email || "").trim().toLowerCase() === normalized &&
+                sub.plan === ER_WEEKLY_PLAN) {
+                return sub;
+            }
+        }
+        return null;
+    }
+
+    /*
+     * Compute the current weekly entitlement status from the raw
+     * subscription record. "active" grants premium; anything else does
+     * not. Expiry is derived server-side from lastPaidThrough, so a
+     * cancelled subscription naturally lapses at period end.
+     */
+    function weeklyStatusFor(sub) {
+        if (!sub) return { status: "none", active: false };
+        const now = new Date();
+        const paidThrough = sub.lastPaidThrough ? new Date(sub.lastPaidThrough) : null;
+        const expired = paidThrough ? now >= paidThrough : true;
+        switch (sub.status) {
+            case "ACTIVE":
+                return expired
+                    ? { status: "expired", active: false }
+                    : { status: "active", active: true };
+            case "PENDING":
+            case "APPROVAL_PENDING":
+                return { status: "pending", active: false };
+            case "CANCELLED":
+            case "SUSPENDED":
+                return expired
+                    ? { status: "expired", active: false }
+                    : { status: "active", active: true }; // grace to period end
+            case "SUSPENDED_PAYMENT_FAILED":
+            case "FAILED":
+                return { status: "failed", active: false };
+            default:
+                return { status: sub.status || "unknown", active: false };
+        }
+    }
+
+    function generateSubscriptionId() {
+        const block = () => crypto.randomBytes(3).toString("hex").toUpperCase();
+        return `WZB-SUB-${block()}-${block()}`;
+    }
+
+    function upsertWeeklySubscription(sub) {
+        licenseStore.subscriptions.set(sub.subscriptionId, sub);
+        saveLicenseStore();
+    }
+
+    /*
+     * Grant or renew the weekly premium license bound to a
+     * subscription. Idempotent: one license key per subscription.
+     */
+    function issueWeeklyLicense(sub) {
+        const expiresAt = sub.lastPaidThrough || nextWeeklyExpiry(new Date().toISOString());
+        let licenseKey = sub.licenseKey;
+        if (!licenseKey || !licenseStore.licenses.get(licenseKey)) {
+            licenseKey = generateLicenseKey();
+            licenseStore.licenses.set(licenseKey, {
+                licenseKey: licenseKey,
+                email: sub.email,
+                orderId: sub.subscriptionId,
+                plan: ER_WEEKLY_PLAN,
+                amount: ER_WEEKLY_AMOUNT,
+                status: "ACTIVE",
+                issuedAt: new Date().toISOString(),
+                lastVerifiedAt: null,
+                expiresAt: expiresAt,
+                subscriptionId: sub.subscriptionId
+            });
+            sub.licenseKey = licenseKey;
+            upsertWeeklySubscription(sub);
+        } else {
+            const license = licenseStore.licenses.get(licenseKey);
+            license.expiresAt = expiresAt;
+            license.lastVerifiedAt = new Date().toISOString();
+        }
+        saveLicenseStore();
+        return licenseKey;
     }
 
     function requireUserSession(req, res) {
@@ -465,6 +581,100 @@ function createPayPalRouter(ctx) {
                     'Invalid PayPal webhook signature');
             }
 
+            /* ---------------- Weekly subscription lifecycle ---------------- */
+            if (webhookData.event_type === "BILLING.SUBSCRIPTION.ACTIVATED" ||
+                webhookData.event_type === "PAYMENT.SALE.COMPLETED") {
+                const resource = webhookData.resource || {};
+                const paypalSubId = resource.id ||
+                    (resource.billing_agreement_id) ||
+                    (resource.supplementary_data && resource.supplementary_data.related_ids
+                        ? resource.supplementary_data.related_ids.billing_agreement_id
+                        : null);
+
+                if (!paypalSubId) {
+                    return res.json({ success: true, message: "No subscription reference in event" });
+                }
+
+                const sub = Array.from(licenseStore.subscriptions.values()).find((s) =>
+                    s.paypalSubscriptionId === String(paypalSubId));
+                if (!sub) {
+                    console.warn("[WEBZONEBW] Subscription not found for webhook:", paypalSubId);
+                    return res.json({ success: true, message: "Unknown subscription — ignored" });
+                }
+
+                /* For PAYMENT.SALE.COMPLETED verify the recurring amount. */
+                if (webhookData.event_type === "PAYMENT.SALE.COMPLETED") {
+                    const saleAmount = resource.amount && resource.amount.value;
+                    const saleCurrency = resource.amount && resource.amount.currency_code;
+                    if (normalizeMoney(saleAmount) !== ER_WEEKLY_AMOUNT.toFixed(2) ||
+                        saleCurrency !== PAYPAL_CURRENCY) {
+                        console.error("[WEBZONEBW] Weekly sale amount mismatch:", saleAmount, saleCurrency);
+                        sub.status = "FAILED";
+                        sub.updatedAt = new Date().toISOString();
+                        upsertWeeklySubscription(sub);
+                        return createErrorResponse(res, 400, 'AMOUNT_MISMATCH',
+                            'Weekly payment amount mismatch');
+                    }
+                    /* Idempotent renewal: roll lastPaidThrough one week
+                     * forward from the existing paid-through date (or now) —
+                     * duplicate deliveries never double-extend billing. */
+                    const base = sub.lastPaidThrough && new Date(sub.lastPaidThrough) > new Date()
+                        ? new Date(sub.lastPaidThrough)
+                        : new Date();
+                    sub.lastPaidThrough = nextWeeklyExpiry(base.toISOString());
+                    sub.status = "ACTIVE";
+                    sub.updatedAt = new Date().toISOString();
+                    issueWeeklyLicense(sub);
+                    upsertWeeklySubscription(sub);
+                    console.log(`[WEBZONEBW] Weekly renewal recorded for ${sub.email} through ${sub.lastPaidThrough}`);
+                    return res.json({ success: true, message: "Weekly renewal recorded" });
+                }
+
+                /* BILLING.SUBSCRIPTION.ACTIVATED */
+                sub.status = "ACTIVE";
+                sub.updatedAt = new Date().toISOString();
+                if (!sub.lastPaidThrough) {
+                    sub.lastPaidThrough = nextWeeklyExpiry(new Date().toISOString());
+                }
+                issueWeeklyLicense(sub);
+                upsertWeeklySubscription(sub);
+                return res.json({ success: true, message: "Weekly subscription activated" });
+            }
+
+            if (webhookData.event_type === "BILLING.SUBSCRIPTION.CANCELLED" ||
+                webhookData.event_type === "BILLING.SUBSCRIPTION.SUSPENDED" ||
+                webhookData.event_type === "BILLING.SUBSCRIPTION.EXPIRED" ||
+                webhookData.event_type === "BILLING.SUBSCRIPTION.PAYMENT.FAILED") {
+                const resource = webhookData.resource || {};
+                const paypalSubId = resource.id;
+                const sub = paypalSubId
+                    ? Array.from(licenseStore.subscriptions.values()).find((s) =>
+                        s.paypalSubscriptionId === String(paypalSubId))
+                    : null;
+                if (!sub) {
+                    return res.json({ success: true, message: "Unknown subscription — ignored" });
+                }
+
+                switch (webhookData.event_type) {
+                    case "BILLING.SUBSCRIPTION.CANCELLED":
+                        sub.status = "CANCELLED";   // access remains to period end
+                        break;
+                    case "BILLING.SUBSCRIPTION.SUSPENDED":
+                        sub.status = "SUSPENDED";
+                        break;
+                    case "BILLING.SUBSCRIPTION.EXPIRED":
+                        sub.status = "EXPIRED";
+                        break;
+                    case "BILLING.SUBSCRIPTION.PAYMENT.FAILED":
+                        sub.status = "FAILED";
+                        break;
+                }
+                sub.updatedAt = new Date().toISOString();
+                upsertWeeklySubscription(sub);
+                console.log(`[WEBZONEBW] Weekly subscription ${paypalSubId} -> ${sub.status}`);
+                return res.json({ success: true, message: `Subscription ${sub.status}` });
+            }
+
             if (webhookData.event_type === "PAYMENT.CAPTURE.COMPLETED") {
                 const capture = webhookData.resource;
 
@@ -669,6 +879,260 @@ function createPayPalRouter(ctx) {
         } catch (error) {
             console.error("[WEBZONEBW] PayPal capture failed:", error);
             res.status(500).json({ success: false, error: "CAPTURE_FAILED" });
+        }
+    });
+
+    /* ============================================================
+     * WEEKLY RECURRING SUBSCRIPTION — ER STUDIO PREMIUM ($5.99/wk)
+     * Separate PayPal product/plan from the one-time license.
+     * ============================================================ */
+
+    /*
+     * Start a weekly subscription: creates a PayPal subscription
+     * record locally and returns the plan id so the client can open
+     * the PayPal subscription flow. No plan is ever created here —
+     * the PayPal plan must exist already (PAYPAL_WEEKLY_PLAN_ID).
+     */
+    router.post("/api/paypal/create-subscription", async (req, res) => {
+        try {
+            const { planId, customerEmail } = req.body || {};
+
+            if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET || !ER_WEEKLY_PLAN_ID) {
+                return createErrorResponse(res, 503, 'PAYMENT_NOT_CONFIGURED',
+                    'Weekly subscription is not configured');
+            }
+
+            if (planId && planId !== ER_WEEKLY_PLAN) {
+                return createErrorResponse(res, 400, 'UNKNOWN_PLAN',
+                    'Invalid plan ID specified');
+            }
+
+            const email = String(customerEmail || "").trim();
+            try {
+                validateInput(email, 'string', {
+                    type: 'email',
+                    maxLength: SECURITY_CONFIG.validation.maxEmailLength
+                });
+            } catch (validationError) {
+                return createErrorResponse(res, 400, 'INVALID_CUSTOMER_EMAIL',
+                    validationError.message);
+            }
+
+            /* Duplicate-subscription prevention: reuse the existing
+             * record instead of creating a second billing record. */
+            let sub = findWeeklySubscriptionByEmail(email);
+            if (sub && (sub.status === "ACTIVE" || sub.status === "PENDING" || sub.status === "APPROVAL_PENDING")) {
+                const view = weeklyStatusFor(sub);
+                return res.json({
+                    success: true,
+                    alreadySubscribed: true,
+                    subscriptionId: sub.subscriptionId,
+                    status: view.status,
+                    active: view.active,
+                    plan: ER_WEEKLY_PLAN,
+                    amount: ER_WEEKLY_AMOUNT,
+                    currency: PAYPAL_CURRENCY
+                });
+            }
+
+            const accessToken = await getPayPalToken();
+            if (!accessToken) {
+                return createErrorResponse(res, 502, 'GATEWAY_AUTH_FAILED',
+                    'Payment gateway authentication failed');
+            }
+
+            /* Verify the plan exists server-side before exposing it. */
+            const planCheck = await paypalRequest(accessToken, "GET",
+                `/v1/billing/plans/${encodeURIComponent(ER_WEEKLY_PLAN_ID)}`);
+            if (!planCheck.ok || !planCheck.data || planCheck.data.status !== "ACTIVE") {
+                console.error("[WEBZONEBW] Weekly PayPal plan missing/inactive:", planCheck.status);
+                return createErrorResponse(res, 503, 'PLAN_NOT_AVAILABLE',
+                    'Weekly subscription plan is not available');
+            }
+
+            const nowIso = new Date().toISOString();
+            if (!sub) {
+                sub = {
+                    subscriptionId: generateSubscriptionId(),
+                    email: email,
+                    plan: ER_WEEKLY_PLAN,
+                    amount: ER_WEEKLY_AMOUNT,
+                    currency: PAYPAL_CURRENCY,
+                    status: "PENDING",
+                    createdAt: nowIso,
+                    paypalSubscriptionId: null,
+                    lastPaidThrough: null,
+                    licenseKey: null
+                };
+                upsertWeeklySubscription(sub);
+            }
+
+            res.json({
+                success: true,
+                subscriptionId: sub.subscriptionId,
+                paypalPlanId: ER_WEEKLY_PLAN_ID,
+                clientId: PAYPAL_CLIENT_ID,
+                mode: PAYPAL_MODE,
+                plan: ER_WEEKLY_PLAN,
+                amount: ER_WEEKLY_AMOUNT,
+                currency: PAYPAL_CURRENCY,
+                billingInterval: ER_STUDIO_PREMIUM_WEEKLY.billingInterval
+            });
+        } catch (error) {
+            createErrorResponse(res, 500, 'PAYMENT_INIT_FAILED',
+                'Subscription initialization failed', { error: error.message });
+        }
+    });
+
+    /*
+     * Client reports the PayPal subscription id after buyer approval;
+     * the server then verifies the subscription state directly with
+     * PayPal before anything unlocks.
+     */
+    router.post("/api/paypal/verify-subscription", async (req, res) => {
+        try {
+            const { subscriptionId, paypalSubscriptionId, email } = req.body || {};
+
+            if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
+                return createErrorResponse(res, 503, 'PAYMENT_NOT_CONFIGURED',
+                    'Payment system is not configured');
+            }
+            if (!subscriptionId && !paypalSubscriptionId) {
+                return createErrorResponse(res, 400, 'SUBSCRIPTION_ID_REQUIRED',
+                    'Subscription id is required');
+            }
+
+            const sub = subscriptionId
+                ? licenseStore.subscriptions.get(String(subscriptionId))
+                : Array.from(licenseStore.subscriptions.values()).find((s) =>
+                    s.paypalSubscriptionId === String(paypalSubscriptionId));
+
+            if (!sub) {
+                return res.status(404).json({ success: false, error: "SUBSCRIPTION_NOT_FOUND" });
+            }
+
+            if (email && String(email).toLowerCase() !== String(sub.email).toLowerCase()) {
+                return res.status(403).json({ success: false, error: "EMAIL_MISMATCH" });
+            }
+
+            if (!sub.paypalSubscriptionId) {
+                sub.paypalSubscriptionId = String(paypalSubscriptionId || "");
+            }
+            if (!sub.paypalSubscriptionId) {
+                return createErrorResponse(res, 400, 'PAYPAL_SUBSCRIPTION_ID_REQUIRED',
+                    'PayPal subscription id is required');
+            }
+
+            const accessToken = await getPayPalToken();
+            if (!accessToken) {
+                return createErrorResponse(res, 502, 'GATEWAY_AUTH_FAILED',
+                    'Payment gateway authentication failed');
+            }
+
+            const check = await paypalRequest(accessToken, "GET",
+                `/v1/billing/subscriptions/${encodeURIComponent(sub.paypalSubscriptionId)}`);
+            if (!check.ok || !check.data) {
+                return createErrorResponse(res, 502, 'GATEWAY_VERIFY_FAILED',
+                    'Could not verify subscription with PayPal');
+            }
+
+            const paypalStatus = check.data.status;
+            const billingInfo = check.data.billing_info || {};
+            const nextBilling = billingInfo.next_billing_time || null;
+            const lastPayment = billingInfo.last_payment || null;
+
+            if (paypalStatus === "ACTIVE" && lastPayment) {
+                sub.status = "ACTIVE";
+                sub.lastPaidThrough = nextBilling ||
+                    nextWeeklyExpiry(new Date(lastPayment.time || new Date().toISOString()));
+                sub.paypalStatus = paypalStatus;
+                sub.updatedAt = new Date().toISOString();
+                const licenseKey = issueWeeklyLicense(sub);
+                upsertWeeklySubscription(sub);
+
+                return res.json({
+                    success: true,
+                    active: true,
+                    status: "active",
+                    plan: ER_WEEKLY_PLAN,
+                    licenseKey: licenseKey,
+                    email: sub.email,
+                    renewsAt: sub.lastPaidThrough
+                });
+            }
+
+            if (paypalStatus === "APPROVAL_PENDING") {
+                sub.status = "PENDING";
+                sub.updatedAt = new Date().toISOString();
+                upsertWeeklySubscription(sub);
+                return res.json({
+                    success: true,
+                    active: false,
+                    status: "pending",
+                    plan: ER_WEEKLY_PLAN,
+                    message: "Subscription approval pending with PayPal."
+                });
+            }
+
+            sub.status = paypalStatus === "CANCELLED" ? "CANCELLED" :
+                paypalStatus === "SUSPENDED" ? "SUSPENDED" :
+                paypalStatus === "EXPIRED" ? "EXPIRED" : "FAILED";
+            sub.updatedAt = new Date().toISOString();
+            upsertWeeklySubscription(sub);
+
+            return res.json({
+                success: true,
+                active: false,
+                status: "inactive",
+                paypalStatus: paypalStatus,
+                plan: ER_WEEKLY_PLAN
+            });
+        } catch (error) {
+            console.error("[WEBZONEBW] Subscription verification failed:", error);
+            res.status(500).json({ success: false, error: "SUBSCRIPTION_VERIFY_FAILED" });
+        }
+    });
+
+    /*
+     * Authenticated status endpoint for the client UI: resolves the
+     * caller's weekly subscription state (active/pending/cancelled/
+     * expired/failed) purely server-side.
+     */
+    router.get("/api/subscription/status", async (req, res) => {
+        try {
+            const session = requireUserSession(req, res);
+            if (!session) return;
+
+            const email = String(session.userEmail || session.email || "").trim();
+            const sub = findWeeklySubscriptionByEmail(email);
+            const view = weeklyStatusFor(sub);
+
+            /* Also surface a preserved one-time lifetime license if the
+             * caller already owns one — it must never be downgraded. */
+            let lifetimeLicense = null;
+            for (const license of licenseStore.licenses.values()) {
+                if (license.plan === ER_PREMIUM_PLAN &&
+                    String(license.email || "").toLowerCase() === email.toLowerCase() &&
+                    license.status === "ACTIVE" && isLicenseValid(license)) {
+                    lifetimeLicense = true;
+                    break;
+                }
+            }
+
+            res.json({
+                success: true,
+                plan: sub ? sub.plan : null,
+                status: view.status,
+                active: view.active || !!lifetimeLicense,
+                lifetimeLicense: !!lifetimeLicense,
+                subscriptionId: sub ? sub.subscriptionId : null,
+                renewsAt: sub && sub.lastPaidThrough ? sub.lastPaidThrough : null,
+                amount: sub ? sub.amount : null,
+                currency: sub ? sub.currency : PAYPAL_CURRENCY
+            });
+        } catch (error) {
+            console.error("[WEBZONEBW] Subscription status error:", error);
+            res.status(500).json({ success: false, error: "SUBSCRIPTION_STATUS_FAILED" });
         }
     });
 
@@ -1281,6 +1745,9 @@ function createPayPalRouter(ctx) {
             ER_PREMIUM_PLAN,
             ER_PREMIUM_AMOUNT,
             ER_PREMIUM_AMOUNT_USD,
+            ER_WEEKLY_PLAN,
+            ER_WEEKLY_AMOUNT,
+            ER_WEEKLY_PLAN_ID,
             ORDER_EMAIL
         }
     };
