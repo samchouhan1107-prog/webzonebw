@@ -513,7 +513,7 @@ body.er-studio-body {
 
 .er-studio-body .camera-viewport-frame {
     width: 100%;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 4;
     min-height: 0;
     overflow: hidden;
 }
@@ -606,7 +606,7 @@ body.er-studio-body {
     }
 
     .er-studio-body .camera-viewport-frame {
-        aspect-ratio: 4 / 3;
+        aspect-ratio: 3 / 4;
         max-height: 62svh;
     }
 
@@ -640,9 +640,9 @@ body.er-studio-body {
     }
 
     .er-studio-body .camera-viewport-frame {
-        aspect-ratio: 4 / 5;
+        aspect-ratio: 3 / 4;
         max-height: 58svh;
-        border-radius: 12px;
+        border-radius: 14px;
     }
 
     .er-studio-body .effects-card-grid {
@@ -1734,10 +1734,13 @@ body.er-studio-body {
 .er-studio-body .camera-viewport-frame {
     width: 100%;
     min-height: 0;
-    aspect-ratio: 4 / 3;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    background: #050403;
+    aspect-ratio: 3 / 4;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    background: #030712;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4), inset 0 0 32px rgba(255, 107, 26, 0.08);
+    position: relative;
+    overflow: hidden;
 }
 
 .er-studio-body .er-action-controls {
@@ -2052,8 +2055,8 @@ body.er-studio-body {
     }
 
     .er-studio-body .camera-viewport-frame {
-        aspect-ratio: 4 / 5;
-        border-radius: 10px;
+        aspect-ratio: 3 / 4;
+        border-radius: 14px;
     }
 
     .er-studio-body .cam-corner-btn {
@@ -2262,10 +2265,13 @@ body.er-studio-body {
 .er-studio-body .camera-viewport-frame {
     width: 100%;
     min-height: 0;
-    aspect-ratio: 4 / 3;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    background: #050403;
+    aspect-ratio: 3 / 4;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    background: #030712;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4), inset 0 0 32px rgba(255, 107, 26, 0.08);
+    position: relative;
+    overflow: hidden;
 }
 
 .er-studio-body .er-action-controls {
@@ -2580,8 +2586,8 @@ body.er-studio-body {
     }
 
     .er-studio-body .camera-viewport-frame {
-        aspect-ratio: 4 / 5;
-        border-radius: 10px;
+        aspect-ratio: 3 / 4;
+        border-radius: 14px;
     }
 
     .er-studio-body .cam-corner-btn {
@@ -2854,12 +2860,12 @@ body.er-studio-body {
 
 .studio-viewport-card {
     position: relative;
-    background: #090d16;
+    background: #030712;
     border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 107, 26, 0.15);
     overflow: hidden;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 4;
     min-height: 440px;
 }
 
@@ -4299,10 +4305,13 @@ body.er-studio-body {
 .er-studio-body .camera-viewport-frame {
     width: 100%;
     min-height: 0;
-    aspect-ratio: 4 / 3;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    background: #050403;
+    aspect-ratio: 3 / 4;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    background: #030712;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4), inset 0 0 32px rgba(255, 107, 26, 0.08);
+    position: relative;
+    overflow: hidden;
 }
 
 .er-studio-body .er-action-controls {
@@ -4625,8 +4634,8 @@ body.er-studio-body {
     }
 
     .er-studio-body .camera-viewport-frame {
-        aspect-ratio: 4 / 5;
-        border-radius: 10px;
+        aspect-ratio: 3 / 4;
+        border-radius: 14px;
     }
 
     .er-studio-body .cam-corner-btn {
@@ -5259,9 +5268,26 @@ body.er-studio-body {
 .er-studio-body .camera-viewport-frame {
     position: relative;
     overflow: hidden;
-    background: #050403;
+    background: #030712;
+    aspect-ratio: 3 / 4;
     /* PWA safe-area support for notches / home indicators */
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Immersive camera layout — portrait orientation for face framing */
+.er-studio-body .er-camera-layout-immersive .camera-layout-portrait {
+    border: 3px solid rgba(255, 107, 26, 0.2);
+    border-radius: 20px;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5), inset 0 0 48px rgba(255, 107, 26, 0.1);
+}
+
+/* Video and canvas fill the portrait viewport */
+.er-studio-body .camera-layout-portrait #cameraVideo,
+.er-studio-body .camera-layout-portrait #cameraCanvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
 }
 
 .er-studio-body .camera-video {

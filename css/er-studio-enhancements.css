@@ -131,6 +131,9 @@
 .er-camera-card {
     padding: clamp(12px, 2vw, 16px);
     border-radius: clamp(12px, 2vw, 16px);
+    background: rgba(3, 7, 18, 0.6);
+    border: 1px solid rgba(255, 107, 26, 0.15);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), inset 0 0 24px rgba(255, 107, 26, 0.06);
 }
 
 /* Improved panel spacing */
