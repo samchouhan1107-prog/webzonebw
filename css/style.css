@@ -7678,15 +7678,6 @@ body.light-mode .cam-floating-badge {
     margin-bottom: 28px;
 }
 
-.section-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
 .section-title {
     font-size: 19px;
     font-weight: 800;
@@ -11387,15 +11378,6 @@ select:focus-visible {
             margin-bottom: 30px;
         }
 
-        .section-header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
         .section-title {
             margin: 0;
             font-size: 20px;
@@ -12903,29 +12885,6 @@ select:focus-visible {
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.3);
     color: #ef4444;
-}
-
-.btn-primary {
-    background: var(--primary-color);
-    color: #fff;
-    border: none;
-    padding: 12px 24px;
-    border-radius: 8px;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.btn-primary:hover {
-    background: var(--primary-hover);
-}
-
-.btn-primary:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
 }
 
 /* ============================================================
