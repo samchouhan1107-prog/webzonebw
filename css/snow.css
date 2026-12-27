@@ -69,7 +69,11 @@
     pointer-events: none;
     opacity: 0;
     animation: webzone-snow-fall linear infinite;
-    will-change: transform, opacity;
+    /* will-change limited to transform only: opacity is animated by @keyframes
+       and does not need a compositor layer. Keeping will-change to transform
+       alone avoids over-promoting every flake to its own GPU layer, which
+       causes sluggishness in Edge with 30+ flakes. */
+    will-change: transform;
 }
 
 /* ============================================================
@@ -92,11 +96,10 @@
     opacity: 0;
 }
 
-/* Recognisable snowflake glyphs (❄️) — dominant particle type (~85–90%) */
+/* Recognisable snowflake glyphs (❄️) and ice glyphs (🧊 for glow) — dominant particle type (~85–90%) */
 .webzone-snow-glyph {
     font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
     color: var(--webzone-snow-color);
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
     user-select: none;
     display: flex;
     align-items: center;
@@ -113,10 +116,7 @@
 .webzone-snow-flake.glow {
     color: var(--webzone-snow-glow-color);
     background: var(--webzone-snow-glow-color);
-    box-shadow:
-        0 0 8px var(--webzone-snow-glow-color),
-        0 0 14px rgba(189, 235, 255, 0.4),
-        0 0 20px rgba(189, 235, 255, 0.22);
+    box-shadow: 0 0 10px var(--webzone-snow-glow-color);
 }
 
 /* ============================================================

@@ -126,7 +126,7 @@
         if (glow) el.classList.add("glow");
 
         if (glyph) {
-            el.textContent = "\u2744\uFE0F";
+            el.textContent = glow ? "\uD83E\uDDCA" : "\u2744\uFE0F";
             el.style.fontSize = size + "px";
             el.style.lineHeight = "1";
         } else {
