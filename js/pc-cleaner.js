@@ -1,27 +1,40 @@
 /* ============================================================
    WEBZONEBW PC CLEANER — FRONTEND LOGIC
-   Platform detection, API integration, UI rendering
+   Integrated into shared WebZoneBW architecture.
+   Inherits global session auth, theme, sidebar, responsive layout.
+   Platform modes: Windows (local agent), Android (web cleaner or native agent),
+   iOS (web cleaner only), unknown (web cleaner only).
    ============================================================ */
 
 "use strict";
 
 const PC_CLEANER_API_BASE = "/api/pc-cleaner";
 
+// Connection health / reconnection configuration
+const PC_CLEANER_HEALTH_INTERVAL_MS = 30000;   // 30s health poll
+const PC_CLEANER_CONNECT_TIMEOUT_MS = 8000;    // 8s connect timeout
+const PC_CLEANER_RECONNECT_MAX_ATTEMPTS = 5;
+
 // State
 const state = {
     platform: null,          // 'windows' | 'android' | 'ios' | 'unknown'
     agentConnected: false,
     agentUrl: null,
+    agentType: null,         // 'windows-local' | 'android-native' | 'none'
     scanId: null,
     scanResult: null,
     cleanupResult: null,
     mode: 'dashboard',       // dashboard | scan | cleanup | duplicates | history | settings
-    isCleanerMode: false,    // true = web cleaner (mobile), false = full PC cleaner (Windows)
+    isCleanerMode: false,    // true = web cleaner (mobile/browser only), false = full PC cleaner
     theme: 'dark',
     cancelRequested: false,
     csrfToken: null,         // CSRF double-submit token
     abortController: null,   // For genuine cancellation
     activeOperationId: null,
+    healthTimer: null,
+    reconnectAttempts: 0,
+    lastHealthCheck: null,
+    healthStatus: 'checking', // checking | connected | disconnected | error
 };
 
 // DOM elements
@@ -35,7 +48,6 @@ const els = {
     pageTitle: document.getElementById('pcPageTitle'),
     pageSubtitle: document.getElementById('pcPageSubtitle'),
     navItems: document.querySelectorAll('.pc-nav-item'),
-    themeToggle: document.querySelector('.pc-theme-toggle'),
     confirmOverlay: document.getElementById('pcConfirmOverlay'),
     confirmTitle: document.getElementById('pcConfirmTitle'),
     confirmMessage: document.getElementById('pcConfirmMessage'),
@@ -60,16 +72,28 @@ const els = {
 // ---------------------------------------------------------------------------
 async function init() {
     try {
-        detectTheme();
-        setupThemeToggle();
+        // Theme + sidebar are owned by the global WebZoneBW script (js/script.js)
+        // which is loaded before this file. No local duplicates are created.
         setupNavigation();
         setupModals();
 
         // Detect platform
         await detectPlatform();
 
-        // Fetch status from API
-        await fetchStatus();
+        // Ensure a WebZoneBW session exists for PC Cleaner API auth
+        await ensureSession();
+
+        // Fetch agent status from API (with timeout + retry).
+        // Non-fatal: the dashboard still renders in disconnected/web-cleaner mode.
+        try {
+            await fetchStatusWithRetry();
+        } catch (statusErr) {
+            console.warn('[PC Cleaner] Agent status unavailable:', statusErr.message);
+            showAlert('Cannot reach the PC Cleaner service. Showing offline mode. Retrying automatically.', 'warn');
+        }
+
+        // Start periodic health check
+        startHealthCheck();
 
         // Render initial view
         render();
@@ -85,6 +109,46 @@ async function init() {
 }
 
 // ---------------------------------------------------------------------------
+// Session / authentication (inherits WebZoneBW global session cookie)
+// ---------------------------------------------------------------------------
+async function ensureSession() {
+    try {
+        const res = await fetchWithTimeout('/api/session', {
+            method: 'GET',
+            credentials: 'same-origin'  // forward session_id cookie
+        }, PC_CLEANER_CONNECT_TIMEOUT_MS);
+        if (res.ok) {
+            const data = await res.json();
+            if (data.success && data.sessionId) {
+                // Session valid — CSRF token will be fetched via /status
+                return;
+            }
+        }
+        // No valid session — attempt to create one via login endpoint
+        await createAnonymousSession();
+    } catch (err) {
+        console.warn('[PC Cleaner] Session check failed:', err.message);
+        // Non-fatal; /status will return 401 and we handle it gracefully
+    }
+}
+
+async function createAnonymousSession() {
+    try {
+        const res = await fetchWithTimeout('/api/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'pc-cleaner@webzonebw.local' })
+        }, PC_CLEANER_CONNECT_TIMEOUT_MS);
+        if (!res.ok) {
+            console.warn('[PC Cleaner] Anonymous login not available:', res.status);
+        }
+    } catch (err) {
+        console.warn('[PC Cleaner] Anonymous login failed:', err.message);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Platform detection
 // ---------------------------------------------------------------------------
 async function detectPlatform() {
@@ -92,7 +156,6 @@ async function detectPlatform() {
     let platform = 'unknown';
     let isMobile = false;
 
-    // Capability-based detection
     if (ua.includes('Windows')) {
         platform = 'windows';
     } else if (ua.includes('Android')) {
@@ -116,13 +179,13 @@ async function detectPlatform() {
 function updatePlatformBadge(platform, connected) {
     const dot = els.platformBadge;
     const text = els.platformText;
-    const labels = {
+    const connectedText = {
         windows: connected ? 'Windows — Agent Connected' : 'Windows — Agent Not Connected',
-        android: 'Android — Web Cleaner Mode',
+        android: connected ? 'Android — Agent Connected' : 'Android — Web Cleaner Mode',
         ios: 'iOS/iPadOS — Web Cleaner Mode',
         unknown: 'Unknown Platform — Limited Functionality'
     };
-    text.textContent = labels[platform] || labels.unknown;
+    text.textContent = connectedText[platform] || connectedText.unknown;
     dot.className = 'pc-badge-dot ' + (connected ? 'connected' : 'disconnected');
 }
 
@@ -137,9 +200,17 @@ function updatePlatformAlert(platform, connected) {
     } else if (platform === 'windows' && !connected) {
         alert.className = 'pc-alert pc-alert-warn';
         msg.textContent = 'Windows detected but local agent is not running. Install the WebZoneBW PC Cleaner Agent for full system cleanup. Web storage cleaner is still available.';
-    } else if (platform === 'android' || platform === 'ios') {
+    } else if (platform === 'android') {
+        if (connected && state.agentType === 'android-native') {
+            alert.className = 'pc-alert pc-alert-success';
+            msg.textContent = 'Android Cleaner mode — native agent connected. OS-level cleanup available.';
+        } else {
+            alert.className = 'pc-alert pc-alert-info';
+            msg.textContent = 'Android Web Cleaner mode — can clear WebZoneBW site storage, cache, and service workers. Cannot access OS-level files (browser sandbox). Install the WebZoneBW Android Agent for OS-level cleanup.';
+        }
+    } else if (platform === 'ios') {
         alert.className = 'pc-alert pc-alert-info';
-        msg.textContent = 'Mobile Web Cleaner mode — can clear WebZoneBW site storage, cache, and service workers. Cannot access OS-level files (browser sandbox).';
+        msg.textContent = 'iOS/iPadOS — Web Cleaner mode — can clear WebZoneBW site storage, cache, and service workers. Cannot access OS-level files (browser sandbox).';
     } else {
         alert.className = 'pc-alert pc-alert-warn';
         msg.textContent = 'Platform not recognized. Web storage cleaner may be available.';
@@ -147,26 +218,49 @@ function updatePlatformAlert(platform, connected) {
 }
 
 // ---------------------------------------------------------------------------
-// API helpers
+// API helpers (with timeout, credentials, CSRF, abort)
 // ---------------------------------------------------------------------------
+function fetchWithTimeout(url, options = {}, timeoutMs = PC_CLEANER_CONNECT_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const config = {
+        ...options,
+        signal: controller.signal,
+        credentials: 'same-origin'
+    };
+    // Ensure CSRF header for mutating requests
+    if (config.method === 'POST' && state.csrfToken) {
+        config.headers = config.headers || {};
+        config.headers['X-PC-CLEANER-CSRF'] = state.csrfToken;
+    }
+    if (config.body && typeof config.body === 'object') {
+        config.body = JSON.stringify(config.body);
+    }
+    return fetch(url, config).then(res => {
+        clearTimeout(timeoutId);
+        return res;
+    }).catch(err => {
+        clearTimeout(timeoutId);
+        throw err;
+    });
+}
+
 async function apiFetch(path, options = {}) {
     const url = PC_CLEANER_API_BASE + path;
     const config = {
         headers: { 'Content-Type': 'application/json' },
         ...options
     };
-    // Add CSRF token for mutating requests
     if (config.method === 'POST' && state.csrfToken) {
         config.headers['X-PC-CLEANER-CSRF'] = state.csrfToken;
     }
-    // Support AbortController for cancellation
     if (state.abortController) {
         config.signal = state.abortController.signal;
     }
     if (config.body && typeof config.body === 'object') {
         config.body = JSON.stringify(config.body);
     }
-    const res = await fetch(url, config);
+    const res = await fetchWithTimeout(url, config, PC_CLEANER_CONNECT_TIMEOUT_MS);
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${res.status}`);
@@ -174,18 +268,79 @@ async function apiFetch(path, options = {}) {
     return res.json();
 }
 
+// ---------------------------------------------------------------------------
+// Health check & reconnection
+// ---------------------------------------------------------------------------
 async function fetchStatus() {
     try {
         const data = await apiFetch('/status');
-        state.agentConnected = data.platform === 'windows';
-        state.agentUrl = data.agentUrl;
         state.csrfToken = data.csrfToken || null;
+        window.pcCsrfToken = state.csrfToken;  // exposed for pc-cleaner-devices.js
+        state.agentUrl = data.agentUrl || null;
+
+        // Server performs a real agent health probe; trust its result.
+        // Never claim OS-level cleaning without a confirmed agent connection.
+        state.agentConnected = data.agentConnected === true;
+        if (state.agentConnected) {
+            state.agentType = data.agentType || (data.platform === 'windows' ? 'windows-local' : null);
+        } else {
+            state.agentType = 'none';
+        }
+
+        state.healthStatus = state.agentConnected ? 'connected' : 'disconnected';
+        state.lastHealthCheck = new Date().toISOString();
+        state.reconnectAttempts = 0;
+
         updatePlatformBadge(state.platform, state.agentConnected);
         updatePlatformAlert(state.platform, state.agentConnected);
+        return data;
     } catch (err) {
-        console.error('[PC Cleaner] Status fetch failed:', err);
+        state.healthStatus = 'error';
+        state.agentConnected = false;
+        state.agentType = 'none';
+        state.lastHealthCheck = new Date().toISOString();
         updatePlatformBadge(state.platform, false);
         updatePlatformAlert(state.platform, false);
+        throw err;
+    }
+}
+
+async function fetchStatusWithRetry() {
+    let lastErr;
+    for (let i = 0; i < PC_CLEANER_RECONNECT_MAX_ATTEMPTS; i++) {
+        try {
+            return await fetchStatus();
+        } catch (err) {
+            lastErr = err;
+            state.reconnectAttempts = i + 1;
+            await sleep(1000 * (i + 1)); // backoff
+        }
+    }
+    throw lastErr;
+}
+
+function startHealthCheck() {
+    if (state.healthTimer) {
+        clearInterval(state.healthTimer);
+    }
+    state.healthTimer = setInterval(async () => {
+        try {
+            await fetchStatus();
+        } catch (err) {
+            // Health check failed — will retry on next interval
+            state.healthStatus = 'error';
+            state.agentConnected = false;
+            state.agentType = 'none';
+            state.lastHealthCheck = new Date().toISOString();
+            updatePlatformBadge(state.platform, false);
+            updatePlatformAlert(state.platform, false);
+        }
+    }, PC_CLEANER_HEALTH_INTERVAL_MS);
+
+function stopHealthCheck() {
+    if (state.healthTimer) {
+        clearInterval(state.healthTimer);
+        state.healthTimer = null;
     }
 }
 
@@ -205,7 +360,6 @@ function cancelCurrentOperation() {
 // Scan
 // ---------------------------------------------------------------------------
 async function runScan(scanType = 'quick') {
-    // Cancel any existing operation first
     cancelCurrentOperation();
 
     state.cancelRequested = false;
@@ -222,6 +376,7 @@ async function runScan(scanType = 'quick') {
         });
 
         state.scanId = data.scanId;
+        state.csrfToken = data.csrfToken || state.csrfToken;
         state.scanResult = data;
 
         setProgress(100, 'Scan complete', `Found ${data.filesFound || 0} items, ${formatBytes(data.spaceRecoverableBytes || 0)} recoverable.`);
@@ -329,7 +484,6 @@ async function requestCleanup(operationType, targetPaths = []) {
 }
 
 async function runCleanup(operationType, targetPaths = []) {
-    // Cancel any existing operation first
     cancelCurrentOperation();
 
     state.cancelRequested = false;
@@ -354,6 +508,7 @@ async function runCleanup(operationType, targetPaths = []) {
         });
 
         state.cleanupResult = data;
+        state.csrfToken = data.csrfToken || state.csrfToken;
         setProgress(100, 'Cleanup complete', `Deleted ${data.filesDeleted || 0} files, freed ${formatBytes(data.spaceFreedBytes || 0)}.`);
         await sleep(500);
         showProgress(false);
@@ -392,7 +547,7 @@ function renderCleanupResult(data) {
 }
 
 // ---------------------------------------------------------------------------
-// Web Cleaner (mobile) — browser storage (selective, PWA-safe)
+// Web Cleaner (mobile/browser) — browser storage (selective, PWA-safe)
 // ---------------------------------------------------------------------------
 async function runWebCleaner() {
     cancelCurrentOperation();
@@ -507,8 +662,6 @@ async function runWebCleaner() {
     }
 
     // Do NOT unregister service workers — preserves PWA offline functionality
-    // Service workers are managed by the browser and should not be removed by a storage cleaner
-
     setProgress(100, 'Web cleaner complete', `Cleared ${siteStorage.count} WebZoneBW items (~${formatBytes(siteStorage.bytes)}).`);
     await sleep(500);
     showProgress(false);
@@ -650,12 +803,14 @@ function selectGroupDuplicates(groupIdx) {
     const group = groups[groupIdx];
     if (!group) return;
     group.filePaths.forEach((_, pi) => {
+        // Never auto-select index 0 — it is the retained copy that must be preserved.
+        if (pi === 0) return;
         selectedDuplicates.add(`${groupIdx}-${pi}`);
     });
     document.querySelectorAll('.pc-duplicate-path').forEach(el => {
         const g = el.getAttribute('data-idx');
         const p = el.getAttribute('data-pi');
-        if (g == groupIdx) el.classList.add('selected');
+        if (g == groupIdx && p != '0') el.classList.add('selected');
     });
     updateDupSelectionUI();
 }
@@ -687,12 +842,31 @@ async function deleteSelectedDuplicates() {
     if (selectedDuplicates.size === 0) return;
 
     const groups = state.scanResult?.categories?.duplicateGroups || [];
+
+    // Enforce duplicate retention: never allow deletion of the last remaining
+    // copy of any duplicate group. Keep the first (lowest-index) path of each
+    // group as the retained copy.
     const paths = [];
+    const retainedPaths = new Set();
     selectedDuplicates.forEach(key => {
         const [idx, pi] = key.split('-').map(Number);
         const group = groups[idx];
-        if (group) paths.push(group.filePaths[pi]);
+        if (!group) return;
+        const groupPaths = group.filePaths || [];
+        if (groupPaths.length <= 1) return; // nothing safe to delete
+        const firstPath = groupPaths[0];
+        // The retained copy is always index 0 of each group; never select it.
+        if (pi === 0) {
+            retainedPaths.add(firstPath);
+            return;
+        }
+        paths.push(groupPaths[pi]);
     });
+
+    if (paths.length === 0 && retainedPaths.size > 0) {
+        showError('At least one copy of each duplicate group must be retained. Selection would have removed the last copy.');
+        return;
+    }
 
     showConfirm('Delete Duplicates', `Delete ${paths.length} selected duplicate file(s)? This cannot be undone. At least one copy of each duplicate group will be preserved.`, async () => {
         await runCleanup('duplicates', paths);
@@ -720,7 +894,7 @@ function renderHistory(scans, cleanups) {
     if (!scans || scans.length === 0) {
         html += '<p style="color:var(--text-muted); font-size:0.88rem;">No scans yet.</p>';
     } else {
-        html += '<table class="pc-table"><thead><tr><th>Scan ID</th><th>Type</th><th>Platform</th><th>Status</th><th>Files</th><th>Space</th><th>Date</th></tr></thead><tbody>';
+        html += '<div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>Scan ID</th><th>Type</th><th>Platform</th><th>Status</th><th>Files</th><th>Space</th><th>Date</th></tr></thead><tbody>';
         scans.forEach(s => {
             html += `<tr>
                 <td>${escapeHtml(s.scanId)}</td>
@@ -732,7 +906,7 @@ function renderHistory(scans, cleanups) {
                 <td>${formatDate(s.startedAt)}</td>
             </tr>`;
         });
-        html += '</tbody></table>';
+        html += '</tbody></table></div>';
     }
     html += '</div>';
 
@@ -740,7 +914,7 @@ function renderHistory(scans, cleanups) {
     if (!cleanups || cleanups.length === 0) {
         html += '<p style="color:var(--text-muted); font-size:0.88rem;">No cleanups yet.</p>';
     } else {
-        html += '<table class="pc-table"><thead><tr><th>Cleanup ID</th><th>Operation</th><th>Status</th><th>Deleted</th><th>Freed</th><th>Date</th></tr></thead><tbody>';
+        html += '<div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>Cleanup ID</th><th>Operation</th><th>Status</th><th>Deleted</th><th>Freed</th><th>Date</th></tr></thead><tbody>';
         cleanups.forEach(c => {
             html += `<tr>
                 <td>${escapeHtml(c.cleanupId)}</td>
@@ -751,7 +925,7 @@ function renderHistory(scans, cleanups) {
                 <td>${formatDate(c.startedAt)}</td>
             </tr>`;
         });
-        html += '</tbody></table>';
+        html += '</tbody></table></div>';
     }
     html += '</div>';
 
@@ -766,16 +940,20 @@ function renderSettings() {
         <div class="pc-card">
             <div class="pc-card-header">
                 <span class="pc-card-icon">&#128273;</span>
-                <div><h3 class="pc-card-title">Agent Settings</h3><p class="pc-card-subtitle">Local Windows companion agent configuration</p></div>
+                <div><h3 class="pc-card-title">Agent Settings</h3><p class="pc-card-subtitle">Local companion agent configuration</p></div>
             </div>
             <div style="font-size:0.88rem; line-height:1.6;">
                 <p><strong>Agent URL:</strong> <code id="pcAgentUrl">${escapeHtml(state.agentUrl || 'Not configured')}</code></p>
                 <p><strong>Agent Connected:</strong> <span style="color:${state.agentConnected ? '#22c55e' : '#ef4444'}">${state.agentConnected ? 'Yes' : 'No'}</span></p>
+                <p><strong>Agent Type:</strong> ${escapeHtml(state.agentType || 'none')}</p>
+                <p><strong>Health:</strong> <span style="color:${state.healthStatus === 'connected' ? '#22c55e' : state.healthStatus === 'error' ? '#ef4444' : '#f59e0b'}">${state.healthStatus}</span></p>
                 <p><strong>Platform:</strong> ${escapeHtml(state.platform)}</p>
                 <p><strong>Mode:</strong> ${state.isCleanerMode ? 'Web Cleaner (mobile/browser only)' : 'PC Cleaner (full system)'}</p>
+                <p><strong>Last Health Check:</strong> ${state.lastHealthCheck || '—'}</p>
             </div>
             <div style="margin-top:16px;">
                 <button class="pc-btn pc-btn-outline pc-btn-sm" onclick="fetchStatus()">Refresh Status</button>
+                <button class="pc-btn pc-btn-outline pc-btn-sm" onclick="startHealthCheck()">Restart Health Monitor</button>
             </div>
         </div>
         <div class="pc-card">
@@ -797,6 +975,23 @@ function renderSettings() {
                 </div>
             </div>
         </div>
+        ${state.platform === 'android' ? `
+        <div class="pc-card">
+            <div class="pc-card-header">
+                <span class="pc-card-icon">&#128247;</span>
+                <div><h3 class="pc-card-title">Android Agent</h3><p class="pc-card-subtitle">OS-level cleanup for Android (native agent required)</p></div>
+            </div>
+            <div style="font-size:0.88rem; line-height:1.6;">
+                <p><strong>Status:</strong> ${state.agentConnected && state.agentType === 'android-native' ? 'Connected' : 'Not connected'}</p>
+                <div class="pc-mode-notice warn">
+                    <strong>Important:</strong> Web Cleaner mode on Android can only clear browser/site storage.
+                    OS-level Android cleaning (app caches, system temp, downloads) requires a properly installed
+                    WebZoneBW Android Agent with accessibility/storage permissions. This web tool does NOT perform
+                    OS-level cleaning unless the native agent is connected.
+                </div>
+            </div>
+        </div>
+        ` : ''}
     `;
 }
 
@@ -818,6 +1013,11 @@ function render() {
 
     if (state.mode === 'history') loadHistory();
 
+    // Mobile device management panel loads on every view (non-blocking).
+    if (window.loadDevices) {
+        window.loadDevices().catch(() => {});
+    }
+
     // Update nav active state
     els.navItems.forEach(item => {
         item.classList.toggle('active', item.getAttribute('data-mode') === state.mode);
@@ -825,7 +1025,7 @@ function render() {
 }
 
 function renderDashboard() {
-    const connected = state.agentConnected && state.platform === 'windows';
+    const connected = state.agentConnected && (state.platform === 'windows' || state.agentType === 'android-native');
     const isMobile = state.isCleanerMode;
 
     return `
@@ -850,7 +1050,7 @@ function renderDashboard() {
 
         <div class="pc-mode-notice ${connected ? 'ok' : 'warn'}">
             ${connected
-                ? 'Windows PC Cleaner is ready. Run a scan to see cleanable files.'
+                ? 'PC Cleaner is ready. Run a scan to see cleanable files.'
                 : state.platform === 'windows'
                     ? 'Local agent not connected. Install pc-cleaner-agent.py for full system cleanup.'
                     : 'Web Cleaner mode — browser/site storage cleanup only.'}
@@ -1104,23 +1304,8 @@ function showAlert(message, type = 'info') {
     setTimeout(() => { alert.style.display = 'none'; }, 8000);
 }
 
-// ---------------------------------------------------------------------------
-// Theme
-// ---------------------------------------------------------------------------
-function detectTheme() {
-    const saved = localStorage.getItem('pc-cleaner-theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    state.theme = saved || (prefersDark ? 'dark' : 'light');
-    document.body.classList.toggle('light-mode', state.theme === 'light');
-}
-
-function setupThemeToggle() {
-    els.themeToggle.addEventListener('click', () => {
-        state.theme = state.theme === 'dark' ? 'light' : 'dark';
-        document.body.classList.toggle('light-mode', state.theme === 'light');
-        localStorage.setItem('pc-cleaner-theme', state.theme);
-    });
-}
+// (Mobile sidebar drawer and theme toggle are handled by the global
+// js/script.js shared WebZoneBW sidebar — no local duplicates here.)
 
 // ---------------------------------------------------------------------------
 // Utilities
@@ -1153,13 +1338,16 @@ function sleep(ms) {
 window.runScan = runScan;
 window.runWebCleaner = runWebCleaner;
 window.findDuplicates = findDuplicates;
-requestCleanup = requestCleanup; // global for HTML inline
+window.requestCleanup = requestCleanup;
 window.toggleDuplicate = toggleDuplicate;
 window.selectGroupDuplicates = selectGroupDuplicates;
 window.deselectGroupDuplicates = deselectGroupDuplicates;
 window.deleteSelectedDuplicates = deleteSelectedDuplicates;
 window.switchMode = switchMode;
 window.loadHistory = loadHistory;
+window.fetchStatus = fetchStatus;
+window.startHealthCheck = startHealthCheck;
+window.stopHealthCheck = stopHealthCheck;
 
 // Start
 if (document.readyState === 'loading') {

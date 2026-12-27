@@ -607,9 +607,14 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                 if _check_cancelled():
                     results["status"] = "cancelled"
                     break
-                # Always retain the first copy (sorted by path for determinism)
+                # Always retain the first copy (sorted by path for determinism).
+                # Defense-in-depth: never delete the last remaining copy of a group.
                 paths.sort()
+                if len(paths) <= 1:
+                    # Only one copy exists — nothing safe to delete.
+                    continue
                 paths_to_delete = paths[1:]  # Keep at least one copy
+                retained_copy = paths[0]
                 for fpath in paths_to_delete:
                     if _check_cancelled():
                         results["status"] = "cancelled"
@@ -624,6 +629,12 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                         deleted += 1
                     except OSError as e:
                         errors.append(str(e))
+                # Post-condition verification: retained copy must still exist
+                try:
+                    if not os.path.exists(retained_copy):
+                        errors.append(f"Integrity: retained copy missing after duplicate cleanup: {retained_copy}")
+                except OSError:
+                    errors.append(f"Integrity: could not verify retained copy: {retained_copy}")
         else:
             return {"status": "error", "error": f"Unknown operation type: {operation_type}"}
 

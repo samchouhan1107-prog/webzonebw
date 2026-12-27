@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Internet is required ONLY to reach the WebZoneBW HTTPS server.
+         No cleartext traffic is permitted (see networkSecurityConfig). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- CAMERA is required only for the in-app QR pairing scanner.
+         Requested at runtime, never used in background. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Scoped storage: this app does NOT request broad storage
+         permissions. All file access is through SAF document picking
+         (user-approved) or the app's own sandbox. -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.WebZoneBWCleaner"
+        android:enableOnBackInvokedCallback="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WebZoneBWCleaner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

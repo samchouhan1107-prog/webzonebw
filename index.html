@@ -292,8 +292,20 @@
     </script>
 
     <script>
-        gtag("js", new Date());
-        gtag("config", "G-ZFZ54Z2997");
+        // Defer GA4 config until browser is idle (after First Contentful Paint)
+        (function () {
+            function configureGtag() {
+                if (typeof gtag === "function") {
+                    gtag("js", new Date());
+                    gtag("config", "G-ZFZ54Z2997");
+                }
+            }
+            if (window.requestIdleCallback) {
+                window.requestIdleCallback(configureGtag, { timeout: 2000 });
+            } else {
+                setTimeout(configureGtag, 100);
+            }
+        })();
     </script>
 
 

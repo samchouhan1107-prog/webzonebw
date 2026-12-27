@@ -21,8 +21,8 @@ const ENTRY_POINTS = [
   "js/er-studio-accessibility.js",
   "js/er-studio.js",
   "js/er-studio-pipeline.js",
-  "js/er-studio-enhanced.js",
-  "js/er-studio-controls.js",
+  // "js/er-studio-enhanced.js" — not referenced in any HTML; removed from build entry points (UPGRADE_REPORT remaining issue #2)
+  // "js/er-studio-controls.js" — not referenced in any HTML; removed from build entry points (UPGRADE_REPORT remaining issue #2)
   "js/er-pwa.js",
   "js/consent-bootstrap.js",
 ];

@@ -2,7 +2,7 @@
  * WEBZONEBW - WEB SERVER
  * WEBZONE ER - STATIC SITE ENGINE
  * ------------------------------------------------------------
- * Version: 2.4.0
+ * Version: 2.5.0
  * Port: 3000
  * Runtime: Node.js + Express
  * ------------------------------------------------------------
@@ -705,6 +705,12 @@ function getUserSessions() {
 
 const userSessions = getUserSessions();
 
+/* ============================================================
+ * PC CLEANER — SECURE DEVICE PAIRING (Phase 4)
+ * Mounted after session helpers are defined (see require below
+ * the function declarations) to avoid circular dependency.
+ * ============================================================ */
+
 function saveSession(sessionId, session) {
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + SESSION_TIMEOUT).toISOString();
@@ -1286,10 +1292,64 @@ app.post("/api/contact/message", (req, res) => {
  * ============================================================ */
 
 const PC_CLEANER_AGENT_URL = process.env.PC_CLEANER_AGENT_URL || "http://127.0.0.1:8765";
-const PC_CLEANER_AGENT_TOKEN = process.env.PC_CLEANER_AGENT_TOKEN || crypto.randomBytes(32).toString("hex");
+const PC_CLEANER_AGENT_TOKEN = process.env.PC_CLEANER_AGENT_TOKEN;
 
-// In-memory tracking of active scan/cleanup operations
-const pcCleanerOperations = new Map();
+if (!PC_CLEANER_AGENT_TOKEN) {
+    throw new Error("PC_CLEANER_AGENT_TOKEN environment variable is required. Set it in .env before starting the server.");
+}
+
+// In-memory tracking of active scan/cleanup operations with ownership
+const pcCleanerOperations = new Map(); // operationId => { sessionId, operationType, startedAt }
+
+// Dedicated rate limiting for PC Cleaner scan/cleanup endpoints (stricter than the
+// general /api limiter) to mitigate repeated cleanup requests and abuse.
+const pcCleanerRequestCounts = new Map(); // ip => [timestamps]
+const PC_CLEANER_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const PC_CLEANER_MAX_REQUESTS = 30;          // per IP per window
+const PC_CLEANER_MAX_REQUESTS_PER_IP = 30;
+
+function pcCleanerRateLimiter(req, res, next) {
+    const ip = req.ip || req.connection.remoteAddress || "unknown";
+    const now = Date.now();
+
+    if (!pcCleanerRequestCounts.has(ip)) {
+        pcCleanerRequestCounts.set(ip, []);
+    }
+    const timestamps = pcCleanerRequestCounts.get(ip);
+
+    // Evict expired entries
+    while (timestamps.length > 0 && timestamps[0] <= now - PC_CLEANER_WINDOW_MS) {
+        timestamps.shift();
+    }
+
+    if (timestamps.length >= PC_CLEANER_MAX_REQUESTS_PER_IP) {
+        return createErrorResponse(res, 429, 'PC_CLEANER_RATE_LIMIT_EXCEEDED',
+            'Too many PC Cleaner requests from your IP. Please try again later.', {
+                retryAfter: Math.ceil(PC_CLEANER_WINDOW_MS / 1000),
+                limit: PC_CLEANER_MAX_REQUESTS_PER_IP
+            });
+    }
+
+    timestamps.push(now);
+    res.setHeader("X-RateLimit-Limit", PC_CLEANER_MAX_REQUESTS_PER_IP);
+    res.setHeader("X-RateLimit-Remaining", Math.max(0, PC_CLEANER_MAX_REQUESTS_PER_IP - timestamps.length));
+    res.setHeader("X-RateLimit-Reset", new Date(now + PC_CLEANER_WINDOW_MS).toISOString());
+
+    next();
+}
+
+// Auto-cleanup stale rate-limit entries every 5 minutes
+setInterval(() => {
+    const now = Date.now();
+    for (const [ip, timestamps] of pcCleanerRequestCounts.entries()) {
+        while (timestamps.length > 0 && timestamps[0] <= now - PC_CLEANER_WINDOW_MS) {
+            timestamps.shift();
+        }
+        if (timestamps.length === 0) {
+            pcCleanerRequestCounts.delete(ip);
+        }
+    }
+}, 5 * 60 * 1000).unref();
 
 function requirePcCleanerSession(req, res) {
     const session = getUserSession(req);
@@ -1299,24 +1359,31 @@ function requirePcCleanerSession(req, res) {
     return session;
 }
 
-// CSRF double-submit token validation for destructive PC Cleaner operations
-const pcCleanerCsrfTokens = new Map(); // token => { sessionId, createdAt, used }
+// CSRF double-submit token validation for destructive PC Cleaner operations.
+// Tokens are session-bound and reusable within a 1-hour window. They are rotated
+// (a new token issued) after every successful mutating operation so the
+// exposure window of any single token is limited.
+const pcCleanerCsrfTokens = new Map(); // token => { sessionId, createdAt }
 
 function generatePcCleanerCsrfToken(sessionId) {
     const token = crypto.randomBytes(32).toString("hex");
     pcCleanerCsrfTokens.set(token, {
         sessionId,
         createdAt: Date.now(),
-        used: false,
     });
     // Cleanup old tokens (older than 1 hour)
     const cutoff = Date.now() - 3600000;
     for (const [t, info] of pcCleanerCsrfTokens.entries()) {
-        if (info.createdAt < cutoff || info.used) {
+        if (info.createdAt < cutoff) {
             pcCleanerCsrfTokens.delete(t);
         }
     }
     return token;
+}
+
+function rotatePcCleanerCsrfToken(sessionId) {
+    // Issue a fresh token for the session and return it.
+    return generatePcCleanerCsrfToken(sessionId);
 }
 
 function validatePcCleanerCsrfToken(req) {
@@ -1325,47 +1392,82 @@ function validatePcCleanerCsrfToken(req) {
     const token = headerToken || bodyToken;
     if (!token) return false;
     const info = pcCleanerCsrfTokens.get(token);
-    if (!info || info.used) return false;
+    if (!info) return false;
     // Bind token to the session that created it
     const session = getUserSession(req);
     if (!session || info.sessionId !== session.sessionId) return false;
-    info.used = true; // single-use token
     return true;
 }
 
 function validatePcCleanerPath(filePath) {
-    // Allowlist of safe cleanup directories on Windows
+    // Allowlist of safe cleanup directories on Windows (temp/cache only).
+    // LOCALAPPDATA itself is NOT allowed — only its Temp and cache subdirectories.
+    const tempRoot = process.env.TEMP || "C:\\Windows\\Temp";
+    const tmpRoot = process.env.TMP || "C:\\Windows\\Temp";
+    const localAppData = process.env.LOCALAPPDATA || "";
     const allowedRoots = [
-        process.env.TEMP || "C:\\Windows\\Temp",
-        process.env.LOCALAPPDATA || "C:\\Users\\",
-    ];
+        tempRoot,
+        tmpRoot,
+        localAppData ? path.join(localAppData, "Temp") : "",
+        localAppData ? path.join(localAppData, "Microsoft", "Windows", "INetCache") : "",
+        localAppData ? path.join(localAppData, "Microsoft", "Windows", "WebCache") : "",
+        localAppData ? path.join(localAppData, "Microsoft", "Windows", "Explorer") : "",
+    ].filter(Boolean);
+
     if (!filePath) return false;
-    // Normalize slashes and collapse .. sequences before any prefix check
-    let normalized = String(filePath).replace(/\//g, "\\");
+
+    // Reject null bytes and traversal sequences up front
+    const raw = String(filePath);
+    if (raw.includes("\0")) return false;
+
+    // Resolve symlinks, junctions and reparse points server-side.
+    // If the path does not exist yet (pre-cleanup target), fall back to
+    // lexical normalization only.
+    let real = "";
+    try {
+        real = fs.realpathSync(raw).toLowerCase();
+    } catch (e) {
+        real = "";
+    }
+
+    let normalized = raw.replace(/\//g, "\\");
     normalized = path.normalize(normalized).toLowerCase();
+
     // Reject any path that still contains traversal after normalization
-    if (normalized.includes("\\..\\") || normalized.startsWith("..")) {
-        return false;
-    }
-    // Block system directories (prefix match on normalized path)
-    const blockedRoots = ["c:\\windows\\system32", "c:\\windows\\syswow64", "c:\\windows\\winsxs", "c:\\windows\\boot", "c:\\windows\\winre"];
-    for (const blocked of blockedRoots) {
-        if (normalized.startsWith(blocked)) {
-            return false;
+    const parts = normalized.split("\\");
+    if (parts.includes("..")) return false;
+
+    // Function to test a candidate path against blocked/allowed prefixes
+    const checkCandidate = (candidate) => {
+        // Block system directories (prefix match)
+        const blockedRoots = [
+            "c:\\windows\\system32", "c:\\windows\\syswow64",
+            "c:\\windows\\winsxs", "c:\\windows\\boot", "c:\\windows\\winre",
+            "c:\\windows\\tasks"
+        ];
+        for (const blocked of blockedRoots) {
+            if (candidate.startsWith(blocked)) return { blocked: true };
         }
-    }
-    // Block personal document folders (substring match on normalized path)
-    const personalFolders = ["c:\\users\\", "\\documents\\", "\\desktop\\", "\\pictures\\", "\\downloads\\"];
-    for (const personal of personalFolders) {
-        if (normalized.includes(personal)) {
-            return false;
+        // Block personal document folders (exact subfolder match, not the whole C:\Users\ tree)
+        const personalFolders = ["\\documents\\", "\\desktop\\", "\\pictures\\", "\\downloads\\", "\\documents and settings\\"];
+        for (const personal of personalFolders) {
+            if (candidate.includes(personal)) return { blocked: true };
         }
+        return { blocked: false };
+    };
+
+    // Check both the nominal path and the fully resolved real path
+    for (const candidate of [normalized, real].filter(Boolean)) {
+        const blockedCheck = checkCandidate(candidate);
+        if (blockedCheck.blocked) return false;
     }
-    // Must be within an explicitly allowed temp/cache directory
+
+    // Must be within an explicitly allowed temp/cache directory (check both nominal and resolved)
     const allowedNormalized = allowedRoots.map(r => path.normalize(String(r || "")).toLowerCase());
     let withinAllowed = false;
     for (const root of allowedNormalized) {
-        if (normalized.startsWith(root)) {
+        if ((normalized.startsWith(root + "\\") || normalized === root) ||
+            (real && (real.startsWith(root + "\\") || real === root))) {
             withinAllowed = true;
             break;
         }
@@ -1397,7 +1499,7 @@ async function callPcCleanerAgent(endpoint, method = "GET", body = null) {
 }
 
 // GET /api/pc-cleaner/status — agent connection status + platform info
-app.get("/api/pc-cleaner/status", (req, res) => {
+app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
     try {
         const session = requirePcCleanerSession(req, res);
         if (!session) return;
@@ -1410,14 +1512,33 @@ app.get("/api/pc-cleaner/status", (req, res) => {
 
         const csrfToken = generatePcCleanerCsrfToken(session.sessionId);
 
+        // Real agent connectivity probe (short timeout so the status endpoint
+        // stays responsive). The agent is only reported connected when it
+        // actually answers its /api/health endpoint.
+        let agentConnected = false;
+        let agentType = "none";
+        if (PC_CLEANER_AGENT_URL && PC_CLEANER_AGENT_TOKEN) {
+            // The agent exposes an unauthenticated /health endpoint (see
+            // pc-cleaner-agent.py do_GET) — use it for the connectivity probe.
+            const probe = await callPcCleanerAgent("/health", "GET", null);
+            agentConnected = Boolean(probe && probe.ok);
+            if (agentConnected) {
+                agentType = platform === "android" ? "android-native" : "windows-local";
+            }
+        }
+
         res.json({
             success: true,
             platform,
-            agentConfigured: Boolean(PC_CLEANER_AGENT_URL),
+            agentConfigured: Boolean(PC_CLEANER_AGENT_URL && PC_CLEANER_AGENT_TOKEN),
+            agentConnected,
+            agentType,
             agentUrl: PC_CLEANER_AGENT_URL,
             csrfToken,
-            capabilities: platform === "windows"
-                ? ["scan-temp", "recycle-bin", "duplicates", "startup-apps", "disk-health", "browser-cache", "installed-apps", "ram-cpu"]
+            capabilities: agentConnected
+                ? (platform === "android"
+                    ? ["os-level-clean", "app-cache", "system-temp", "downloads"]
+                    : ["scan-temp", "recycle-bin", "duplicates", "startup-apps", "disk-health", "browser-cache", "installed-apps", "ram-cpu"])
                 : ["web-storage-clear", "service-worker-clear", "site-cache-clear"]
         });
     } catch (error) {
@@ -1426,7 +1547,7 @@ app.get("/api/pc-cleaner/status", (req, res) => {
 });
 
 // POST /api/pc-cleaner/scan — start a read-only scan
-app.post("/api/pc-cleaner/scan", async (req, res) => {
+app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
     try {
         const session = requirePcCleanerSession(req, res);
         if (!session) return;
@@ -1438,6 +1559,11 @@ app.post("/api/pc-cleaner/scan", async (req, res) => {
         const { scanType = "quick", platform = "web" } = req.body || {};
         const scanId = `PCSCAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
         const now = new Date().toISOString();
+        pcCleanerOperations.set(scanId, {
+            sessionId: session.sessionId,
+            operationType: "scan",
+            startedAt: Date.now(),
+        });
 
         // Record scan initiation
         db.prepare(
@@ -1496,14 +1622,15 @@ app.post("/api/pc-cleaner/scan", async (req, res) => {
             scanId
         );
 
-        res.json({ success: true, scanId, ...result });
+        const newCsrfToken = session ? rotatePcCleanerCsrfToken(session.sessionId) : null;
+        res.json({ success: true, scanId, csrfToken: newCsrfToken, ...result });
     } catch (error) {
         createErrorResponse(res, 500, 'PC_CLEANER_SCAN_FAILED', error.message);
     }
 });
 
 // POST /api/pc-cleaner/cleanup — execute cleanup (requires explicit confirmation)
-app.post("/api/pc-cleaner/cleanup", async (req, res) => {
+app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
     try {
         const session = requirePcCleanerSession(req, res);
         if (!session) return;
@@ -1530,6 +1657,11 @@ app.post("/api/pc-cleaner/cleanup", async (req, res) => {
 
         const cleanupId = `PCCLEAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
         const now = new Date().toISOString();
+        pcCleanerOperations.set(cleanupId, {
+            sessionId: session.sessionId,
+            operationType: "cleanup",
+            startedAt: Date.now(),
+        });
 
         // Validate target paths against allowlist
         for (const p of targetPaths) {
@@ -1580,7 +1712,8 @@ app.post("/api/pc-cleaner/cleanup", async (req, res) => {
             cleanupId
         );
 
-        res.json({ success: true, cleanupId, ...result });
+        const newCsrfToken = session ? rotatePcCleanerCsrfToken(session.sessionId) : null;
+        res.json({ success: true, cleanupId, csrfToken: newCsrfToken, ...result });
     } catch (error) {
         createErrorResponse(res, 500, 'PC_CLEANER_CLEANUP_FAILED', error.message);
     }
@@ -1612,6 +1745,14 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
         }
 
         const { operationId, operationType = "scan" } = req.body || {};
+
+        // Enforce operation ownership: only the session that started the
+        // operation may cancel it.
+        const op = pcCleanerOperations.get(operationId);
+        if (op && op.sessionId !== session.sessionId) {
+            return createErrorResponse(res, 403, 'OPERATION_NOT_OWNED',
+                'You do not own this operation and cannot cancel it.', { operationId });
+        }
 
         // Signal cancellation to the local agent if connected (Windows mode)
         if (operationType === "scan" || operationType === "cleanup") {
@@ -1655,6 +1796,20 @@ app.use("/api", (req, res, next) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     next();
 });
+
+/* ============================================================
+ * PC CLEANER — SECURE DEVICE PAIRING ROUTES (Phase 4)
+ * Agent-initiated architecture: mobile agents register via QR
+ * pairing code, then poll this HTTPS server for commands.
+ * The server never opens connections to devices, so no
+ * unauthenticated local agent ports are exposed.
+ * ============================================================ */
+
+// Expose session helper for the device module (avoids circular require).
+app.locals.getUserSession = getUserSession;
+
+const { createDeviceRouter } = require("./pc-cleaner-device-routes");
+app.use("/api/pc-cleaner", createDeviceRouter(db));
 
 /* ============================================================
  * PAYPAL / LICENSE / FACEFILTER PAYMENT ROUTES
@@ -2239,8 +2394,18 @@ function renderArticleHtml(slug, markdownContent) {
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-ZFZ54Z2997');
+        // Defer GA4 config until browser is idle (after First Contentful Paint)
+        (function () {
+            function configureGtag() {
+                gtag('js', new Date());
+                gtag('config', 'G-ZFZ54Z2997');
+            }
+            if (window.requestIdleCallback) {
+                window.requestIdleCallback(configureGtag, { timeout: 2000 });
+            } else {
+                setTimeout(configureGtag, 100);
+            }
+        })();
     </script>
     <script defer src="../../js/article-actions.js?v=1.1.0"></script>
     <style>

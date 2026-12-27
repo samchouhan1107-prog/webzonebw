@@ -1963,6 +1963,8 @@ function detectCurrentPage() {
 
         "paid-service.html",
 
+        "pc-cleaner.html",
+
         "privacy.html",
 
         "cookie-policy.html",

@@ -22,160 +22,219 @@
     <link rel="apple-touch-icon" href="/assets/logo.png">
     <link rel="stylesheet" href="/css/style.css?v=2.4.0">
     <link rel="stylesheet" href="/css/responsive.css?v=2.4.0">
-    <link rel="stylesheet" href="/css/pc-cleaner.css?v=1.0.0">
+    <link rel="stylesheet" href="/css/pc-cleaner.css?v=1.2.0">
     <script defer src="/js/script.js?v=2.4.0"></script>
-    <script defer src="/js/pc-cleaner.js?v=1.0.0"></script>
+    <script defer src="/js/pc-cleaner.js?v=1.1.0"></script>
+    <script defer src="/js/pc-cleaner-devices.js?v=1.0.0"></script>
 </head>
 <body class="pc-cleaner-body" data-page="pc-cleaner">
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <!-- Loading overlay -->
-    <div class="pc-loading-overlay" id="pcLoadingOverlay" aria-hidden="true">
-        <div class="pc-spinner" aria-hidden="true">&#9654;</div>
-        <div class="pc-loading-text" role="status" aria-live="polite">Initializing PC Cleaner...</div>
-    </div>
+    <div class="container">
+        <!-- Mobile navigation bar (shared WebZoneBW pattern) -->
+        <div class="mobile-nav-bar">
+            <button type="button" class="hamburger-btn" id="sidebarToggleBtn" aria-label="Toggle sidebar navigation" aria-controls="mainSidebar" aria-expanded="false">
+                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+            </button>
+            <div class="mobile-brand-title">
+                <span class="gradient-text">WEBZONEBW</span>
+            </div>
+        </div>
 
-    <!-- Main layout -->
-    <div class="pc-layout">
-        <!-- Sidebar -->
-        <aside class="pc-sidebar" id="pcSidebar" aria-label="PC Cleaner navigation">
-            <div class="pc-brand">
-                <a href="/" aria-label="WebZoneBW Home" class="pc-brand-link">
-                    <img src="/assets/logo.png" alt="WebZoneBW Logo" class="pc-brand-img">
-                    <div class="pc-brand-text">
-                        <span class="pc-brand-title">WEBZONEBW</span>
-                        <span class="pc-brand-sub">PC Cleaner</span>
+        <!-- Global sidebar (shared WebZoneBW pattern — PC Cleaner marked active) -->
+        <aside class="sidebar" id="mainSidebar" aria-label="Website sidebar">
+            <div class="logo">
+                <a href="index.html" aria-label="WebZoneBW home" class="brand-logo-link">
+                    <img src="assets/logo.png" alt="WEBZONEBW technology platform logo" class="brand-logo-img" loading="lazy" decoding="async">
+                    <div class="brand-name-group">
+                        <span class="brand-title">WEBZONEBW</span>
+                        <span class="brand-sub">IT SUPPORT • SYSTEMS • LAB</span>
                     </div>
                 </a>
             </div>
-
-            <nav class="pc-sidebar-nav" aria-label="Main navigation">
+            <nav class="sidebar-nav" aria-label="Main Navigation">
                 <ul>
-                    <li>
-                        <a href="#" class="pc-nav-item active" data-mode="dashboard" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128203;</span>
-                            <span class="pc-nav-label">Dashboard</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="#" class="pc-nav-item" data-mode="scan" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128269;</span>
-                            <span class="pc-nav-label">Scan System</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="#" class="pc-nav-item" data-mode="cleanup" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128465;</span>
-                            <span class="pc-nav-label">Cleanup</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="#" class="pc-nav-item" data-mode="duplicates" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128197;</span>
-                            <span class="pc-nav-label">Duplicates</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="#" class="pc-nav-item" data-mode="history" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128198;</span>
-                            <span class="pc-nav-label">History</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="#" class="pc-nav-item" data-mode="settings" role="button" tabindex="0">
-                            <span class="pc-nav-icon" aria-hidden="true">&#128273;</span>
-                            <span class="pc-nav-label">Settings</span>
-                        </a>
-                    </li>
+                    <li><a href="index.html"><span class="nav-icon" aria-hidden="true">🏠</span><span>Home</span></a></li>
+                    <li><a href="er/index.html"><span class="nav-icon" aria-hidden="true">🔮</span><span>WebZoneBW-ER Studio</span></a></li>
+                    <li><a href="projects.html"><span class="nav-icon" aria-hidden="true">💼</span><span>Projects</span></a></li>
+                    <li><a href="resume.html"><span class="nav-icon" aria-hidden="true">📄</span><span>Resume</span></a></li>
+                    <li><a href="blog.html"><span class="nav-icon" aria-hidden="true">📝</span><span>Blog</span></a></li>
+                    <li><a href="soundbox.html"><span class="nav-icon" aria-hidden="true">🎵</span><span>Sound Box</span></a></li>
+                    <li><a href="about.html"><span class="nav-icon" aria-hidden="true">👤</span><span>About Us</span></a></li>
+                    <li><a href="paid-service.html"><span class="nav-icon" aria-hidden="true">🛠️</span><span>Paid Services</span></a></li>
+                    <li><a href="pc-cleaner.html" class="active" aria-current="page"><span class="nav-icon" aria-hidden="true">🧹</span><span>PC Cleaner</span></a></li>
+                    <li><a href="contact.html"><span class="nav-icon" aria-hidden="true">✉️</span><span>Contact</span></a></li>
+                    <li><a href="privacy.html"><span class="nav-icon" aria-hidden="true">🔒</span><span>Privacy Policy</span></a></li>
+                    <li><a href="cookie-policy.html"><span class="nav-icon" aria-hidden="true">🍪</span><span>Cookie Policy</span></a></li>
+                    <li><a href="privacy-center.html"><span class="nav-icon" aria-hidden="true">🎛️</span><span>Privacy Center</span></a></li>
+                    <li><a href="terms.html"><span class="nav-icon" aria-hidden="true">📋</span><span>Terms of Service</span></a></li>
                 </ul>
             </nav>
-
-            <div class="pc-sidebar-footer">
-                <div class="pc-platform-badge" id="pcPlatformBadge">
-                    <span class="pc-badge-dot" id="pcBadgeDot"></span>
-                    <span class="pc-badge-text" id="pcBadgeText">Detecting platform...</span>
+            <div class="sidebar-theme-toggle-row">
+                <div class="theme-label-group">
+                    <span id="themeModeIcon" aria-hidden="true">🎓</span>
+                    <span id="themeModeText">Dark Mode</span>
                 </div>
-                <div class="pc-theme-toggle" role="switch" aria-checked="false" aria-label="Toggle dark/light theme" tabindex="0">
-                    <span class="pc-theme-icon">&#9728;</span>
-                    <span class="pc-theme-label">Theme</span>
-                </div>
+                <label class="switch-toggle" for="themeToggleSwitch">
+                    <input type="checkbox" id="themeToggleSwitch" checked aria-label="Toggle dark mode">
+                    <span class="toggle-slider" aria-hidden="true"></span>
+                </label>
             </div>
         </aside>
 
-        <!-- Main content -->
-        <main class="pc-main" id="main-content" role="main">
-            <!-- Header -->
-            <header class="pc-header">
-                <h1 class="pc-page-title" id="pcPageTitle">Dashboard</h1>
-                <p class="pc-page-subtitle" id="pcPageSubtitle">System status and quick actions</p>
+        <!-- Main content (shared WebZoneBW pattern) -->
+        <main class="main-content" id="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <h1>PC Cleaner</h1>
+                    <p class="header-subtitle">System cleanup and web storage management</p>
+                </div>
+                <div class="header-utilities">
+                    <a href="er/index.html" class="header-icon-btn" title="Launch WEBZONEBW-ER Studio" aria-label="Launch WEBZONEBW-ER Studio">
+                        <span aria-hidden="true">🔮</span>
+                    </a>
+                    <button type="button" class="header-icon-btn pwa-install-button" id="installWebZoneAppBtn" aria-label="Install WEBZONEBW as an app" title="Install WEBZONEBW app">
+                        <span aria-hidden="true">⬇</span>
+                        <span class="pwa-install-label">Install app</span>
+                    </button>
+                </div>
             </header>
+            <p class="pwa-status" id="pwaStatus" role="status" aria-live="polite" hidden></p>
 
-            <!-- Platform status banner -->
+            <!-- PC Cleaner Loading overlay -->
+            <div class="pc-loading-overlay" id="pcLoadingOverlay" aria-hidden="true">
+                <div class="pc-spinner" aria-hidden="true">&#9654;</div>
+                <div class="pc-loading-text" role="status" aria-live="polite">Initializing PC Cleaner...</div>
+            </div>
+
+            <!-- PC Cleaner platform status banner -->
             <div class="pc-alert pc-alert-info" id="pcPlatformAlert" role="status" aria-live="polite">
                 <span class="pc-alert-icon">&#128736;</span>
                 <span class="pc-alert-message" id="pcAlertMessage">Detecting your platform and capabilities...</span>
             </div>
 
-            <!-- Dashboard content area (loaded dynamically) -->
+            <!-- PC Cleaner platform badge -->
+            <div class="pc-platform-badge" id="pcPlatformBadge" style="margin-bottom:20px;">
+                <span class="pc-badge-dot" id="pcBadgeDot"></span>
+                <span class="pc-badge-text" id="pcBadgeText">Detecting platform...</span>
+            </div>
+
+            <!-- PC Cleaner internal sub-navigation (mode tabs — NOT the global sidebar) -->
+            <nav class="pc-sub-nav" aria-label="PC Cleaner operations">
+                <ul class="pc-sub-nav-list">
+                    <li><a href="#" class="pc-nav-item active" data-mode="dashboard" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128203;</span><span class="pc-nav-label">Dashboard</span></a></li>
+                    <li><a href="#" class="pc-nav-item" data-mode="scan" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128269;</span><span class="pc-nav-label">Scan System</span></a></li>
+                    <li><a href="#" class="pc-nav-item" data-mode="cleanup" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128465;</span><span class="pc-nav-label">Cleanup</span></a></li>
+                    <li><a href="#" class="pc-nav-item" data-mode="duplicates" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128197;</span><span class="pc-nav-label">Duplicates</span></a></li>
+                    <li><a href="#" class="pc-nav-item" data-mode="history" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128198;</span><span class="pc-nav-label">History</span></a></li>
+                    <li><a href="#" class="pc-nav-item" data-mode="settings" role="button" tabindex="0"><span class="pc-nav-icon" aria-hidden="true">&#128273;</span><span class="pc-nav-label">Settings</span></a></li>
+                </ul>
+            </nav>
+
+            <!-- PC Cleaner page title (for internal mode display) -->
+            <header class="pc-page-header">
+                <h1 class="pc-page-title" id="pcPageTitle">Dashboard</h1>
+                <p class="pc-page-subtitle" id="pcPageSubtitle">System status and quick actions</p>
+            </header>
+
+            <!-- PC Cleaner content area (injected by JS) -->
             <div class="pc-content" id="pcContent">
                 <!-- Content injected by JS -->
+            </div>
+
+            <!-- Mobile device management (Phase 5 — native agents) -->
+            <div id="pcDevicePanel" style="margin-top:20px;"></div>
+
+            <!-- Confirmation modal -->
+            <div class="pc-modal-overlay" id="pcConfirmOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcConfirmTitle">
+                <div class="pc-modal" id="pcConfirmModal">
+                    <div class="pc-modal-header">
+                        <h3 id="pcConfirmTitle">Confirm Action</h3>
+                        <button class="pc-modal-close" aria-label="Close confirmation">&#10006;</button>
+                    </div>
+                    <div class="pc-modal-body">
+                        <p id="pcConfirmMessage">Are you sure you want to proceed?</p>
+                        <div class="pc-confirm-details" id="pcConfirmDetails" style="display:none;"></div>
+                    </div>
+                    <div class="pc-modal-footer">
+                        <button class="pc-btn pc-btn-outline" id="pcConfirmCancel">Cancel</button>
+                        <button class="pc-btn pc-btn-lava" id="pcConfirmProceed">Proceed</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress modal -->
+            <div class="pc-modal-overlay" id="pcProgressOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcProgressTitle">
+                <div class="pc-modal pc-modal-sm" id="pcProgressModal">
+                    <div class="pc-modal-header">
+                        <h3 id="pcProgressTitle">Operation in Progress</h3>
+                    </div>
+                    <div class="pc-modal-body">
+                        <p id="pcProgressMessage">Please wait...</p>
+                        <div class="pc-progress-container">
+                            <div class="pc-progress-bar" id="pcProgressBar"></div>
+                        </div>
+                        <p class="pc-progress-pct" id="pcProgressPct">0%</p>
+                        <div class="pc-progress-log" id="pcProgressLog" style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;"></div>
+                    </div>
+                    <div class="pc-modal-footer">
+                        <button class="pc-btn pc-btn-outline" id="pcProgressCancel">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result modal -->
+            <div class="pc-modal-overlay" id="pcResultOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcResultTitle">
+                <div class="pc-modal pc-modal-md" id="pcResultModal">
+                    <div class="pc-modal-header">
+                        <h3 id="pcResultTitle">Result</h3>
+                        <button class="pc-modal-close" aria-label="Close result">&#10006;</button>
+                    </div>
+                    <div class="pc-modal-body" id="pcResultBody">
+                        <!-- Injected by JS -->
+                    </div>
+                    <div class="pc-modal-footer">
+                        <button class="pc-btn pc-btn-lava" id="pcResultClose">Close</button>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
 
-    <!-- Confirmation modal -->
-    <div class="pc-modal-overlay" id="pcConfirmOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcConfirmTitle">
-        <div class="pc-modal" id="pcConfirmModal">
-            <div class="pc-modal-header">
-                <h3 id="pcConfirmTitle">Confirm Action</h3>
-                <button class="pc-modal-close" aria-label="Close confirmation">&#10006;</button>
-            </div>
-            <div class="pc-modal-body">
-                <p id="pcConfirmMessage">Are you sure you want to proceed?</p>
-                <div class="pc-confirm-details" id="pcConfirmDetails" style="display:none;"></div>
-            </div>
-            <div class="pc-modal-footer">
-                <button class="pc-btn pc-btn-outline" id="pcConfirmCancel">Cancel</button>
-                <button class="pc-btn pc-btn-lava" id="pcConfirmProceed">Proceed</button>
-            </div>
-        </div>
-    </div>
+    <script defer src="js/script.js?v=2.4.0"></script>
+    <script defer src="js/chatbox.js?v=1.2.0"></script>
+    <script defer src="js/retargeting.js?v=1.0.0"></script>
+    <script defer src="js/cookie-utils.js?v=2.4.0"></script>
+    <script defer src="js/cookie-consent.js?v=2.4.0"></script>
+    <script defer src="js/root-pwa.js?v=1.0.0"></script>
+    <script defer src="js/beatles-playlists.js?v=2.4.0"></script>
+    <script defer src="js/image-premium.js?v=1.0.0"></script>
+    <!-- Mobile Performance Optimization -->
+    <script>
+        if ('connection' in navigator) {
+            const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (connection && connection.saveData) {
+                document.documentElement.classList.add('data-saver');
+            }
+        }
+        if ('connection' in navigator) {
+            const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (connection && (connection.effectiveType === 'slow-2g' || connection.effectiveType === '2g')) {
+                document.documentElement.classList.add('slow-2g');
+            }
+        }
+    </script>
 
-    <!-- Progress modal -->
-    <div class="pc-modal-overlay" id="pcProgressOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcProgressTitle">
-        <div class="pc-modal pc-modal-sm" id="pcProgressModal">
-            <div class="pc-modal-header">
-                <h3 id="pcProgressTitle">Operation in Progress</h3>
-            </div>
-            <div class="pc-modal-body">
-                <p id="pcProgressMessage">Please wait...</p>
-                <div class="pc-progress-container">
-                    <div class="pc-progress-bar" id="pcProgressBar"></div>
-                </div>
-                <p class="pc-progress-pct" id="pcProgressPct">0%</p>
-                <div class="pc-progress-log" id="pcProgressLog" style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;"></div>
-            </div>
-            <div class="pc-modal-footer">
-                <button class="pc-btn pc-btn-outline" id="pcProgressCancel">Cancel</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Result modal -->
-    <div class="pc-modal-overlay" id="pcResultOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pcResultTitle">
-        <div class="pc-modal pc-modal-md" id="pcResultModal">
-            <div class="pc-modal-header">
-                <h3 id="pcResultTitle">Result</h3>
-                <button class="pc-modal-close" aria-label="Close result">&#10006;</button>
-            </div>
-            <div class="pc-modal-body" id="pcResultBody">
-                <!-- Injected by JS -->
-            </div>
-            <div class="pc-modal-footer">
-                <button class="pc-btn pc-btn-lava" id="pcResultClose">Close</button>
-            </div>
-        </div>
-    </div>
-
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.getRegistrations().then((registrations) => {
+                    registrations
+                        .filter((registration) => registration.scope.endsWith("/root/"))
+                        .forEach((registration) => registration.unregister());
+                }).catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>
