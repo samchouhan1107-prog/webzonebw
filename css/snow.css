@@ -11,48 +11,56 @@
     --webzone-snow-count-tablet: 21;
     --webzone-snow-count-mobile: 11;
 
-    /* Glyph (❄️) size range — clearly recognisable but not oversized */
-    --webzone-snow-min-size: 9px;
-    --webzone-snow-max-size: 19px;
+    /* Depth layer sizes (px) — background / middle / foreground */
+    --webzone-snow-bg-min-size: 2px;
+    --webzone-snow-bg-max-size: 5px;
+    --webzone-snow-mid-min-size: 8px;
+    --webzone-snow-mid-max-size: 14px;
+    --webzone-snow-fg-min-size: 14px;
+    --webzone-snow-fg-max-size: 20px;
 
-    /* Subtle dot particle size range (depth, not distraction) */
-    --webzone-snow-dot-min-size: 2px;
-    --webzone-snow-dot-max-size: 4px;
+    /* Depth layer durations (s) — background slowest, foreground fastest */
+    --webzone-snow-bg-min-duration: 14s;
+    --webzone-snow-bg-max-duration: 22s;
+    --webzone-snow-mid-min-duration: 9s;
+    --webzone-snow-mid-max-duration: 15s;
+    --webzone-snow-fg-min-duration: 6s;
+    --webzone-snow-fg-max-duration: 11s;
 
-    /* Speed / duration — gentle, continuous */
-    --webzone-snow-min-duration: 7s;
-    --webzone-snow-max-duration: 14s;
+    /* Depth layer opacity — background faintest, foreground brightest */
+    --webzone-snow-bg-opacity-min: 0.18;
+    --webzone-snow-bg-opacity-max: 0.34;
+    --webzone-snow-mid-opacity-min: 0.45;
+    --webzone-snow-mid-opacity-max: 0.66;
+    --webzone-snow-fg-opacity-min: 0.62;
+    --webzone-snow-fg-opacity-max: 0.88;
 
-    /* 120-degree trajectory: consistent leftward drift magnitude.
-       Combined with the downward fall this yields a down-and-to-the-left
-       diagonal path (~30° past vertical towards the left). */
-    --webzone-snow-drift-px: 40px;
+    /* 120-degree trajectory: consistent leftward drift magnitude */
+    --webzone-snow-drift-px: 56px;
 
     /* Slight rotation as flakes fall */
-    --webzone-snow-rotate-deg: 10deg;
-
-    /* Opacity — soft, restrained */
-    --webzone-snow-opacity-min: 0.45;
-    --webzone-snow-opacity-max: 0.82;
+    --webzone-snow-rotate-deg: 12deg;
 
     /* Colours */
     --webzone-snow-color: #FFFFFF;
     --webzone-snow-glow-color: #BDEBFF;
 }
 
-/* Full-viewport overlay. Covers the entire viewport geometrically — including
-   behind the left sidebar, header, nav, cards and panels — so there are no
-   coverage gaps. Placed as the first child of <body> so it paints behind all
-   interactive content (above page backgrounds, below sidebars/nav/modals).
-   pointer-events: never blocks scrolling, clicking, typing or touch. */
+/* ============================================================
+   FOREGROUND OVERLAY — viewport-wide, above all content
+   ============================================================ */
 .webzone-snow-overlay {
     position: fixed;
     inset: 0;
-    z-index: auto;
+    /* High stacking order: snow paints in front of sidebar, header,
+       nav, content, cards and panels. pointer-events: none keeps every
+       click / tap / scroll / touch passing through to the element below,
+       so buttons, links, forms, sidebar nav and modals remain fully usable. */
+    z-index: 999999;
     pointer-events: none;
     /* Intentionally no overflow: hidden — flakes enter from above the
-       viewport (top: negative) and fall in. Absolutely positioned flakes are
-       out of flow, so this does not create document scrollbars. */
+       viewport and fall in. Absolutely positioned flakes are out of flow,
+       so this does not create document scrollbars. */
 }
 
 /* Base flake: positioning + smooth continuous fall (CSS-only, no per-frame JS) */
@@ -64,7 +72,27 @@
     will-change: transform, opacity;
 }
 
-/* Recognisable snowflake glyphs (❄️) — the dominant particle type */
+/* ============================================================
+   DEPTH LAYERS
+   ============================================================ */
+
+/* Background layer — small, faint, slow flakes for atmospheric depth */
+.webzone-snow-bg {
+    /* sized + timed by JS inline styles */
+    opacity: 0;
+}
+
+/* Middle layer — medium visible snowflakes */
+.webzone-snow-mid {
+    opacity: 0;
+}
+
+/* Foreground layer — larger, softly glowing flakes crossing the screen */
+.webzone-snow-fg {
+    opacity: 0;
+}
+
+/* Recognisable snowflake glyphs (❄️) — dominant particle type (~85–90%) */
 .webzone-snow-glyph {
     font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
     color: var(--webzone-snow-color);
@@ -91,19 +119,19 @@
         0 0 20px rgba(189, 235, 255, 0.22);
 }
 
-/* 120-degree diagonal trajectory: down and consistently to the left.
-   Start: above viewport, faded in. End: off the bottom with leftward drift
-   and slight rotation. Soft opacity fade in/out — no sudden jumps. */
+/* ============================================================
+   ANIMATION — 120-degree diagonal down-and-to-the-left
+   ============================================================ */
 @keyframes webzone-snow-fall {
     0% {
         transform: translate3d(0, -10%, 0) rotate(0deg);
         opacity: 0;
     }
     14% {
-        opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
+        opacity: var(--flake-opacity, var(--webzone-snow-mid-opacity-min));
     }
     86% {
-        opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
+        opacity: var(--flake-opacity, var(--webzone-snow-mid-opacity-min));
     }
     100% {
         transform: translate3d(var(--drift-x, 0), 112vh, 0) rotate(var(--rotate, 0deg));
