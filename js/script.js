@@ -227,6 +227,11 @@ document.addEventListener(
             initActiveNavigation
         );
 
+        safeInit(
+            "Snow effect",
+            initSnow
+        );
+
         // Initialize CTA tracking
         addCTATracking();
 
@@ -311,6 +316,39 @@ function safeInit(
             `WebZoneBW: ${name} initialization failed.`,
             error
         );
+    }
+}
+
+
+/* ==========================================================
+    SNOW EFFECT (shared engine: css/snow.css + js/snow.js)
+=================================================================== */
+
+function initSnow() {
+    if (
+        window.WebZoneSnow ||
+        document.getElementById("webzone-snow-overlay") ||
+        document.getElementById("webzone-snow-js")
+    ) {
+        return;
+    }
+
+    var snowScript = document.createElement("script");
+    snowScript.id = "webzone-snow-js";
+    snowScript.src = "/js/snow.js";
+    snowScript.defer = true;
+
+    snowScript.addEventListener(
+        "error",
+        function () {
+            // Snow engine failed to load — non-fatal, site continues.
+        }
+    );
+
+    try {
+        document.head.appendChild(snowScript);
+    } catch (error) {
+        // Non-fatal: snow effect unavailable on this page.
     }
 }
 

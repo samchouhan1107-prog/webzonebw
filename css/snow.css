@@ -1,0 +1,100 @@
+/* ==========================================================
+   WEBZONEBW — GLOBAL FALLING SNOW (shared engine)
+   Premium gentle snowfall across every page, tab, dashboard,
+   ER Studio, PC Cleaner, articles and modals.
+   Single source of truth: css/snow.css + js/snow.js.
+   ========================================================== */
+
+:root {
+    /* Snow particle density per viewport class (overridden by JS per page) */
+    --webzone-snow-count-desktop: 34;
+    --webzone-snow-count-tablet: 21;
+    --webzone-snow-count-mobile: 11;
+
+    /* Size / speed / opacity ranges */
+    --webzone-snow-min-size: 2px;
+    --webzone-snow-max-size: 7px;
+    --webzone-snow-min-duration: 7s;
+    --webzone-snow-max-duration: 16s;
+    --webzone-snow-drift-px: 26px;
+
+    --webzone-snow-opacity-min: 0.55;
+    --webzone-snow-opacity-max: 0.88;
+
+    /* Colours */
+    --webzone-snow-color: #FFFFFF;
+    --webzone-snow-glow-color: #BDEBFF;
+}
+
+/* Full-viewport overlay. Placed behind content by DOM order (inserted as first
+   child of <body>) and by pointer-events: none so it never blocks scrolling,
+   clicking, typing or touch. Kept above the page background. */
+.webzone-snow-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: auto;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+/* Individual flake */
+.webzone-snow-flake {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    background: var(--webzone-snow-color);
+    opacity: 0;
+    animation: webzone-snow-fall linear infinite;
+    will-change: transform, opacity;
+}
+
+/* Occasional softly glowing ice-blue flake */
+.webzone-snow-flake.glow {
+    background: var(--webzone-snow-glow-color);
+    box-shadow:
+        0 0 8px var(--webzone-snow-glow-color),
+        0 0 16px rgba(189, 235, 255, 0.45),
+        0 0 24px rgba(189, 235, 255, 0.25);
+}
+
+@keyframes webzone-snow-fall {
+    0% {
+        transform: translate3d(0, -12%, 0) rotate(0deg);
+        opacity: 0;
+    }
+    12% {
+        opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
+    }
+    88% {
+        opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
+    }
+    100% {
+        transform: translate3d(var(--drift-x, 0), 112vh, 0) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+/* Pause all flakes when the browser tab is hidden */
+.webzone-snow-overlay.paused .webzone-snow-flake {
+    animation-play-state: paused !important;
+}
+
+/* Accessibility: honour reduced motion — remove snow entirely */
+@media (prefers-reduced-motion: reduce) {
+    .webzone-snow-overlay {
+        display: none !important;
+    }
+}
+
+/* Print: never snow on paper */
+@media print {
+    .webzone-snow-overlay {
+        display: none !important;
+    }
+}
+
+/* Low-performance / data-saver: density is lowered by JS, but keep the
+   overlay lightweight regardless. */
+.webzone-snow-overlay.low-perf .webzone-snow-flake {
+    will-change: auto;
+}
