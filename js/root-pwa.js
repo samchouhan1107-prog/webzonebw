@@ -50,7 +50,6 @@
       <div class="webzonebw-banner-content">
         <div class="webzonebw-banner-text">
           <strong>Install WEBZONEBW</strong>
-          <span class="webzonebw-banner-sub">Add to home screen for quick access</span>
         </div>
         <div class="webzonebw-banner-actions">
           <button type="button" class="webzonebw-install-btn" id="webzonebw-banner-install-btn" aria-label="Install WEBZONEBW app">
