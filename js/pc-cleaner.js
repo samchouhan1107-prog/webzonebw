@@ -336,6 +336,7 @@ function startHealthCheck() {
             updatePlatformAlert(state.platform, false);
         }
     }, PC_CLEANER_HEALTH_INTERVAL_MS);
+}
 
 function stopHealthCheck() {
     if (state.healthTimer) {
