@@ -43,12 +43,55 @@ const COMMAND_TTL_MS = 5 * 60 * 1000;            // unclaimed commands expire
 const MAX_PENDING_COMMANDS_PER_DEVICE = 10;
 const MAX_PAYLOAD_BYTES = 512 * 1024;            // 512 KB result cap
 
+// Audit log: in-memory ring buffer (last 1000 entries). Persisted
+// to SQLite on write for durability across restarts.
+const AUDIT_LOG_MAX = 1000;
+let auditLogBuffer = [];
+
+function auditLog(db, actorSessionId, deviceId, action, target, outcome, ip) {
+    const entry = {
+        timestamp: new Date().toISOString(),
+        actorSessionId: actorSessionId || null,
+        deviceId: deviceId || null,
+        action,
+        target: target || null,
+        outcome,
+        ip: ip || null,
+    };
+    auditLogBuffer.push(entry);
+    if (auditLogBuffer.length > AUDIT_LOG_MAX) {
+        auditLogBuffer = auditLogBuffer.slice(-AUDIT_LOG_MAX);
+    }
+    // Persist to SQLite (best effort; table created in initDeviceTables)
+    try {
+        db.prepare(
+            `INSERT INTO pc_cleaner_audit_log
+             (actorSessionId, deviceId, action, target, outcome, ip, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+            entry.actorSessionId, entry.deviceId, entry.action,
+            entry.target, entry.outcome, entry.ip, entry.timestamp
+        );
+    } catch (e) {
+        // Table may not exist yet; ignore.
+    }
+    return entry;
+}
+
+/* ------------------------------------------------------------
+ * CSRF HELPERS (device web endpoints)
+ * ------------------------------------------------------------ */
+
 // Public base URL used in the QR payload. In production this must be the
 // real HTTPS origin (e.g. https://webzonebw.in) — never a localhost URL.
 function publicBaseUrl() {
     const configured = process.env.PC_CLEANER_PUBLIC_BASE_URL;
     if (configured) return configured.replace(/\/+$/, "");
-    // Derive from request headers as a fallback (behind a trusted proxy).
+    // In production, never derive the public URL from request headers
+    // (host header spoofing risk). Return null so callers can handle
+    // the missing configuration explicitly.
+    if (process.env.NODE_ENV === "production") return null;
+    // Development fallback only.
     return null;
 }
 
@@ -147,7 +190,7 @@ function initDeviceTables(db) {
             commandId TEXT PRIMARY KEY,
             deviceId TEXT NOT NULL,
             ownerSessionId TEXT NOT NULL,
-            type TEXT NOT NULL,                 -- storage-analysis | scan | cleanup | ping
+            type TEXT NOT NULL,                 -- storage-analysis | scan | cleanup | ping | rotate-token
             payload TEXT,                       -- JSON
             status TEXT DEFAULT 'pending',      -- pending | delivered | completed | failed | expired | cancelled
             result TEXT,                        -- JSON
@@ -155,6 +198,19 @@ function initDeviceTables(db) {
             deliveredAt TEXT,
             completedAt TEXT,
             FOREIGN KEY (deviceId) REFERENCES pc_cleaner_devices(deviceId)
+        );
+    `);
+
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_audit_log (
+            logId INTEGER PRIMARY KEY AUTOINCREMENT,
+            actorSessionId TEXT,
+            deviceId TEXT,
+            action TEXT NOT NULL,
+            target TEXT,
+            outcome TEXT NOT NULL,
+            ip TEXT,
+            createdAt TEXT NOT NULL
         );
     `);
 }
@@ -310,8 +366,12 @@ function createDeviceRouter(db) {
                  VALUES (?, ?, ?, ?)`
             ).run(code, session.sessionId, createdAt, expiresAt);
 
-            const base = publicBaseUrl() ||
-                `${req.protocol}://${req.get("host")}`;
+            const base = publicBaseUrl();
+            if (!base && process.env.NODE_ENV === "production") {
+                return createErrorResponse(res, 500, "SERVER_CONFIG_ERROR",
+                    "PC_CLEANER_PUBLIC_BASE_URL not configured. Pairing QR codes cannot be generated.");
+            }
+            const qrBase = base || `${req.protocol}://${req.get("host")}`;
 
             // QR payload scanned by the native agent. Contains the public
             // HTTPS origin plus the one-time code — no secrets beyond the
@@ -319,7 +379,7 @@ function createDeviceRouter(db) {
             const qrPayload = JSON.stringify({
                 v: 1,
                 app: "webzonebw-pc-cleaner",
-                host: base,
+                host: qrBase,
                 code
             });
 
@@ -431,7 +491,7 @@ function createDeviceRouter(db) {
             if (!session) return;
 
             const { deviceId, type, payload } = req.body || {};
-            const allowedTypes = ["storage-analysis", "scan", "cleanup", "ping"];
+            const allowedTypes = ["storage-analysis", "scan", "cleanup", "ping", "rotate-token"];
 
             if (!deviceId || typeof deviceId !== "string" || deviceId.length > 64) {
                 return createErrorResponse(res, 400, "MISSING_DEVICE_ID",

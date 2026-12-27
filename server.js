@@ -2817,7 +2817,7 @@ if (fs.existsSync(pfxPath)) {
         httpsServer = https.createServer(
             {
                 pfx: fs.readFileSync(pfxPath),
-                passphrase: process.env.HTTPS_PASSPHRASE || "webzonebw",
+                passphrase: process.env.HTTPS_PASSPHRASE,
                 // Additional HTTPS security options
                 minVersion: 'TLSv1.2',
                 ciphers: [

@@ -1,0 +1,17 @@
+# WEBZONEBW PC Cleaner Agent — Python dependencies
+#
+# The agent is designed to run with Python 3.8+ standard library only.
+# The following packages are optional and used via try/except imports:
+#   - wmi:        Alternative memory/CPU info (Windows Management Instrumentation)
+#   - winshell:   Recycle Bin operations
+#
+# Install optional dependencies (Windows):
+#   pip install wmi winshell
+#
+# Core agent requires no third-party packages.
+
+# Optional — for enhanced RAM/CPU info via WMI
+wmi>=1.5.1
+
+# Optional — for Recycle Bin operations
+winshell>=0.6.0

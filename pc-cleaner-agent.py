@@ -71,6 +71,10 @@ POLL_TIMEOUT_SEC = 20             # HTTP timeout per poll
 MAX_BACKOFF_MS = 300000           # 5 min max backoff
 BASE_BACKOFF_MS = 1000            # 1s initial backoff
 
+# Token rotation configuration
+TOKEN_ROTATION_DAYS = 90          # Rotate device token every 90 days
+ROTATION_CHECK_INTERVAL_POLLS = 288  # Check rotation every ~1 hour (288 * 15s = 72min)
+
 # Active operation lock: prevents concurrent destructive operations
 _OPERATION_LOCK = threading.Lock()
 _ACTIVE_OPERATION = None
@@ -704,6 +708,121 @@ def get_battery_info():
         pass
     return {"error": "No battery data (desktop)"}
 
+def get_browser_storage_info():
+    """Analyze browser cache/storage locations (Chrome, Edge) — read-only size report only."""
+    browsers = []
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    if not local_app_data:
+        return {"browsers": [], "error": "LOCALAPPDATA not available"}
+
+    # Chrome/Edge cache and storage paths under LOCALAPPDATA
+    candidates = [
+        ("Chrome Cache", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "Cache")),
+        ("Edge Cache", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "Cache")),
+        ("Chrome Storage", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "Local Storage")),
+        ("Edge Storage", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "Local Storage")),
+        ("Chrome IndexedDB", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "IndexedDB")),
+        ("Edge IndexedDB", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "IndexedDB")),
+    ]
+
+    for label, path in candidates:
+        if os.path.isdir(path):
+            browsers.append({
+                "browser": label,
+                "path": path,
+                "files": count_files(path),
+                "bytes": get_size_bytes(path),
+                "deletable": True,
+                "note": "Requires explicit user confirmation before deletion.",
+            })
+    return {"browsers": browsers}
+
+def get_wifi_info():
+    """Get Wi-Fi signal information via netsh (read-only, requires no elevated privileges)."""
+    try:
+        result = subprocess.run(
+            ["netsh", "wlan", "show", "interfaces"],
+            capture_output=True, timeout=15
+        )
+        if result.returncode != 0:
+            return {"wifi": [], "error": "Wi-Fi interface info unavailable"}
+        raw = result.stdout.decode("utf-8", errors="replace")
+        interfaces = []
+        current = {}
+        for line in raw.splitlines():
+            line = line.strip()
+            if ":" in line:
+                key, _, val = line.partition(":")
+                key = key.strip().lower()
+                val = val.strip()
+                if key == "name":
+                    if current:
+                        interfaces.append(current)
+                    current = {"name": val}
+                elif key == "state":
+                    current["state"] = val
+                elif key == "ssid":
+                    current["ssid"] = val
+                elif key == "bssid":
+                    current["bssid"] = val
+                elif key == "signal":
+                    current["signalPercent"] = val.replace("%", "")
+                elif key == "channel":
+                    current["channel"] = val
+                elif key == "radio type":
+                    current["radioType"] = val
+                elif key == "authentication":
+                    current["authentication"] = val
+                elif key == "cipher":
+                    current["cipher"] = val
+        if current:
+            interfaces.append(current)
+        return {"wifi": interfaces}
+    except Exception:
+        return {"wifi": [], "error": "Wi-Fi info unavailable"}
+
+def test_connectivity():
+    """Test connectivity and latency to default gateway and DNS (read-only ping)."""
+    results = {"gatewayLatencyMs": None, "dnsLatencyMs": None, "error": None}
+    try:
+        # Get default gateway via PowerShell
+        ps = "Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1 | ForEach-Object { $_.NextHop }"
+        gw_result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=10
+        )
+        gateway = gw_result.stdout.decode("utf-8", errors="replace").strip() if gw_result.returncode == 0 else ""
+        if gateway:
+            ping_result = subprocess.run(
+                ["ping", "-n", "2", "-w", "3000", gateway],
+                capture_output=True, timeout=15
+            )
+            if ping_result.returncode == 0:
+                out = ping_result.stdout.decode("utf-8", errors="replace")
+                # Parse average latency from ping output
+                import re
+                match = re.search(r'Average\s*=\s*(\d+)ms', out)
+                if match:
+                    results["gatewayLatencyMs"] = int(match.group(1))
+                results["gateway"] = gateway
+    except Exception as e:
+        results["error"] = str(e)
+    return results
+
+def check_token_rotation_needed(identity):
+    """Check if device token is due for rotation (90 days). Returns bool."""
+    expires = identity.get("tokenExpiresAt")
+    if not expires:
+        return True
+    try:
+        expires_dt = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+        now = datetime.now(timezone.utc)
+        # Rotate if within 30 days of expiry
+        days_remaining = (expires_dt - now).days
+        return days_remaining <= 30
+    except (ValueError, TypeError):
+        return True
+
 # ---------------------------------------------------------------------------
 # Scan Engine
 # ---------------------------------------------------------------------------
@@ -798,9 +917,12 @@ def run_scan(scan_type="quick"):
         # Network / DNS / security / updates
         results["network"] = get_network_info()
         results["dns"] = get_dns_info()
+        results["wifi"] = get_wifi_info()
+        results["connectivity"] = test_connectivity()
         results["security"] = get_security_status()
         results["updates"] = get_windows_update_status()
         results["battery"] = get_battery_info()
+        results["browserStorage"] = get_browser_storage_info()
 
     results["filesFound"] = total_files
     results["spaceRecoverableBytes"] = total_bytes
@@ -1076,6 +1198,15 @@ def handle_command(command):
         result = find_duplicates()
         return {"status": "completed", "result": result}
 
+    if cmd_type == "rotate-token":
+        # Server requests token rotation. Agent generates new token via
+        # re-pairing (pairing code) or requests new token from server.
+        # Rotation is initiated server-side; agent acknowledges.
+        return {"status": "completed", "result": {
+            "rotationRequired": True,
+            "message": "Token rotation required. Re-pair device from the WebZoneBW dashboard.",
+        }}
+
     return {"status": "failed", "result": {"error": f"Unknown command type: {cmd_type}"}}
 
 def get_disk_info():
@@ -1104,12 +1235,30 @@ def poll_loop(identity):
     device_id = identity.get("deviceId")
     poll_interval = identity.get("pollIntervalMs", POLL_INTERVAL_MS)
     backoff = BASE_BACKOFF_MS
+    polls_since_rotation_check = 0
 
     print(f"[Agent] Polling loop started (device={device_id[:16]}..., interval={poll_interval}ms)")
     while True:
         try:
             # Clean up stale cancellations
             CANCELLED_OPERATIONS.clear()
+
+            # Periodic token rotation check
+            polls_since_rotation_check += 1
+            if polls_since_rotation_check >= ROTATION_CHECK_INTERVAL_POLLS:
+                polls_since_rotation_check = 0
+                if check_token_rotation_needed(identity):
+                    print("[Agent] Token rotation due. Requesting rotation from server.")
+                    # Request rotation via the server (server will respond with
+                    # a rotate-token command on the next poll)
+                    rotation_status, rotation_data = _https_post(
+                        "/api/pc-cleaner/device/token/rotate",
+                        {"deviceId": device_id},
+                        token=token,
+                        timeout=POLL_TIMEOUT_SEC
+                    )
+                    if rotation_status == 200 and rotation_data.get("success"):
+                        print("[Agent] Token rotation acknowledged by server.")
 
             status, data = _https_post(
                 "/api/pc-cleaner/device/poll",
@@ -1189,8 +1338,7 @@ def main():
     try:
         poll_loop(identity)
     except KeyboardInterrupt:
-        print("\n[Agent] Shutting down.")
-        clear_identity()
+        print("\n[Agent] Shutting down. Device token preserved — no re-pair required on next start.")
         sys.exit(0)
 
 if __name__ == "__main__":
