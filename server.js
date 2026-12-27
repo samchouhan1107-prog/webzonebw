@@ -507,6 +507,7 @@ function initDb() {
     const db = new Database(DB_PATH);
     db.pragma("journal_mode = WAL");
     db.pragma("foreign_keys = ON");
+    db.pragma("busy_timeout = 5000");
 
     // Sessions table
     db.exec(`
@@ -618,6 +619,65 @@ function initDb() {
             createdAt TEXT NOT NULL,
             ip TEXT,
             userAgent TEXT
+        );
+    `);
+
+    // PC Cleaner - scan records
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_scans (
+            scanId TEXT PRIMARY KEY,
+            platform TEXT NOT NULL,
+            deviceType TEXT,
+            agentConnected INTEGER DEFAULT 0,
+            scanType TEXT NOT NULL,
+            status TEXT NOT NULL,
+            filesFound INTEGER DEFAULT 0,
+            spaceRecoverableBytes INTEGER DEFAULT 0,
+            categories TEXT,
+            startedAt TEXT NOT NULL,
+            completedAt TEXT,
+            errorMessage TEXT
+        );
+    `);
+
+    // PC Cleaner - cleanup operation records
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_cleanups (
+            cleanupId TEXT PRIMARY KEY,
+            scanId TEXT,
+            operationType TEXT NOT NULL,
+            status TEXT NOT NULL,
+            filesDeleted INTEGER DEFAULT 0,
+            spaceFreedBytes INTEGER DEFAULT 0,
+            errors TEXT,
+            startedAt TEXT NOT NULL,
+            completedAt TEXT,
+            userConfirmed INTEGER DEFAULT 0,
+            FOREIGN KEY (scanId) REFERENCES pc_cleaner_scans(scanId)
+        );
+    `);
+
+    // PC Cleaner - local agent connection settings
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_settings (
+            settingKey TEXT PRIMARY KEY,
+            settingValue TEXT NOT NULL,
+            updatedAt TEXT NOT NULL
+        );
+    `);
+
+    // PC Cleaner - duplicate file records
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_duplicates (
+            duplicateId TEXT PRIMARY KEY,
+            scanId TEXT NOT NULL,
+            fileHash TEXT NOT NULL,
+            fileSize INTEGER NOT NULL,
+            fileCount INTEGER NOT NULL,
+            totalSize INTEGER NOT NULL,
+            filePaths TEXT NOT NULL,
+            status TEXT DEFAULT 'pending',
+            FOREIGN KEY (scanId) REFERENCES pc_cleaner_scans(scanId)
         );
     `);
 
@@ -1217,6 +1277,380 @@ app.post("/api/contact/message", (req, res) => {
     }
 });
 
+/* ============================================================
+ * PC CLEANER API — LOCAL AGENT PROXY & WEB CLEANER
+ * ============================================================
+ * All PC Cleaner routes require an active session.
+ * Windows mode proxies to the local Windows companion agent.
+ * Mobile mode performs browser/site-data cleanup only.
+ * ============================================================ */
+
+const PC_CLEANER_AGENT_URL = process.env.PC_CLEANER_AGENT_URL || "http://127.0.0.1:8765";
+const PC_CLEANER_AGENT_TOKEN = process.env.PC_CLEANER_AGENT_TOKEN || crypto.randomBytes(32).toString("hex");
+
+// In-memory tracking of active scan/cleanup operations
+const pcCleanerOperations = new Map();
+
+function requirePcCleanerSession(req, res) {
+    const session = getUserSession(req);
+    if (!session) {
+        return createErrorResponse(res, 401, 'NO_SESSION', 'Active session required for PC Cleaner operations.');
+    }
+    return session;
+}
+
+// CSRF double-submit token validation for destructive PC Cleaner operations
+const pcCleanerCsrfTokens = new Map(); // token => { sessionId, createdAt, used }
+
+function generatePcCleanerCsrfToken(sessionId) {
+    const token = crypto.randomBytes(32).toString("hex");
+    pcCleanerCsrfTokens.set(token, {
+        sessionId,
+        createdAt: Date.now(),
+        used: false,
+    });
+    // Cleanup old tokens (older than 1 hour)
+    const cutoff = Date.now() - 3600000;
+    for (const [t, info] of pcCleanerCsrfTokens.entries()) {
+        if (info.createdAt < cutoff || info.used) {
+            pcCleanerCsrfTokens.delete(t);
+        }
+    }
+    return token;
+}
+
+function validatePcCleanerCsrfToken(req) {
+    const headerToken = req.headers["x-pc-cleaner-csrf"];
+    const bodyToken = req.body && req.body.csrfToken;
+    const token = headerToken || bodyToken;
+    if (!token) return false;
+    const info = pcCleanerCsrfTokens.get(token);
+    if (!info || info.used) return false;
+    // Bind token to the session that created it
+    const session = getUserSession(req);
+    if (!session || info.sessionId !== session.sessionId) return false;
+    info.used = true; // single-use token
+    return true;
+}
+
+function validatePcCleanerPath(filePath) {
+    // Allowlist of safe cleanup directories on Windows
+    const allowedRoots = [
+        process.env.TEMP || "C:\\Windows\\Temp",
+        process.env.LOCALAPPDATA || "C:\\Users\\",
+    ];
+    if (!filePath) return false;
+    // Normalize slashes and collapse .. sequences before any prefix check
+    let normalized = String(filePath).replace(/\//g, "\\");
+    normalized = path.normalize(normalized).toLowerCase();
+    // Reject any path that still contains traversal after normalization
+    if (normalized.includes("\\..\\") || normalized.startsWith("..")) {
+        return false;
+    }
+    // Block system directories (prefix match on normalized path)
+    const blockedRoots = ["c:\\windows\\system32", "c:\\windows\\syswow64", "c:\\windows\\winsxs", "c:\\windows\\boot", "c:\\windows\\winre"];
+    for (const blocked of blockedRoots) {
+        if (normalized.startsWith(blocked)) {
+            return false;
+        }
+    }
+    // Block personal document folders (substring match on normalized path)
+    const personalFolders = ["c:\\users\\", "\\documents\\", "\\desktop\\", "\\pictures\\", "\\downloads\\"];
+    for (const personal of personalFolders) {
+        if (normalized.includes(personal)) {
+            return false;
+        }
+    }
+    // Must be within an explicitly allowed temp/cache directory
+    const allowedNormalized = allowedRoots.map(r => path.normalize(String(r || "")).toLowerCase());
+    let withinAllowed = false;
+    for (const root of allowedNormalized) {
+        if (normalized.startsWith(root)) {
+            withinAllowed = true;
+            break;
+        }
+    }
+    return withinAllowed;
+}
+
+async function callPcCleanerAgent(endpoint, method = "GET", body = null) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+        const response = await fetch(`${PC_CLEANER_AGENT_URL}${endpoint}`, {
+            method,
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${PC_CLEANER_AGENT_TOKEN}`,
+                "X-WebZoneBW-Source": "webzonebw-api"
+            },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: controller.signal
+        });
+        clearTimeout(timeout);
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, status: response.status, data };
+    } catch (error) {
+        clearTimeout(timeout);
+        return { ok: false, status: 0, data: { error: error.message } };
+    }
+}
+
+// GET /api/pc-cleaner/status — agent connection status + platform info
+app.get("/api/pc-cleaner/status", (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        const ua = req.headers["user-agent"] || "";
+        const platform = ua.includes("Windows") ? "windows"
+            : ua.includes("Android") ? "android"
+            : ua.includes("iPhone") || ua.includes("iPad") ? "ios"
+            : "unknown";
+
+        const csrfToken = generatePcCleanerCsrfToken(session.sessionId);
+
+        res.json({
+            success: true,
+            platform,
+            agentConfigured: Boolean(PC_CLEANER_AGENT_URL),
+            agentUrl: PC_CLEANER_AGENT_URL,
+            csrfToken,
+            capabilities: platform === "windows"
+                ? ["scan-temp", "recycle-bin", "duplicates", "startup-apps", "disk-health", "browser-cache", "installed-apps", "ram-cpu"]
+                : ["web-storage-clear", "service-worker-clear", "site-cache-clear"]
+        });
+    } catch (error) {
+        createErrorResponse(res, 500, 'PC_CLEANER_STATUS_FAILED', error.message);
+    }
+});
+
+// POST /api/pc-cleaner/scan — start a read-only scan
+app.post("/api/pc-cleaner/scan", async (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        if (!validatePcCleanerCsrfToken(req)) {
+            return createErrorResponse(res, 403, 'CSRF_TOKEN_INVALID', 'CSRF token missing or invalid.');
+        }
+
+        const { scanType = "quick", platform = "web" } = req.body || {};
+        const scanId = `PCSCAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+        const now = new Date().toISOString();
+
+        // Record scan initiation
+        db.prepare(
+            `INSERT INTO pc_cleaner_scans (scanId, platform, deviceType, agentConnected, scanType, status, startedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+            scanId, platform, req.headers["user-agent"] ? "desktop" : "mobile",
+            platform === "windows" ? 1 : 0,
+            scanType, "running", now
+        );
+
+        let result;
+
+        if (platform === "windows") {
+            // Proxy to local Windows agent
+            result = await callPcCleanerAgent("/api/scan", "POST", { scanType, scanId });
+            if (!result.ok) {
+                db.prepare(`UPDATE pc_cleaner_scans SET status = 'error', errorMessage = ?, completedAt = ? WHERE scanId = ?`)
+                    .run(result.data.error || "Agent unreachable", new Date().toISOString(), scanId);
+                return createErrorResponse(res, 502, 'AGENT_UNREACHABLE',
+                    'Local Windows agent is not reachable. Install and start the WebZoneBW PC Cleaner Agent.', {
+                    scanId,
+                    agentUrl: PC_CLEANER_AGENT_URL
+                });
+            }
+            result = result.data;
+        } else {
+            // Mobile/web cleaner mode — read-only site storage info
+            result = {
+                scanId,
+                platform,
+                scanType,
+                status: "completed",
+                filesFound: 0,
+                spaceRecoverableBytes: 0,
+                categories: {
+                    siteCache: { count: 0, bytes: 0 },
+                    localStorage: { count: 0, bytes: 0 },
+                    indexedDB: { count: 0, bytes: 0 },
+                    serviceWorker: { count: 0, bytes: 0 }
+                },
+                message: "Mobile web cleaner mode — scan performed client-side in browser.",
+                completedAt: new Date().toISOString()
+            };
+        }
+
+        // Update scan record with results
+        db.prepare(
+            `UPDATE pc_cleaner_scans SET status = ?, filesFound = ?, spaceRecoverableBytes = ?, categories = ?, completedAt = ? WHERE scanId = ?`
+        ).run(
+            result.status || "completed",
+            result.filesFound || 0,
+            result.spaceRecoverableBytes || 0,
+            JSON.stringify(result.categories || {}),
+            result.completedAt || new Date().toISOString(),
+            scanId
+        );
+
+        res.json({ success: true, scanId, ...result });
+    } catch (error) {
+        createErrorResponse(res, 500, 'PC_CLEANER_SCAN_FAILED', error.message);
+    }
+});
+
+// POST /api/pc-cleaner/cleanup — execute cleanup (requires explicit confirmation)
+app.post("/api/pc-cleaner/cleanup", async (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        if (!validatePcCleanerCsrfToken(req)) {
+            return createErrorResponse(res, 403, 'CSRF_TOKEN_INVALID', 'CSRF token missing or invalid.');
+        }
+
+        const { scanId, operationType, confirm = false, targetPaths = [] } = req.body || {};
+
+        if (!confirm) {
+            return createErrorResponse(res, 400, 'CONFIRMATION_REQUIRED',
+                'Explicit confirmation is required before cleanup.', { requiresConfirm: true });
+        }
+
+        if (!scanId || !operationType) {
+            return createErrorResponse(res, 400, 'MISSING_FIELDS', 'scanId and operationType are required.');
+        }
+
+        const scan = db.prepare("SELECT * FROM pc_cleaner_scans WHERE scanId = ?").get(scanId);
+        if (!scan) {
+            return createErrorResponse(res, 404, 'SCAN_NOT_FOUND', 'Scan record not found.');
+        }
+
+        const cleanupId = `PCCLEAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+        const now = new Date().toISOString();
+
+        // Validate target paths against allowlist
+        for (const p of targetPaths) {
+            if (!validatePcCleanerPath(p)) {
+                return createErrorResponse(res, 400, 'PATH_NOT_ALLOWED',
+                    `Path not in allowlist: ${p}`);
+            }
+        }
+
+        // Record cleanup initiation
+        db.prepare(
+            `INSERT INTO pc_cleaner_cleanups (cleanupId, scanId, operationType, status, startedAt, userConfirmed)
+             VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(cleanupId, scanId, operationType, "running", now, 1);
+
+        let result;
+
+        if (scan.platform === "windows") {
+            result = await callPcCleanerAgent("/api/cleanup", "POST", {
+                cleanupId, operationType, targetPaths, scanId
+            });
+            if (!result.ok) {
+                db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'error', errors = ?, completedAt = ? WHERE cleanupId = ?`)
+                    .run(JSON.stringify(result.data), new Date().toISOString(), cleanupId);
+                return createErrorResponse(res, 502, 'AGENT_CLEANUP_FAILED', result.data.error || 'Cleanup failed.', { cleanupId });
+            }
+            result = result.data;
+        } else {
+            // Mobile/web cleaner — client-side only, server acknowledges
+            result = {
+                cleanupId,
+                operationType,
+                status: "completed",
+                filesDeleted: 0,
+                spaceFreedBytes: 0,
+                message: "Web cleaner cleanup performed client-side. See browser for results."
+            };
+        }
+
+        // Update cleanup record
+        db.prepare(
+            `UPDATE pc_cleaner_cleanups SET status = ?, filesDeleted = ?, spaceFreedBytes = ?, completedAt = ? WHERE cleanupId = ?`
+        ).run(
+            result.status || "completed",
+            result.filesDeleted || 0,
+            result.spaceFreedBytes || 0,
+            result.completedAt || new Date().toISOString(),
+            cleanupId
+        );
+
+        res.json({ success: true, cleanupId, ...result });
+    } catch (error) {
+        createErrorResponse(res, 500, 'PC_CLEANER_CLEANUP_FAILED', error.message);
+    }
+});
+
+// GET /api/pc-cleaner/history — scan and cleanup history
+app.get("/api/pc-cleaner/history", (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        const scans = db.prepare("SELECT * FROM pc_cleaner_scans ORDER BY startedAt DESC LIMIT 50").all();
+        const cleanups = db.prepare("SELECT * FROM pc_cleaner_cleanups ORDER BY startedAt DESC LIMIT 50").all();
+
+        res.json({ success: true, scans, cleanups });
+    } catch (error) {
+        createErrorResponse(res, 500, 'PC_CLEANER_HISTORY_FAILED', error.message);
+    }
+});
+
+// POST /api/pc-cleaner/cancel — cancel an ongoing operation
+app.post("/api/pc-cleaner/cancel", (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        if (!validatePcCleanerCsrfToken(req)) {
+            return createErrorResponse(res, 403, 'CSRF_TOKEN_INVALID', 'CSRF token missing or invalid.');
+        }
+
+        const { operationId, operationType = "scan" } = req.body || {};
+
+        // Signal cancellation to the local agent if connected (Windows mode)
+        if (operationType === "scan" || operationType === "cleanup") {
+            callPcCleanerAgent("/api/cancel", "POST", { operationId });
+        }
+
+        pcCleanerOperations.delete(operationId);
+
+        if (operationType === "cleanup") {
+            db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'cancelled', completedAt = ? WHERE cleanupId = ?`)
+                .run(new Date().toISOString(), operationId);
+        } else {
+            db.prepare(`UPDATE pc_cleaner_scans SET status = 'cancelled', completedAt = ? WHERE scanId = ?`)
+                .run(new Date().toISOString(), operationId);
+        }
+
+        res.json({ success: true, cancelled: true, operationId });
+    } catch (error) {
+        createErrorResponse(res, 500, 'PC_CLEANER_CANCEL_FAILED', error.message);
+    }
+});
+
+// GET /api/pc-cleaner/web-storage — site storage info for mobile/web cleaner
+app.get("/api/pc-cleaner/web-storage", (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        res.json({
+            success: true,
+            storageType: "client-side",
+            message: "Storage information is gathered client-side via browser APIs. Call /api/pc-cleaner/web-storage-info from the browser.",
+            supported: true
+        });
+    } catch (error) {
+        createErrorResponse(res, 500, 'WEB_STORAGE_FAILED', error.message);
+    }
+});
+
 app.use("/api", (req, res, next) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     next();
@@ -1587,6 +2021,8 @@ function resolveHtmlPageFromRoute(requestPath) {
         "/soundbox": path.join(__dirname, "soundbox.html"),
         "/soundbox.html": path.join(__dirname, "soundbox.html"),
         "/music": path.join(__dirname, "soundbox.html"),
+        "/pc-cleaner": path.join(__dirname, "pc-cleaner.html"),
+        "/pc-cleaner.html": path.join(__dirname, "pc-cleaner.html"),
         "/er": path.join(__dirname, "er", "index.html"),
         "/er/": path.join(__dirname, "er", "index.html"),
         "/er/index": path.join(__dirname, "er", "index.html"),
