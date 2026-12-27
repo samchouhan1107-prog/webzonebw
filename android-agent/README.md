@@ -10,15 +10,15 @@ support publicly until a real APK is installed and tested.
 
 ## Capabilities (implemented in code)
 
-| Capability | API used | Requires user approval |
-|---|---|---|
-| App sandbox storage analysis | `context.cacheDir`, `StatFs` | No |
-| App cache scan (preview only) | `java.io.File` walk | No |
-| App cache cleanup (confirm required) | `File.delete()` on own cache | Web + in-app confirm |
-| MediaStore inventory (read-only) | `MediaStore` query | Read-only |
-| Duplicate detection (SAF locations) | `Storage Access Framework` | User picks folders |
-| Duplicate deletion | SAF delete (user-approved) | OS dialog + web confirm |
-| Device pairing (QR) | ML Kit barcode + HTTPS | Camera permission |
+| Capability                           | API used                     | Requires user approval  |
+| ------------------------------------ | ---------------------------- | ----------------------- |
+| App sandbox storage analysis         | `context.cacheDir`, `StatFs` | No                      |
+| App cache scan (preview only)        | `java.io.File` walk          | No                      |
+| App cache cleanup (confirm required) | `File.delete()` on own cache | Web + in-app confirm    |
+| MediaStore inventory (read-only)     | `MediaStore` query           | Read-only               |
+| Duplicate detection (SAF locations)  | `Storage Access Framework`   | User picks folders      |
+| Duplicate deletion                   | SAF delete (user-approved)   | OS dialog + web confirm |
+| Device pairing (QR)                  | ML Kit barcode + HTTPS       | Camera permission       |
 
 ## Not implemented / deliberately excluded
 

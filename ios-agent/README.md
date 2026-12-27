@@ -9,14 +9,14 @@ Do not claim iOS support publicly until a real build is tested on device.
 
 ## Capabilities (implemented in code, sandbox-respecting)
 
-| Capability | API | Notes |
-|---|---|---|
-| App cache analysis | `FileManager` + `URLResourceValues` | Sandbox only |
-| Free/total disk report | `volumeAvailableCapacityForImportantUsage` | Read-only |
-| Duplicate detection | Size filter + streaming SHA-256 | On user-picked files only |
-| User-picked file listing | Security-scoped URLs from `UIDocumentPicker` | Requires user pick |
-| User-approved deletion | In-app confirmation UI | Never silent |
-| Device pairing | HTTPS + Keychain-stored token | 8-char code from website |
+| Capability               | API                                          | Notes                     |
+| ------------------------ | -------------------------------------------- | ------------------------- |
+| App cache analysis       | `FileManager` + `URLResourceValues`          | Sandbox only              |
+| Free/total disk report   | `volumeAvailableCapacityForImportantUsage`   | Read-only                 |
+| Duplicate detection      | Size filter + streaming SHA-256              | On user-picked files only |
+| User-picked file listing | Security-scoped URLs from `UIDocumentPicker` | Requires user pick        |
+| User-approved deletion   | In-app confirmation UI                       | Never silent              |
+| Device pairing           | HTTPS + Keychain-stored token                | 8-char code from website  |
 
 ## Deliberately NOT implemented
 
