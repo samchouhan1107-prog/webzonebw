@@ -74,11 +74,11 @@ BLOCKED_PREFIXES = [
 ]
 
 PERSONAL_FOLDERS = [
-    r"\Documents\",
-    r"\Desktop\",
-    r"\Pictures\",
-    r"\Downloads\",
-    r"\Documents and Settings\",
+    "\\Documents\\",
+    "\\Desktop\\",
+    "\\Pictures\\",
+    "\\Downloads\\",
+    "\\Documents and Settings\\",
 ]
 
 # ---------------------------------------------------------------------------
