@@ -11,65 +11,102 @@
     --webzone-snow-count-tablet: 21;
     --webzone-snow-count-mobile: 11;
 
-    /* Size / speed / opacity ranges */
-    --webzone-snow-min-size: 2px;
-    --webzone-snow-max-size: 7px;
-    --webzone-snow-min-duration: 7s;
-    --webzone-snow-max-duration: 16s;
-    --webzone-snow-drift-px: 26px;
+    /* Glyph (❄️) size range — clearly recognisable but not oversized */
+    --webzone-snow-min-size: 9px;
+    --webzone-snow-max-size: 19px;
 
-    --webzone-snow-opacity-min: 0.55;
-    --webzone-snow-opacity-max: 0.88;
+    /* Subtle dot particle size range (depth, not distraction) */
+    --webzone-snow-dot-min-size: 2px;
+    --webzone-snow-dot-max-size: 4px;
+
+    /* Speed / duration — gentle, continuous */
+    --webzone-snow-min-duration: 7s;
+    --webzone-snow-max-duration: 14s;
+
+    /* 120-degree trajectory: consistent leftward drift magnitude.
+       Combined with the downward fall this yields a down-and-to-the-left
+       diagonal path (~30° past vertical towards the left). */
+    --webzone-snow-drift-px: 40px;
+
+    /* Slight rotation as flakes fall */
+    --webzone-snow-rotate-deg: 10deg;
+
+    /* Opacity — soft, restrained */
+    --webzone-snow-opacity-min: 0.45;
+    --webzone-snow-opacity-max: 0.82;
 
     /* Colours */
     --webzone-snow-color: #FFFFFF;
     --webzone-snow-glow-color: #BDEBFF;
 }
 
-/* Full-viewport overlay. Placed behind content by DOM order (inserted as first
-   child of <body>) and by pointer-events: none so it never blocks scrolling,
-   clicking, typing or touch. Kept above the page background. */
+/* Full-viewport overlay. Covers the entire viewport geometrically — including
+   behind the left sidebar, header, nav, cards and panels — so there are no
+   coverage gaps. Placed as the first child of <body> so it paints behind all
+   interactive content (above page backgrounds, below sidebars/nav/modals).
+   pointer-events: never blocks scrolling, clicking, typing or touch. */
 .webzone-snow-overlay {
     position: fixed;
     inset: 0;
     z-index: auto;
     pointer-events: none;
-    overflow: hidden;
+    /* Intentionally no overflow: hidden — flakes enter from above the
+       viewport (top: negative) and fall in. Absolutely positioned flakes are
+       out of flow, so this does not create document scrollbars. */
 }
 
-/* Individual flake */
+/* Base flake: positioning + smooth continuous fall (CSS-only, no per-frame JS) */
 .webzone-snow-flake {
     position: absolute;
     pointer-events: none;
-    border-radius: 50%;
-    background: var(--webzone-snow-color);
     opacity: 0;
     animation: webzone-snow-fall linear infinite;
     will-change: transform, opacity;
 }
 
-/* Occasional softly glowing ice-blue flake */
+/* Recognisable snowflake glyphs (❄️) — the dominant particle type */
+.webzone-snow-glyph {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--webzone-snow-color);
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Subtle white circular particles — small number, for depth only */
+.webzone-snow-dot {
+    border-radius: 50%;
+    background: var(--webzone-snow-color);
+}
+
+/* Occasional softly glowing ice-blue flake (glyph or dot) — restrained */
 .webzone-snow-flake.glow {
+    color: var(--webzone-snow-glow-color);
     background: var(--webzone-snow-glow-color);
     box-shadow:
         0 0 8px var(--webzone-snow-glow-color),
-        0 0 16px rgba(189, 235, 255, 0.45),
-        0 0 24px rgba(189, 235, 255, 0.25);
+        0 0 14px rgba(189, 235, 255, 0.4),
+        0 0 20px rgba(189, 235, 255, 0.22);
 }
 
+/* 120-degree diagonal trajectory: down and consistently to the left.
+   Start: above viewport, faded in. End: off the bottom with leftward drift
+   and slight rotation. Soft opacity fade in/out — no sudden jumps. */
 @keyframes webzone-snow-fall {
     0% {
-        transform: translate3d(0, -12%, 0) rotate(0deg);
+        transform: translate3d(0, -10%, 0) rotate(0deg);
         opacity: 0;
     }
-    12% {
+    14% {
         opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
     }
-    88% {
+    86% {
         opacity: var(--flake-opacity, var(--webzone-snow-opacity-min));
     }
     100% {
-        transform: translate3d(var(--drift-x, 0), 112vh, 0) rotate(360deg);
+        transform: translate3d(var(--drift-x, 0), 112vh, 0) rotate(var(--rotate, 0deg));
         opacity: 0;
     }
 }
