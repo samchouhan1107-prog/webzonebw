@@ -666,6 +666,19 @@ function initDb() {
         );
     `);
 
+    // PC Cleaner - add deviceId/commandId columns to scans (agent-initiated polling)
+    try {
+        db.exec(`ALTER TABLE pc_cleaner_scans ADD COLUMN deviceId TEXT`);
+    } catch (e) { /* column may already exist */ }
+    try {
+        db.exec(`ALTER TABLE pc_cleaner_scans ADD COLUMN commandId TEXT`);
+    } catch (e) { /* column may already exist */ }
+
+    // PC Cleaner - add commandId column to cleanups (agent-initiated polling)
+    try {
+        db.exec(`ALTER TABLE pc_cleaner_cleanups ADD COLUMN commandId TEXT`);
+    } catch (e) { /* column may already exist */ }
+
     // PC Cleaner - duplicate file records
     db.exec(`
         CREATE TABLE IF NOT EXISTS pc_cleaner_duplicates (
@@ -1284,22 +1297,21 @@ app.post("/api/contact/message", (req, res) => {
 });
 
 /* ============================================================
- * PC CLEANER API — LOCAL AGENT PROXY & WEB CLEANER
+ * PC CLEANER API — DEVICE COMMAND ROUTE & WEB CLEANER
  * ============================================================
  * All PC Cleaner routes require an active session.
- * Windows mode proxies to the local Windows companion agent.
- * Mobile mode performs browser/site-data cleanup only.
+ * Windows mode uses agent-initiated device polling: commands are
+ * queued via /api/pc-cleaner/device/command and picked up by the
+ * native agent over HTTPS. The server never connects to a visitor's
+ * 127.0.0.1. Mobile mode performs browser/site-data cleanup only.
  * ============================================================ */
 
-const PC_CLEANER_AGENT_URL = process.env.PC_CLEANER_AGENT_URL || "http://127.0.0.1:8765";
-const PC_CLEANER_AGENT_TOKEN = process.env.PC_CLEANER_AGENT_TOKEN;
-
-if (!PC_CLEANER_AGENT_TOKEN) {
-    throw new Error("PC_CLEANER_AGENT_TOKEN environment variable is required. Set it in .env before starting the server.");
-}
-
 // In-memory tracking of active scan/cleanup operations with ownership
-const pcCleanerOperations = new Map(); // operationId => { sessionId, operationType, startedAt }
+const pcCleanerOperations = new Map(); // operationId => { sessionId, operationType, startedAt, deviceId? }
+
+// Cancellation set for agent-initiated polling operations (Windows/agent mode).
+// The Windows agent checks this set on its next poll and honours cancellation.
+const CANCELLED_OPERATIONS = new Set();
 
 // Dedicated rate limiting for PC Cleaner scan/cleanup endpoints (stricter than the
 // general /api limiter) to mitigate repeated cleanup requests and abuse.
@@ -1475,28 +1487,9 @@ function validatePcCleanerPath(filePath) {
     return withinAllowed;
 }
 
-async function callPcCleanerAgent(endpoint, method = "GET", body = null) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-    try {
-        const response = await fetch(`${PC_CLEANER_AGENT_URL}${endpoint}`, {
-            method,
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${PC_CLEANER_AGENT_TOKEN}`,
-                "X-WebZoneBW-Source": "webzonebw-api"
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: controller.signal
-        });
-        clearTimeout(timeout);
-        const data = await response.json().catch(() => ({}));
-        return { ok: response.ok, status: response.status, data };
-    } catch (error) {
-        clearTimeout(timeout);
-        return { ok: false, status: 0, data: { error: error.message } };
-    }
-}
+// PC_CLEANER_AGENT_URL / PC_CLEANER_AGENT_TOKEN are no longer required.
+// Windows agents register via /api/pc-cleaner/device/register and poll
+// /api/pc-cleaner/device/poll over HTTPS. No localhost proxy is used.
 
 // GET /api/pc-cleaner/status — agent connection status + platform info
 app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
@@ -1512,34 +1505,53 @@ app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
 
         const csrfToken = generatePcCleanerCsrfToken(session.sessionId);
 
-        // Real agent connectivity probe (short timeout so the status endpoint
-        // stays responsive). The agent is only reported connected when it
-        // actually answers its /api/health endpoint.
+        // Determine agent connectivity via device pairing state.
+        // Windows agents register via /api/pc-cleaner/device/register and poll
+        // over HTTPS — the server never connects to a visitor's 127.0.0.1.
         let agentConnected = false;
         let agentType = "none";
-        if (PC_CLEANER_AGENT_URL && PC_CLEANER_AGENT_TOKEN) {
-            // The agent exposes an unauthenticated /health endpoint (see
-            // pc-cleaner-agent.py do_GET) — use it for the connectivity probe.
-            const probe = await callPcCleanerAgent("/health", "GET", null);
-            agentConnected = Boolean(probe && probe.ok);
-            if (agentConnected) {
-                agentType = platform === "android" ? "android-native" : "windows-local";
+        let deviceId = null;
+
+        try {
+            // Check for an active paired device owned by this session.
+            const deviceRow = db.prepare(
+                `SELECT deviceId, platform, status, lastSeenAt
+                 FROM pc_cleaner_devices
+                 WHERE ownerSessionId = ? AND status = 'active'
+                 ORDER BY lastSeenAt DESC LIMIT 1`
+            ).get(session.sessionId);
+
+            if (deviceRow) {
+                deviceId = deviceRow.deviceId;
+                const online = deviceRow.lastSeenAt &&
+                    (Date.now() - new Date(deviceRow.lastSeenAt).getTime()) < 5 * 60 * 1000;
+                if (online) {
+                    agentConnected = true;
+                    agentType = deviceRow.platform === "android" ? "android-native"
+                        : deviceRow.platform === "ios" ? "ios-native"
+                        : "windows-native";
+                }
             }
+        } catch (e) {
+            // Table may not exist yet if device routes not initialised; fail open to web mode.
         }
+
+        // Capability sets are declared conservatively — never claim unsupported
+        // OS-level cleaning on platforms that cannot deliver it.
+        const webOnlyCaps = ["web-storage-clear", "service-worker-clear", "site-cache-clear"];
+        const fullCaps = ["scan-temp", "recycle-bin", "duplicates", "startup-apps",
+                         "disk-health", "browser-cache", "installed-apps", "ram-cpu",
+                         "network-diagnostics", "security-status", "update-status"];
 
         res.json({
             success: true,
             platform,
-            agentConfigured: Boolean(PC_CLEANER_AGENT_URL && PC_CLEANER_AGENT_TOKEN),
+            deviceId,
             agentConnected,
             agentType,
-            agentUrl: PC_CLEANER_AGENT_URL,
             csrfToken,
-            capabilities: agentConnected
-                ? (platform === "android"
-                    ? ["os-level-clean", "app-cache", "system-temp", "downloads"]
-                    : ["scan-temp", "recycle-bin", "duplicates", "startup-apps", "disk-health", "browser-cache", "installed-apps", "ram-cpu"])
-                : ["web-storage-clear", "service-worker-clear", "site-cache-clear"]
+            capabilities: agentConnected ? fullCaps : webOnlyCaps,
+            pairingRequired: platform === "windows" && !agentConnected
         });
     } catch (error) {
         createErrorResponse(res, 500, 'PC_CLEANER_STATUS_FAILED', error.message);
@@ -1577,19 +1589,37 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
 
         let result;
 
-        if (platform === "windows") {
-            // Proxy to local Windows agent
-            result = await callPcCleanerAgent("/api/scan", "POST", { scanType, scanId });
-            if (!result.ok) {
-                db.prepare(`UPDATE pc_cleaner_scans SET status = 'error', errorMessage = ?, completedAt = ? WHERE scanId = ?`)
-                    .run(result.data.error || "Agent unreachable", new Date().toISOString(), scanId);
-                return createErrorResponse(res, 502, 'AGENT_UNREACHABLE',
-                    'Local Windows agent is not reachable. Install and start the WebZoneBW PC Cleaner Agent.', {
-                    scanId,
-                    agentUrl: PC_CLEANER_AGENT_URL
-                });
-            }
-            result = result.data;
+        // Windows: queue a scan command via the device command queue
+        // (agent-initiated polling). The server never connects to the visitor's
+        // localhost. Web/mobile mode remains synchronous client-side scan.
+        const deviceRow = platform === "windows" && session
+            ? db.prepare(
+                `SELECT deviceId FROM pc_cleaner_devices
+                 WHERE ownerSessionId = ? AND status = 'active'
+                 ORDER BY lastSeenAt DESC LIMIT 1`
+            ).get(session.sessionId)
+            : null;
+
+        if (platform === "windows" && deviceRow) {
+            // Async: queue device command, return commandId for frontend polling.
+            const commandId = `PCCMD-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+            db.prepare(
+                `INSERT INTO pc_cleaner_device_commands
+                 (commandId, deviceId, ownerSessionId, type, payload, status, createdAt)
+                 VALUES (?, ?, ?, ?, 'scan', 'pending', ?)`
+            ).run(commandId, deviceRow.deviceId, session.sessionId, JSON.stringify({ scanType, scanId }), now);
+
+            db.prepare(
+                `UPDATE pc_cleaner_scans SET status = 'queued', deviceId = ?, commandId = ? WHERE scanId = ?`
+            ).run(deviceRow.deviceId, commandId, scanId);
+
+            result = { status: "queued", commandId };
+        } else if (platform === "windows") {
+            // Windows but no paired device — instruct user to pair first.
+            db.prepare(`UPDATE pc_cleaner_scans SET status = 'error', errorMessage = ?, completedAt = ? WHERE scanId = ?`)
+                .run("No paired Windows agent. Install and pair the WebZoneBW PC Cleaner Agent.", new Date().toISOString(), scanId);
+            return createErrorResponse(res, 409, 'AGENT_NOT_PAIRED',
+                'Windows agent not paired. Pair the device from the WebZoneBW dashboard first.', { scanId });
         } else {
             // Mobile/web cleaner mode — read-only site storage info
             result = {
@@ -1679,16 +1709,39 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
 
         let result;
 
-        if (scan.platform === "windows") {
-            result = await callPcCleanerAgent("/api/cleanup", "POST", {
+        // Windows: queue a cleanup command via the device command queue
+        // (agent-initiated polling). The server never connects to the visitor's
+        // localhost. Web/mobile mode remains synchronous client-side cleanup.
+        const cleanupDeviceRow = scan.platform === "windows" && session
+            ? db.prepare(
+                `SELECT deviceId FROM pc_cleaner_devices
+                 WHERE ownerSessionId = ? AND status = 'active'
+                 ORDER BY lastSeenAt DESC LIMIT 1`
+            ).get(session.sessionId)
+            : null;
+
+        if (scan.platform === "windows" && cleanupDeviceRow) {
+            // Async: queue device command, return commandId for frontend polling.
+            const commandId = `PCCMD-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+            db.prepare(
+                `INSERT INTO pc_cleaner_device_commands
+                 (commandId, deviceId, ownerSessionId, type, payload, status, createdAt)
+                 VALUES (?, ?, ?, ?, 'cleanup', 'pending', ?)`
+            ).run(commandId, cleanupDeviceRow.deviceId, session.sessionId, JSON.stringify({
                 cleanupId, operationType, targetPaths, scanId
-            });
-            if (!result.ok) {
-                db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'error', errors = ?, completedAt = ? WHERE cleanupId = ?`)
-                    .run(JSON.stringify(result.data), new Date().toISOString(), cleanupId);
-                return createErrorResponse(res, 502, 'AGENT_CLEANUP_FAILED', result.data.error || 'Cleanup failed.', { cleanupId });
-            }
-            result = result.data;
+            }), now);
+
+            db.prepare(
+                `UPDATE pc_cleaner_cleanups SET status = 'queued', commandId = ? WHERE cleanupId = ?`
+            ).run(commandId, cleanupId);
+
+            result = { status: "queued", commandId };
+        } else if (scan.platform === "windows") {
+            // Windows but no paired device
+            db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'error', errors = ?, completedAt = ? WHERE cleanupId = ?`)
+                .run(JSON.stringify(["No paired Windows agent"]), new Date().toISOString(), cleanupId);
+            return createErrorResponse(res, 409, 'AGENT_NOT_PAIRED',
+                'Windows agent not paired. Pair the device from the WebZoneBW dashboard first.', { cleanupId });
         } else {
             // Mobile/web cleaner — client-side only, server acknowledges
             result = {
@@ -1754,9 +1807,41 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
                 'You do not own this operation and cannot cancel it.', { operationId });
         }
 
-        // Signal cancellation to the local agent if connected (Windows mode)
+        // Signal cancellation to the device command queue (Windows/agent mode)
+        // and add to local cancellation set so the agent honours it on next poll.
         if (operationType === "scan" || operationType === "cleanup") {
-            callPcCleanerAgent("/api/cancel", "POST", { operationId });
+            CANCELLED_OPERATIONS.add(operationId);
+            // Cancel pending device command if this operation has one.
+            try {
+                const cmdRow = db.prepare(
+                    `SELECT commandId, status FROM pc_cleaner_device_commands
+                     WHERE commandId = ? AND ownerSessionId = ? AND status IN ('pending', 'delivered')`
+                ).get(operationId, session.sessionId);
+                if (cmdRow) {
+                    db.prepare(
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
+                    ).run(new Date().toISOString(), cmdRow.commandId);
+                }
+            } catch (e) {
+                // Table may not exist; ignore.
+            }
+            // Also check for scan/cleanup records that reference this operationId
+            try {
+                const scanRow = db.prepare("SELECT * FROM pc_cleaner_scans WHERE scanId = ? AND commandId IS NOT NULL").get(operationId);
+                if (scanRow && scanRow.commandId) {
+                    db.prepare(
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
+                    ).run(new Date().toISOString(), scanRow.commandId);
+                }
+                const cleanRow = db.prepare("SELECT * FROM pc_cleaner_cleanups WHERE cleanupId = ? AND commandId IS NOT NULL").get(operationId);
+                if (cleanRow && cleanRow.commandId) {
+                    db.prepare(
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
+                    ).run(new Date().toISOString(), cleanRow.commandId);
+                }
+            } catch (e) {
+                // Ignore; best effort.
+            }
         }
 
         pcCleanerOperations.delete(operationId);
@@ -1805,8 +1890,11 @@ app.use("/api", (req, res, next) => {
  * unauthenticated local agent ports are exposed.
  * ============================================================ */
 
-// Expose session helper for the device module (avoids circular require).
+// Expose session + CSRF helpers for the device module (avoids circular require).
 app.locals.getUserSession = getUserSession;
+app.locals.generatePcCleanerCsrfToken = generatePcCleanerCsrfToken;
+app.locals.validatePcCleanerCsrfToken = validatePcCleanerCsrfToken;
+app.locals.rotatePcCleanerCsrfToken = rotatePcCleanerCsrfToken;
 
 const { createDeviceRouter } = require("./pc-cleaner-device-routes");
 app.use("/api/pc-cleaner", createDeviceRouter(db));

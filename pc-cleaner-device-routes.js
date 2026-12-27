@@ -160,6 +160,39 @@ function initDeviceTables(db) {
 }
 
 /* ------------------------------------------------------------
+ * AUDIT LOG TABLE
+ * ------------------------------------------------------------ */
+
+function initAuditTable(db) {
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS pc_cleaner_audit_log (
+            logId TEXT PRIMARY KEY,
+            actorSessionId TEXT,
+            deviceId TEXT,
+            action TEXT NOT NULL,
+            target TEXT,
+            outcome TEXT NOT NULL,
+            ip TEXT,
+            createdAt TEXT NOT NULL
+        );
+    `);
+}
+
+function auditLog(db, sessionId, deviceId, action, target, outcome, ip) {
+    try {
+        const logId = `PCAUD-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+        db.prepare(
+            `INSERT INTO pc_cleaner_audit_log
+             (logId, actorSessionId, deviceId, action, target, outcome, ip, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(logId, sessionId || null, deviceId || null, action, target || null,
+              outcome, ip || null, new Date().toISOString());
+    } catch (e) {
+        // Audit logging is best-effort; never block operations.
+    }
+}
+
+/* ------------------------------------------------------------
  * DEVICE AUTHENTICATION MIDDLEWARE
  * ------------------------------------------------------------ */
 
@@ -210,8 +243,30 @@ function authenticateDevice(db) {
 
 function createDeviceRouter(db) {
     initDeviceTables(db);
+    initAuditTable(db);
     const router = express.Router();
     const deviceAuth = authenticateDevice(db);
+
+    /* --------------------------------------------------------
+     * CSRF PROTECTION (double-submit) for web endpoints
+     * -------------------------------------------------------- */
+
+    const getCsrfToken = req.app.locals.generatePcCleanerCsrfToken;
+    const validateCsrfToken = req.app.locals.validatePcCleanerCsrfToken;
+    const rotateCsrfToken = req.app.locals.rotatePcCleanerCsrfToken;
+
+    function requireCsrf(req, res) {
+        if (!validateCsrfToken) {
+            return true; // CSRF not configured — fail open for backward compat
+        }
+        const header = req.headers["x-pc-cleaner-csrf"] || "";
+        const bodyToken = req.body && req.body.csrfToken ? String(req.body.csrfToken) : "";
+        const token = header || bodyToken;
+        if (!token || !validateCsrfToken(req)) {
+            return false;
+        }
+        return true;
+    }
 
     /* --------------------------------------------------------
      * WEB (session-authenticated) ENDPOINTS
@@ -239,6 +294,10 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/pairing/create — start a pairing session.
     router.post("/pairing/create", deviceRateLimiter, (req, res) => {
         try {
+            if (!requireCsrf(req, res)) {
+                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
+                    "CSRF token missing or invalid.");
+            }
             const session = requireWebSession(req, res);
             if (!session) return;
 
@@ -263,6 +322,9 @@ function createDeviceRouter(db) {
                 host: base,
                 code
             });
+
+            auditLog(db, session.sessionId, null, "PAIRING_CREATE", code, "success",
+                req.ip || req.connection.remoteAddress);
 
             res.json({
                 success: true,
@@ -319,6 +381,10 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/device/revoke — revoke a paired device.
     router.post("/device/revoke", deviceRateLimiter, (req, res) => {
         try {
+            if (!requireCsrf(req, res)) {
+                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
+                    "CSRF token missing or invalid.");
+            }
             const session = requireWebSession(req, res);
             if (!session) return;
 
@@ -345,6 +411,9 @@ function createDeviceRouter(db) {
                  WHERE deviceId = ? AND status = 'pending'`
             ).run(nowIso(), deviceId);
 
+            auditLog(db, session.sessionId, deviceId, "DEVICE_REVOKE", deviceId, "success",
+                req.ip || req.connection.remoteAddress);
+
             res.json({ success: true, revoked: deviceId });
         } catch (error) {
             createErrorResponse(res, 500, "DEVICE_REVOKE_FAILED", error.message);
@@ -354,6 +423,10 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/device/command — queue a command for a device.
     router.post("/device/command", deviceRateLimiter, (req, res) => {
         try {
+            if (!requireCsrf(req, res)) {
+                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
+                    "CSRF token missing or invalid.");
+            }
             const session = requireWebSession(req, res);
             if (!session) return;
 
@@ -403,6 +476,9 @@ function createDeviceRouter(db) {
                  VALUES (?, ?, ?, ?, ?, 'pending', ?)`
             ).run(commandId, deviceId, session.sessionId, type,
                 JSON.stringify(payload || {}), nowIso());
+
+            auditLog(db, session.sessionId, deviceId, "DEVICE_COMMAND", type, "queued",
+                req.ip || req.connection.remoteAddress);
 
             res.json({
                 success: true,
@@ -527,6 +603,9 @@ function createDeviceRouter(db) {
                 JSON.stringify(caps), JSON.stringify(perms),
                 sha256(rawToken), tokenExpiresAt, nowIso(), nowIso()
             );
+
+            auditLog(db, pairing.ownerSessionId, deviceId, "DEVICE_REGISTER", platform, "success",
+                req.ip || req.connection.remoteAddress);
 
             // Mark the code as used (single-use guarantee).
             db.prepare(
@@ -656,6 +735,36 @@ function createDeviceRouter(db) {
             res.json({ success: true, permissions: perms });
         } catch (error) {
             createErrorResponse(res, 500, "DEVICE_PERMS_FAILED", error.message);
+        }
+    });
+
+    // POST /api/pc-cleaner/device/token/rotate — rotate device token.
+    // Returns a new raw token (shown once) and updates the stored hash.
+    router.post("/device/token/rotate", deviceRateLimiter, deviceAuth, (req, res) => {
+        try {
+            const device = req.pcCleanerDevice;
+            const rawToken = crypto.randomBytes(32).toString("base64url");
+            const tokenExpiresAt = new Date(
+                Date.now() + DEVICE_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000
+            ).toISOString();
+
+            db.prepare(
+                `UPDATE pc_cleaner_devices
+                 SET tokenHash = ?, tokenExpiresAt = ?
+                 WHERE deviceId = ?`
+            ).run(sha256(rawToken), tokenExpiresAt, device.deviceId);
+
+            auditLog(db, device.ownerSessionId, device.deviceId, "DEVICE_TOKEN_ROTATE", device.deviceId, "success",
+                req.ip || req.connection.remoteAddress);
+
+            res.json({
+                success: true,
+                deviceToken: rawToken,
+                tokenExpiresAt,
+                note: "Store the new token securely. The old token is invalid immediately."
+            });
+        } catch (error) {
+            createErrorResponse(res, 500, "DEVICE_TOKEN_ROTATE_FAILED", error.message);
         }
     });
 

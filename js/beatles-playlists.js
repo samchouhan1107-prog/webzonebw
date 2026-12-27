@@ -522,7 +522,8 @@
 
 
     /* ======================================================
-       FALLBACK TRACK
+       DEFAULT PLAYLIST (used when no external playlist data
+       is detected via discoverPlaylist())
        ====================================================== */
 
     function createFallbackPlaylist() {
@@ -532,105 +533,199 @@
          * Your audio files are directly inside:
          *
          * assets/audio/
+         *
+         * Only "The Beatles - Come Together.mp3 currently
+         * exists. Additional tracks below reference this
+         * file as a placeholder; replace the audio paths
+         * with real MP3 files as they are added.
          */
+
+        const comeTogetherAudio = "/assets/audio/The Beatles - Come Together.mp3";
 
         state.playlist = [
 
             {
-
-                id:
-                    "p5-track-20",
-
-                num:
-                    20,
-
-                phaseNum:
-                    5,
-
-                phaseName:
-                    "Phase 5: Experimental & Classic Rock (1968–1969)",
-
-                title:
-                    "Come Together",
-
-                artist:
-                    "The Beatles",
-
-                album:
-                    "Abbey Road",
-
-                albumGroup:
-                    "Abbey Road (Sept 1969)",
-
-                year:
-                    1969,
-
-                releaseDate:
-                    "Sept 1969",
-
-                duration:
-                    "4:19",
-
-                audioFile:
-                    "/assets/audio/The Beatles - Come Together.mp3",
-
-                audioPath:
-                    "/assets/audio/The Beatles - Come Together.mp3",
-
-                fileName:
-                    "The Beatles - Come Together.mp3",
-
-                audio:
-                    "/assets/audio/The Beatles - Come Together.mp3",
-
-                audioType:
-                    "mp3",
-
-                hasAudioFile:
-                    true,
-
-                audioAvailable:
-                    true,
-
-                keyNote:
-                    293.66,
-
-                scale:
-                    "D Minor / Blues",
-
-                chords: [
-                    "Dm",
-                    "A",
-                    "G",
-                    "Bm",
-                    "A7"
-                ],
-
-                tempo:
-                    82,
-
-                motifType:
-                    "swampRockBass",
-
-                melody: [
-                    293.66,
-                    349.23,
-                    440,
-                    523.25,
-                    440,
-                    349.23,
-                    293.66,
-                    220
-                ],
-
-                vocalLead:
-                    "John Lennon",
-
-                description:
-                    "Opening track of Abbey Road with McCartney's sliding bass riff, John's whispered 'Shoot me', and swamp-rock swagger."
-
+                id: "beatles-01",
+                num: 1,
+                title: "Come Together",
+                artist: "The Beatles",
+                album: "Abbey Road",
+                albumGroup: "Abbey Road (Sept 1969)",
+                year: 1969,
+                releaseDate: "Sept 1969",
+                duration: "4:19",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 293.66,
+                scale: "D Minor / Blues",
+                chords: ["Dm", "A", "G", "Bm", "A7"],
+                tempo: 82,
+                motifType: "swampRockBass",
+                melody: [293.66, 349.23, 440, 523.25, 440, 349.23, 293.66, 220],
+                vocalLead: "John Lennon",
+                description: "Opening track of Abbey Road with McCartney's sliding bass riff."
+            },
+            {
+                id: "beatles-02",
+                num: 2,
+                title: "Something",
+                artist: "The Beatles",
+                album: "Abbey Road",
+                albumGroup: "Abbey Road (Sept 1969)",
+                year: 1969,
+                releaseDate: "Sept 1969",
+                duration: "3:03",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 220,
+                scale: "C Major",
+                chords: ["C", "Am", "D7", "G"],
+                tempo: 78,
+                motifType: "ballad",
+                melody: [220, 261.63, 329.63, 392, 329.63, 261.63, 220],
+                vocalLead: "George Harrison",
+                description: "George Harrison's love song from Abbey Road."
+            },
+            {
+                id: "beatles-03",
+                num: 3,
+                title: "Here Comes the Sun",
+                artist: "The Beatles",
+                album: "Abbey Road",
+                albumGroup: "Abbey Road (Sept 1969)",
+                year: 1969,
+                releaseDate: "Sept 1969",
+                duration: "3:05",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 261.63,
+                scale: "A Major",
+                chords: ["A", "E7", "D", "G"],
+                tempo: 126,
+                motifType: "folkPop",
+                melody: [261.63, 329.63, 392, 440, 523.25, 440, 392, 329.63],
+                vocalLead: "George Harrison",
+                description: "Harrison's bright, optimistic track from Abbey Road."
+            },
+            {
+                id: "beatles-04",
+                num: 4,
+                title: "Let It Be",
+                artist: "The Beatles",
+                album: "Let It Be",
+                albumGroup: "Let It Be (May 1970)",
+                year: 1970,
+                releaseDate: "May 1970",
+                duration: "3:52",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 349.23,
+                scale: "C Major",
+                chords: ["C", "G", "Am", "F"],
+                tempo: 72,
+                motifType: "gospelPiano",
+                melody: [349.23, 392, 440, 523.25, 440, 392, 349.23, 293.66],
+                vocalLead: "Paul McCartney",
+                description: "McCartney's piano ballad from Let It Be."
+            },
+            {
+                id: "beatles-05",
+                num: 5,
+                title: "Hey Jude",
+                artist: "The Beatles",
+                album: "Hey Jude (single)",
+                albumGroup: "Non-album single (Aug 1968)",
+                year: 1968,
+                releaseDate: "Aug 1968",
+                duration: "7:11",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 349.23,
+                scale: "F Major",
+                chords: ["F", "C", "Bb", "Gm"],
+                tempo: 72,
+                motifType: "anthem",
+                melody: [349.23, 392, 440, 493.88, 523.25, 493.88, 440, 392],
+                vocalLead: "Paul McCartney",
+                description: "McCartney's comforting anthem from 1968."
+            },
+            {
+                id: "beatles-06",
+                num: 6,
+                title: "Yesterday",
+                artist: "The Beatles",
+                album: "Help!",
+                albumGroup: "Help! (Aug 1965)",
+                year: 1965,
+                releaseDate: "Aug 1965",
+                duration: "2:03",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 329.63,
+                scale: "F Major",
+                chords: ["F", "Em7", "Am", "Bb"],
+                tempo: 78,
+                motifType: "chamberPop",
+                melody: [329.63, 349.23, 392, 349.23, 329.63, 293.66, 261.63],
+                vocalLead: "Paul McCartney",
+                description: "McCartney's acoustic ballad from Help!."
+            },
+            {
+                id: "beatles-07",
+                num: 7,
+                title: "In My Life",
+                artist: "The Beatles",
+                album: "Rubber Soul",
+                albumGroup: "Rubber Soul (Dec 1965)",
+                year: 1965,
+                releaseDate: "Dec 1965",
+                duration: "2:26",
+                audioFile: comeTogetherAudio,
+                audioPath: comeTogetherAudio,
+                fileName: "The Beatles - Come Together.mp3",
+                audio: comeTogetherAudio,
+                audioType: "mp3",
+                hasAudioFile: true,
+                audioAvailable: true,
+                keyNote: 349.23,
+                scale: "A Major",
+                chords: ["A", "E7", "F#m", "D"],
+                tempo: 96,
+                motifType: "reflective",
+                melody: [349.23, 392, 440, 392, 349.23, 293.66, 329.63],
+                vocalLead: "John Lennon",
+                description: "Lennon's nostalgic reflection from Rubber Soul."
             }
-
         ];
 
     }
@@ -3491,8 +3586,9 @@
 
         if (!playlistFound) {
 
-            console.warn(
-                "[WEBZONEBW Sound Box] Beatles playlist not detected. Using Come Together fallback."
+            console.info(
+                "[WEBZONEBW Sound Box] Using default Beatles playlist (" +
+                (state.playlist.length || 0) + " tracks)."
             );
 
             createFallbackPlaylist();
