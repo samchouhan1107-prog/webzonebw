@@ -1,0 +1,61 @@
+/* ============================================================
+   WEBZONEBW PC CLEANER WORKSPACE — RESPONSIVE
+   Dedicated module: /pc-cleaner/css/pc-cleaner-responsive.css
+   Scope: body.pcw-body only
+   ============================================================ */
+
+/* Base mobile optimizations */
+@media (max-width: 768px) {
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    body.pcw-body { -webkit-font-smoothing: antialiased; text-size-adjust: 100%; }
+    button, .pcw-btn, a { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+    
+    .pcw-sidebar {
+        width: min(85vw, 280px);
+        transform: translateX(-100%);
+    }
+    .pcw-sidebar.pcw-open { transform: translateX(0); }
+    .pcw-main { margin-left: 0; width: 100%; padding: 16px 14px 32px; }
+    .pcw-mobile-nav { display: flex; }
+    .pcw-backdrop { z-index: 1250; background: rgba(0,0,0,0.75); }
+    
+    .pcw-grid { grid-template-columns: 1fr; gap: 16px; }
+    .pcw-metric-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .pcw-scan-result { grid-template-columns: 1fr; gap: 12px; }
+    .pcw-btn-group { flex-direction: column; gap: 8px; }
+    .pcw-btn-group .pcw-btn { width: 100%; justify-content: center; }
+    
+    .pcw-header { margin-bottom: 20px; padding-bottom: 14px; }
+    .pcw-page-title { font-size: 20px; }
+    
+    .pcw-card { padding: 16px; border-radius: 12px; }
+    .pcw-metric { padding: 14px; border-radius: 10px; }
+    
+    .pcw-logo { padding: 14px 16px; gap: 10px; }
+    .pcw-brand-img { width: 36px; height: 36px; }
+    .pcw-brand-title { font-size: 14px; }
+    .pcw-brand-sub { font-size: 9px; }
+    
+    .pcw-sidebar-nav .pcw-nav-item { padding: 10px 14px; font-size: 14px; }
+    
+    .pcw-table-wrap { font-size: 0.82rem; }
+    .pcw-table th, .pcw-table td { padding: 8px 10px; font-size: 0.82rem; }
+    
+    .pcw-notifications { top: 12px; right: 12px; }
+    .pcw-notification { font-size: 0.85rem; padding: 10px 14px; }
+}
+
+@media (max-width: 480px) {
+    .pcw-metric-grid { grid-template-columns: 1fr 1fr; }
+    .pcw-scan-result { grid-template-columns: 1fr; }
+    .pcw-btn-group { flex-direction: column; }
+    .pcw-main { padding: 12px 10px 28px; }
+    .pcw-header { margin-bottom: 16px; }
+    .pcw-page-title { font-size: 18px; }
+    .pcw-page-subtitle { font-size: 0.85rem; }
+    .pcw-card { padding: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

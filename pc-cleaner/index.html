@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="WEBZONEBW PC Cleaner Workspace — Dedicated PC cleanup application with electric-blue pure-black UI.">
+    <meta name="author" content="WEBZONEBW">
+    <title>WEBZONEBW PC Cleaner Workspace</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="WEBZONEBW PC Cleaner Workspace">
+    <meta property="og:description" content="Dedicated PC Cleaner application — system cleanup, scan, duplicates, history, settings.">
+    <meta property="og:url" content="https://webzonebw.in/pc-cleaner/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="/assets/favicon/favicon.png">
+    <link rel="apple-touch-icon" href="/assets/logo.png">
+    <link rel="stylesheet" href="/pc-cleaner/css/pc-cleaner.css?v=1.0.0">
+    <link rel="stylesheet" href="/pc-cleaner/css/pc-cleaner-responsive.css?v=1.0.0">
+</head>
+<body class="pcw-body">
+
+    <a href="#pcwMain" class="pcw-skip-link">Skip to main content</a>
+
+    <div class="pcw-shell">
+
+        <!-- =========================================================
+             MOBILE NAV BAR (workspace, small screens only)
+             ========================================================= -->
+        <div class="pcw-mobile-nav">
+            <button type="button" class="pcw-hamburger" id="pcwHamburger" aria-label="Toggle PC Cleaner navigation" aria-expanded="false">
+                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+            </button>
+            <div class="pcw-mobile-brand">WEBZONEBW PC Cleaner</div>
+        </div>
+
+        <!-- =========================================================
+             PC CLEANER SIDEBAR (replaces portfolio sidebar in workspace)
+             ========================================================= -->
+        <aside class="pcw-sidebar" id="pcwSidebar" aria-label="PC Cleaner navigation">
+            <div class="pcw-logo">
+                <a href="/index.html" class="pcw-home-btn" title="Back to WebZoneBW portfolio" aria-label="Back to WebZoneBW portfolio">
+                    <span aria-hidden="true">🏠</span> Back to WebZoneBW
+                </a>
+                <div class="pcw-brand">
+                    <img src="/assets/logo.png" alt="WEBZONEBW PC Cleaner icon" class="pcw-brand-img" loading="lazy" decoding="async">
+                    <div class="pcw-brand-text">
+                        <span class="pcw-brand-title">PC Cleaner</span>
+                        <span class="pcw-brand-sub">SYSTEM • STORAGE</span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="pcw-sidebar-nav" aria-label="PC Cleaner Navigation">
+                <ul>
+                    <li><a href="#/dashboard" class="pcw-nav-item active" data-page="dashboard" aria-current="page"><span class="pcw-nav-icon" aria-hidden="true">&#128203;</span><span>Dashboard</span></a></li>
+                    <li><a href="#/scan-system" class="pcw-nav-item" data-page="scan-system"><span class="pcw-nav-icon" aria-hidden="true">&#128269;</span><span>Scan System</span></a></li>
+                    <li><a href="#/cleanup" class="pcw-nav-item" data-page="cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#128465;</span><span>Cleanup</span></a></li>
+                    <li><a href="#/duplicates" class="pcw-nav-item" data-page="duplicates"><span class="pcw-nav-icon" aria-hidden="true">&#128197;</span><span>Duplicates</span></a></li>
+                    <li><a href="#/history" class="pcw-nav-item" data-page="history"><span class="pcw-nav-icon" aria-hidden="true">&#128198;</span><span>History</span></a></li>
+                    <li><a href="#/settings" class="pcw-nav-item" data-page="settings"><span class="pcw-nav-icon" aria-hidden="true">&#128273;</span><span>Settings</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- =========================================================
+             SIDEBAR BACKDROP (mobile)
+             ========================================================= -->
+        <div class="pcw-backdrop" id="pcwBackdrop" aria-hidden="true"></div>
+
+        <!-- =========================================================
+             MAIN CONTENT (PC Cleaner workspace)
+             ========================================================= -->
+        <main class="pcw-main" id="pcwMain">
+            <header class="pcw-header">
+                <div class="pcw-header-left">
+                    <h1 class="pcw-page-title" id="pcwPageTitle">Dashboard</h1>
+                    <p class="pcw-page-subtitle" id="pcwPageSubtitle">System status and quick actions</p>
+                </div>
+            </header>
+
+            <div id="pcwContent">
+                <!-- Page content injected by router -->
+            </div>
+        </main>
+
+    </div>
+
+    <!-- =========================================================
+         PC CLEANER WORKSPACE SCRIPTS (isolated from portfolio)
+         ========================================================= -->
+    <script defer src="/pc-cleaner/js/pc-cleaner-router.js?v=1.0.0"></script>
+    <script defer src="/pc-cleaner/js/pc-cleaner-api.js?v=1.0.0"></script>
+    <script defer src="/pc-cleaner/js/pc-cleaner.js?v=1.0.0"></script>
+
+    <!-- Initialize router once scripts load -->
+    <script>
+        (function bootstrap() {
+            if (window.pcwRouter) {
+                window.pcwRouter.init();
+            } else {
+                const t = setInterval(() => {
+                    if (window.pcwRouter) {
+                        clearInterval(t);
+                        window.pcwRouter.init();
+                    }
+                }, 50);
+            }
+        })();
+    </script>
+
+</body>
+</html>

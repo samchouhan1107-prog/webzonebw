@@ -1,0 +1,29 @@
+{
+  "name": "WEBZONEBW PC Cleaner Workspace",
+  "short_name": "PC Cleaner",
+  "start_url": "/pc-cleaner/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#008CFF",
+  "orientation": "portrait",
+  "scope": "/pc-cleaner/",
+  "description": "DEDICATED PC CLEANER WORKSPACE — system cleanup, scan, duplicates, history and settings for WEBZONEBW.",
+  "icons": [
+    {
+      "src": "/pc-cleaner/icons/pc-cleaner.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

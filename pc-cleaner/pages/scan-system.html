@@ -1,0 +1,18 @@
+<!-- =========================================================
+     PC CLEANER WORKSPACE — SCAN SYSTEM PAGE
+     ========================================================= -->
+<div class="pcw-btn-group" style="margin-bottom:16px; flex-wrap:wrap;">
+    <button class="pcw-btn pcw-btn-primary" onclick="pcwScanSystemQuick()">Quick Scan</button>
+    <button class="pcw-btn pcw-btn-outline" onclick="pcwScanSystemFull()">Full Scan</button>
+    <button class="pcw-btn pcw-btn-outline" onclick="pcwScanWeb()">Run Web Cleaner</button>
+</div>
+<div class="pcw-mode-notice pcw-mode-notice-info">
+    Scanning is read-only. No files are deleted during a scan. Review results before cleanup.
+</div>
+<div class="pcw-card" id="pcwScanRoot">
+    <div class="pcw-card-header">
+        <span class="pcw-card-icon">&#128269;</span>
+        <div><h3 class="pcw-card-title">Scan Results</h3><p class="pcw-card-subtitle">Read-only system analysis</p></div>
+    </div>
+    <div id="pcwScanResultBox" style="color:#71717A; font-size:0.88rem;">Ready to scan.</div>
+</div>

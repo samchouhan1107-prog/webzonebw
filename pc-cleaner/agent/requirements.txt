@@ -1,0 +1,3 @@
+# WEBZONEBW PC Cleaner Agent — Python dependencies
+# No third-party dependencies required (standard library only).
+# This file is retained for tooling/packaging compatibility.
