@@ -1,42 +1,24 @@
-/* ==========================================================
-   WEBZONEBW — Snow Engine (shared, reusable)
-   Gentle continuous falling snow. Single source of truth:
-   css/snow.css + js/snow.js.
 
-   Features:
-   - Auto-initialises once per page load
-   - Fully idempotent initialisation (safe to call repeatedly)
-   - Existing-overlay detection always re-queries the DOM so the
-     public API references the correct overlay
-   - Mixed ❄️ snowflake glyphs + subtle white particles
-   - Occasional ice-blue glowing flakes
-   - pointer-events: none / position: fixed (never blocks interaction)
-   - Respects prefers-reduced-motion, including dynamic changes
-   - Pauses when the browser tab is hidden; resumes on return
-   - Density adjusts on viewport resize without flicker
-   - destroy() removes overlay + all listeners; safe to reinitialise
-   - Never touches theme switching, navigation, auth, payments or ER Studio
+/* ==========================================================
+   WEBZONEBW — Premium Global Snow Engine v1.2.0
+   Three depth layers | Gentle diagonal snowfall | Responsive
+   Preserves lifecycle, accessibility and public API.
    ========================================================== */
 
 (function (window, document) {
     "use strict";
 
-    var OVERLAY_ID = "webzone-snow-overlay";
-    var CLASS_OVERLAY = "webzone-snow-overlay";
-    var CLASS_FLAKE = "webzone-snow-flake";
-    var CLASS_GLYPH = "webzone-snow-glyph";
-    var CLASS_DOT = "webzone-snow-dot";
-    var CLASS_GLOW = "webzone-snow-glow";
-    var CLASS_PAUSED = "webzone-snow-paused";
-    var CLASS_LOW_PERF = "webzone-snow-low-perf";
-
     var win = window;
     var doc = document;
     var nav = win.navigator || {};
 
-    var overlay = null;        // cached reference, always re-synced from DOM
-    var flakes = [];           // [{ el, type }]
-    var listeners = [];        // registered listeners for teardown
+    var ID = "webzone-snow-overlay";
+    var OVERLAY = "webzone-snow-overlay";
+    var FLAKE = "webzone-snow-flake";
+
+    var overlay = null;
+    var flakes = [];
+    var listeners = [];
     var reducedMotionMedia = null;
     var resizeTimer = null;
     var active = false;
@@ -46,119 +28,142 @@
         return Math.random() * (max - min) + min;
     }
 
-    function isReducedMotion() {
+    function getOverlay() {
+        overlay = doc.getElementById(ID);
+        return overlay;
+    }
+
+    function reducedMotion() {
         return !!(win.matchMedia &&
             win.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
-    function targetCount() {
-        var w = win.innerWidth || doc.documentElement.clientWidth || 0;
-        var connection = nav.connection || nav.mozConnection || nav.webkitConnection;
-        var lowPerf = !!(connection &&
-            (connection.saveData ||
-                connection.effectiveType === "slow-2g" ||
-                connection.effectiveType === "2g"));
-        var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-            nav.userAgent || ""
-        );
-
-        if (isReducedMotion()) {
-            return 0;
-        }
-        if (lowPerf) {
-            return 10;
-        }
-        if (isMobile || w < 600) {
-            return 11;   // mobile: ~8–15
-        }
-        if (w < 1024) {
-            return 21;   // tablet: ~15–25
-        }
-        return 34;       // desktop: ~25–40
+    function connectionInfo() {
+        return nav.connection || nav.mozConnection ||
+            nav.webkitConnection || {};
     }
 
-    // Always re-sync the cached overlay from the DOM so the public API
-    // references the correct overlay even after destroy/reinit.
-    function getOverlay() {
-        overlay = doc.getElementById(OVERLAY_ID);
-        return overlay;
+    function isLowPerf() {
+        var c = connectionInfo();
+        return !!(c.saveData ||
+            c.effectiveType === "slow-2g" ||
+            c.effectiveType === "2g");
+    }
+
+    function targetCount() {
+        var w = win.innerWidth || 0;
+        var mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i
+            .test(nav.userAgent || "");
+
+        if (reducedMotion()) return 0;
+        if (isLowPerf()) return 10;
+        if (mobile || w < 600) return 11;
+        if (w < 1024) return 21;
+        return 34;
     }
 
     function ensureOverlay() {
         var el = getOverlay();
-        if (el) {
-            return el;
-        }
+        if (el) return el;
+
         var body = doc.body || doc.documentElement;
         el = doc.createElement("div");
-        el.id = OVERLAY_ID;
-        el.className = CLASS_OVERLAY;
+        el.id = ID;
+        el.className = OVERLAY;
         el.setAttribute("aria-hidden", "true");
-        // First child of <body> so later content paints on top;
-        // pointer-events: none keeps it out of every interaction.
+
         body.insertBefore(el, body.firstChild);
         overlay = el;
         return el;
     }
 
+    function variable(name) {
+        return getComputedStyle(doc.documentElement)
+            .getPropertyValue(name).trim();
+    }
+
+    function numberVar(name, fallback) {
+        var n = parseFloat(variable(name));
+        return isFinite(n) ? n : fallback;
+    }
+
+    function chooseLayer() {
+        var r = Math.random();
+        if (r < 0.30) return "bg";
+        if (r < 0.80) return "mid";
+        return "fg";
+    }
+
     function createFlake() {
-        var type = Math.random() < 0.6 ? "glyph" : "dot";
-        var size = rand(2, 7);
-        var duration = rand(7, 16);
-        var delay = rand(0, 16);
-        var left = rand(0, 100);
-        var top = rand(-14, 2);
-        var drift = rand(-26, 26);
-        var opacity = rand(0.55, 0.88);
-        var glow = Math.random() < 0.10; // occasional ice-blue glow
+        var layer = chooseLayer();
+        var prefix = "--webzone-snow-" + layer + "-";
 
-        var flake = doc.createElement("span");
-        flake.className = CLASS_FLAKE + " " + (type === "glyph" ? CLASS_GLYPH : CLASS_DOT);
-        if (glow) {
-            flake.classList.add(CLASS_GLOW);
-        }
+        var minSize = numberVar(prefix + "min-size", layer === "bg" ? 2 : layer === "mid" ? 8 : 14);
+        var maxSize = numberVar(prefix + "max-size", layer === "bg" ? 5 : layer === "mid" ? 14 : 20);
 
-        if (type === "glyph") {
-            flake.textContent = "\u2744\uFE0F"; // ❄️
-            flake.style.fontSize = size + "px";
-            flake.style.lineHeight = "1";
+        var minDuration = numberVar(prefix + "min-duration", layer === "bg" ? 14 : layer === "mid" ? 9 : 6);
+        var maxDuration = numberVar(prefix + "max-duration", layer === "bg" ? 22 : layer === "mid" ? 15 : 11);
+
+        var minOpacity = numberVar(prefix + "opacity-min", layer === "bg" ? 0.18 : layer === "mid" ? 0.45 : 0.62);
+        var maxOpacity = numberVar(prefix + "opacity-max", layer === "bg" ? 0.34 : layer === "mid" ? 0.66 : 0.88);
+
+        var size = rand(minSize, maxSize);
+        var duration = rand(minDuration, maxDuration);
+        var opacity = rand(minOpacity, maxOpacity);
+
+        var driftBase = numberVar("--webzone-snow-drift-px", 56);
+        var drift = -rand(driftBase * 0.65, driftBase * 1.15);
+        var rotation = rand(-12, 12);
+
+        var glyph = Math.random() < 0.88;
+        var glow = Math.random() < 0.08;
+
+        var el = doc.createElement("span");
+
+        el.className = FLAKE + " webzone-snow-" + layer +
+            (glyph ? " webzone-snow-glyph" : " webzone-snow-dot");
+
+        if (glow) el.classList.add("glow");
+
+        if (glyph) {
+            el.textContent = "\u2744\uFE0F";
+            el.style.fontSize = size + "px";
+            el.style.lineHeight = "1";
         } else {
-            flake.style.width = size + "px";
-            flake.style.height = size + "px";
-            flake.style.borderRadius = "50%";
-            flake.style.background = "var(--webzone-snow-color)";
+            el.style.width = size + "px";
+            el.style.height = size + "px";
         }
 
-        flake.style.left = left + "%";
-        flake.style.top = top + "%";
-        flake.style.setProperty("--flake-opacity", opacity);
-        flake.style.setProperty("--drift-x", drift + "px");
-        flake.style.animationDuration = duration + "s";
-        flake.style.animationDelay = delay + "s";
+        el.style.left = rand(0, 100) + "%";
+        el.style.top = rand(-12, 2) + "%";
 
-        return { el: flake, type: type };
+        el.style.setProperty("--flake-opacity", opacity);
+        el.style.setProperty("--drift-x", drift + "px");
+        el.style.setProperty("--rotate", rotation + "deg");
+
+        el.style.animationDuration = duration + "s";
+        el.style.animationDelay = -rand(0, duration) + "s";
+
+        return { el: el, layer: layer };
     }
 
-    function addFlakes(n) {
-        if (!overlay || n <= 0) {
-            return;
-        }
-        for (var i = 0; i < n; i++) {
-            var f = createFlake();
-            overlay.appendChild(f.el);
-            flakes.push(f);
+    function addFlakes(count) {
+        if (!overlay || count <= 0) return;
+
+        for (var i = 0; i < count; i++) {
+            var flake = createFlake();
+            overlay.appendChild(flake.el);
+            flakes.push(flake);
         }
     }
 
-    function removeFlakes(n) {
-        if (n <= 0) {
-            return;
-        }
-        var toRemove = Math.min(n, flakes.length);
-        for (var i = 0; i < toRemove; i++) {
-            var f = flakes.pop();
-            if (f.el && f.el.parentNode === overlay) {
-                overlay.removeChild(f.el);
+    function removeFlakes(count) {
+        var total = Math.min(count, flakes.length);
+
+        for (var i = 0; i < total; i++) {
+            var flake = flakes.pop();
+            if (flake.el && flake.el.parentNode) {
+                flake.el.parentNode.removeChild(flake.el);
             }
         }
     }
@@ -167,119 +172,93 @@
         var target = targetCount();
         var current = flakes.length;
 
+        if (!overlay) return;
+
+        overlay.classList.toggle("low-perf", isLowPerf());
+
         if (target === 0) {
             removeFlakes(current);
-            if (overlay) {
-                overlay.style.display = "none";
-            }
-        } else {
-            if (overlay) {
-                overlay.style.display = "";
-            }
-            if (target > current) {
-                addFlakes(target - current);
-            } else if (target < current) {
-                removeFlakes(current - target);
-            }
+            overlay.style.display = "none";
+            return;
         }
 
-        var connection = nav.connection || nav.mozConnection || nav.webkitConnection;
-        var lowPerf = !!(connection &&
-            (connection.saveData ||
-                connection.effectiveType === "slow-2g" ||
-                connection.effectiveType === "2g"));
-        if (overlay) {
-            overlay.classList.toggle(CLASS_LOW_PERF, lowPerf);
+        overlay.style.display = "";
+
+        if (target > current) {
+            addFlakes(target - current);
+        } else if (target < current) {
+            removeFlakes(current - target);
         }
+
+        overlay.classList.toggle("paused",
+            doc.visibilityState === "hidden");
     }
 
     function onVisibilityChange() {
-        if (!getOverlay()) {
-            return;
-        }
-        overlay.classList.toggle(CLASS_PAUSED, doc.visibilityState === "hidden");
-    }
-
-    function onReducedMotionChange() {
-        syncDensity();
+        if (!getOverlay()) return;
+        overlay.classList.toggle("paused",
+            doc.visibilityState === "hidden");
     }
 
     function onResize() {
-        if (resizeTimer) {
-            clearTimeout(resizeTimer);
-        }
-        resizeTimer = setTimeout(syncDensity, 150);
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            resizeTimer = null;
+            syncDensity();
+        }, 150);
     }
 
-    function register(target, type, handler, opts, unsubscribe) {
+    function register(target, type, handler, options, unsubscribe) {
         try {
-            target.addEventListener(type, handler, opts);
+            target.addEventListener(type, handler, options);
         } catch (error) {
-            // Legacy fallbacks handled by callers.
+            return;
         }
+
         listeners.push({
-            target: target,
-            type: type,
-            handler: handler,
-            opts: opts,
             unsubscribe: unsubscribe || function () {
-                try {
-                    target.removeEventListener(type, handler, opts);
-                } catch (error) {
-                    // ignore teardown failures
-                }
-            },
+                target.removeEventListener(type, handler, options);
+            }
         });
     }
 
-    function removeAllListeners() {
+    function removeListeners() {
         listeners.forEach(function (item) {
             try {
-                if (typeof item.unsubscribe === "function") {
-                    item.unsubscribe();
-                } else {
-                    item.target.removeEventListener(item.type, item.handler, item.opts);
-                }
-            } catch (error) {
-                // ignore teardown failures
-            }
+                item.unsubscribe();
+            } catch (error) {}
         });
         listeners = [];
     }
 
     function bind() {
-        if (doc) {
-            register(doc, "visibilitychange", onVisibilityChange, { passive: true });
-        }
+        register(doc, "visibilitychange", onVisibilityChange,
+            { passive: true });
+
+        register(win, "resize", onResize, { passive: true });
+
         if (win.matchMedia) {
-            reducedMotionMedia = win.matchMedia("(prefers-reduced-motion: reduce)");
-            var handler = onReducedMotionChange;
-            if (typeof reducedMotionMedia.addEventListener === "function") {
-                register(reducedMotionMedia, "change", handler, null);
-            } else if (typeof reducedMotionMedia.addListener === "function") {
-                reducedMotionMedia.addListener(handler);
+            reducedMotionMedia =
+                win.matchMedia("(prefers-reduced-motion: reduce)");
+
+            if (reducedMotionMedia.addEventListener) {
+                register(reducedMotionMedia, "change",
+                    syncDensity, null);
+            } else if (reducedMotionMedia.addListener) {
+                reducedMotionMedia.addListener(syncDensity);
+
                 listeners.push({
-                    target: reducedMotionMedia,
-                    type: "change",
-                    handler: handler,
-                    opts: null,
                     unsubscribe: function () {
-                        try {
-                            reducedMotionMedia.removeListener(handler);
-                        } catch (error) {
-                            // ignore
-                        }
-                    },
+                        reducedMotionMedia.removeListener(syncDensity);
+                    }
                 });
             }
         }
-        register(win, "resize", onResize, { passive: true });
     }
 
-    function start() {
-        if (started) {
-            return;
-        }
+    function init() {
+        if (started) return;
+
         started = true;
         ensureOverlay();
         bind();
@@ -287,65 +266,43 @@
         active = true;
     }
 
-    function init() {
-        if (started) {
-            return;
-        }
-        if (getOverlay()) {
-            // Overlay already exists (e.g. injected directly into HTML) but
-            // the engine has not started — bind lifecycle handlers only.
-            started = true;
-            bind();
-            syncDensity();
-            active = true;
-            return;
-        }
-        start();
-    }
-
-    // Self-initialise when this script executes.
-    if (doc.readyState === "loading") {
-        doc.addEventListener("DOMContentLoaded", init, { once: true });
-    } else {
-        init();
-    }
-
     function destroy() {
         if (resizeTimer) {
             clearTimeout(resizeTimer);
             resizeTimer = null;
         }
-        removeAllListeners();
+
+        removeListeners();
         reducedMotionMedia = null;
-        if (overlay && overlay.parentNode) {
+
+        if (getOverlay() && overlay.parentNode) {
             overlay.parentNode.removeChild(overlay);
         }
+
         overlay = null;
         flakes = [];
         active = false;
         started = false;
     }
 
-    // Public API
+    if (doc.readyState === "loading") {
+        doc.addEventListener("DOMContentLoaded", init, { once: true });
+    } else {
+        init();
+    }
+
     win.WebZoneSnow = {
-        version: "1.1.0",
+        version: "1.2.0",
         init: init,
-        active: function () {
-            return active;
-        },
+        active: function () { return active; },
         pause: function () {
-            getOverlay();
-            if (overlay) {
-                overlay.classList.add(CLASS_PAUSED);
-            }
+            if (getOverlay()) overlay.classList.add("paused");
         },
         resume: function () {
-            getOverlay();
-            if (overlay) {
-                overlay.classList.remove(CLASS_PAUSED);
-            }
+            if (getOverlay()) overlay.classList.remove("paused");
         },
         refreshDensity: syncDensity,
-        destroy: destroy,
+        destroy: destroy
     };
+
 })(window, document);
