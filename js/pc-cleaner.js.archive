@@ -405,32 +405,8 @@ async function runScan(scanType = 'quick') {
             body: { scanType, platform: state.platform, operationId: state.activeOperationId }
         });
 
-        state.csrfToken = data.csrfToken || state.csrfToken;
-
-        // Agent-initiated flow: server queued a device command.
-        // Poll for the result instead of expecting immediate scan data.
-        if (data.status === "queued" && data.commandId) {
-            state.activeOperationId = data.commandId;
-            await pollCommandResult(
-                data.commandId,
-                (cmdData) => {
-                    state.scanId = cmdData.scanId;
-                    state.scanResult = cmdData.result || {};
-                    state.csrfToken = cmdData.csrfToken || state.csrfToken;
-                    setProgress(100, 'Scan complete', `Found ${cmdData.result?.filesFound || 0} items, ${formatBytes(cmdData.result?.spaceRecoverableBytes || 0)} recoverable.`);
-                    showProgress(false);
-                    showResult('Scan Complete', renderScanResult(cmdData.result || {}));
-                    switchMode('scan');
-                },
-                (err) => {
-                    showProgress(false);
-                    showError('Scan timed out: ' + err.message);
-                }
-            );
-            return;
-        }
-
         state.scanId = data.scanId;
+        state.csrfToken = data.csrfToken || state.csrfToken;
         state.scanResult = data;
 
         setProgress(100, 'Scan complete', `Found ${data.filesFound || 0} items, ${formatBytes(data.spaceRecoverableBytes || 0)} recoverable.`);
@@ -561,30 +537,8 @@ async function runCleanup(operationType, targetPaths = []) {
             }
         });
 
-        state.csrfToken = data.csrfToken || state.csrfToken;
-
-        // Agent-initiated flow: server queued a cleanup command.
-        if (data.status === "queued" && data.commandId) {
-            state.activeOperationId = data.commandId;
-            await pollCommandResult(
-                data.commandId,
-                (cmdData) => {
-                    state.cleanupResult = cmdData.result || {};
-                    state.csrfToken = cmdData.csrfToken || state.csrfToken;
-                    setProgress(100, 'Cleanup complete', `Deleted ${cmdData.result?.filesDeleted || 0} files, freed ${formatBytes(cmdData.result?.spaceFreedBytes || 0)}.`);
-                    showProgress(false);
-                    showResult('Cleanup Complete', renderCleanupResult(cmdData.result || {}));
-                    switchMode('cleanup');
-                },
-                (err) => {
-                    showProgress(false);
-                    showError('Cleanup timed out: ' + err.message);
-                }
-            );
-            return;
-        }
-
         state.cleanupResult = data;
+        state.csrfToken = data.csrfToken || state.csrfToken;
         setProgress(100, 'Cleanup complete', `Deleted ${data.filesDeleted || 0} files, freed ${formatBytes(data.spaceFreedBytes || 0)}.`);
         await sleep(500);
         showProgress(false);
@@ -1035,23 +989,19 @@ function renderSettings() {
         <div class="pc-card">
             <div class="pc-card-header">
                 <span class="pc-card-icon">&#128204;</span>
-                <div><h3 class="pc-card-title">Pair Windows Agent</h3><p class="pc-card-subtitle">Required for full system cleanup on Windows</p></div>
+                <div><h3 class="pc-card-title">Install Local Agent (Windows)</h3><p class="pc-card-subtitle">Required for full system cleanup on Windows</p></div>
             </div>
             <div style="font-size:0.88rem; line-height:1.6;">
                 <ol>
-                    <li>Install the WEBZONEBW PC Cleaner Agent (Inno Setup installer).</li>
-                    <li>Open this dashboard and click "Pair Windows Device".</li>
-                    <li>An 8-character pairing code is shown — provide it to the agent.</li>
-                    <li>The agent registers over HTTPS and begins polling for commands.</li>
-                    <li>No inbound ports are opened; the server never connects to your 127.0.0.1.</li>
+                    <li>Download <code>pc-cleaner-agent.py</code> from the WebZoneBW repository.</li>
+                    <li>Install Python 3.x if not already installed.</li>
+                    <li>Install dependencies: <code>pip install wmi winshell</code></li>
+                    <li>Set the auth token: <code>set PC_CLEANER_AGENT_TOKEN=your-secret-token</code></li>
+                    <li>Run the agent: <code>python pc-cleaner-agent.py</code></li>
+                    <li>Refresh this page — the agent status should show "Connected".</li>
                 </ol>
                 <div class="pc-mode-notice warn">
-                    <strong>Security:</strong> Pairing codes are single-use and expire after 10 minutes.
-                    Device tokens are stored as SHA-256 hashes and rotated regularly.
-                    Cleanup requires your explicit confirmation — nothing is deleted silently.
-                </div>
-                <div style="margin-top:12px;">
-                    <button class="pc-btn pc-btn-outline pc-btn-sm" onclick="switchMode('dashboard')">View Paired Devices on Dashboard</button>
+                    <strong>Security:</strong> The agent binds to 127.0.0.1 only. It requires a Bearer token and never exposes system data to the public internet.
                 </div>
             </div>
         </div>
