@@ -47,7 +47,7 @@ Name: "startup"; Description: "Start WEBZONEBW PC Cleaner Agent when Windows log
 
 [Files]
 ; The Python agent source and any bundled dependencies
-Source: "..\pc-cleaner-agent.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\pc-cleaner\agent\pc-cleaner-agent.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\requirements-agent.txt"; DestDir: "{app}"; Flags: ignoreversion; isreadme
 
 [Icons]

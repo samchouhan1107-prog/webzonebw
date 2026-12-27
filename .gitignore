@@ -45,8 +45,3 @@ css/er-hershey-banner.css
 js/er-hershey-banner.js
 
 
-
-# Environment secrets
-.env
-.env.*
-!.env.example

@@ -3,7 +3,7 @@
 ## Quick Start
 
 1. Install the agent using `pc-cleaner-setup.exe`.
-2. Open the WEBZONEBW dashboard: https://webzonebw.in/pc-cleaner.html
+2. Open the WEBZONEBW PC Cleaner workspace: https://webzonebw.in/pc-cleaner/
 3. Sign in and click "Pair Windows Device".
 4. Enter the pairing code when prompted by the agent (or set `WEBZONEBW_PAIRING_CODE`).
 5. The agent registers and begins polling for commands.

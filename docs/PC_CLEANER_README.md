@@ -3,7 +3,7 @@
 ## Overview
 
 The WEBZONEBW PC Cleaner Agent is a Windows companion application that works with
-the WEBZONEBW web dashboard (https://webzonebw.in/pc-cleaner.html) to provide
+the WEBZONEBW PC Cleaner workspace (https://webzonebw.in/pc-cleaner/) to provide
 device health diagnostics and safe, user-approved cleanup.
 
 ## Architecture (Phase 2)
@@ -23,7 +23,7 @@ to `%LOCALAPPDATA%\WebZoneBW\CleanerAgent\` and requires no administrator rights
 
 ## Pairing
 
-1. Open https://webzonebw.in/pc-cleaner.html in your browser.
+1. Open https://webzonebw.in/pc-cleaner/ in your browser.
 2. Sign in to your WEBZONEBW account.
 3. Click "Pair Windows Device" — a one-time 8-character pairing code is shown.
 4. Provide the pairing code to the agent (via `WEBZONEBW_PAIRING_CODE` env var

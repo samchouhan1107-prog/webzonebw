@@ -1897,7 +1897,7 @@ app.locals.validatePcCleanerCsrfToken = validatePcCleanerCsrfToken;
 app.locals.rotatePcCleanerCsrfToken = rotatePcCleanerCsrfToken;
 
 const { createDeviceRouter } = require("./pc-cleaner-device-routes");
-app.use("/api/pc-cleaner", createDeviceRouter(db));
+app.use("/api/pc-cleaner", createDeviceRouter(db, app));
 
 /* ============================================================
  * PAYPAL / LICENSE / FACEFILTER PAYMENT ROUTES

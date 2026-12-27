@@ -39,7 +39,7 @@ Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "A
 Name: "startup"; Description: "Start agent with Windows"; GroupDescription: "Agent behaviour:"; Flags: checkedunchecked
 
 [Files]
-Source: "..\pc-cleaner-agent.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\pc-cleaner\agent\pc-cleaner-agent.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\PC_CLEANER_AGENT_README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

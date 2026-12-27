@@ -1,0 +1,2 @@
+# Logs directory - created for docker-compose volume mount
+# Application logs are written here at runtime

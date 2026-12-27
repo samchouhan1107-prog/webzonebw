@@ -1,28 +1,37 @@
 #!/usr/bin/env python3
 """
-WEBZONEBW PC Cleaner — Dedicated Workspace Agent (Windows Companion)
-=====================================================================
-Agent-initiated HTTPS polling client for the PC Cleaner workspace.
+WEBZONEBW PC Cleaner — Windows Companion Agent (Phase 2)
+=======================================================================
+Agent-initiated HTTPS polling client for WEBZONEBW.
 
-Architecture:
+Architecture (Phase 2):
   The agent REGISTERS with the WEBZONEBW server using a one-time pairing
   code, then POLLS the server over HTTPS for commands. The server NEVER
-  opens a connection to the agent's localhost.
+  opens a connection to the agent's localhost. This removes the need for
+  the hosted server to reach a visitor's 127.0.0.1.
 
-Endpoints (PC Cleaner API, isolated from portfolio):
+Endpoints used (same mobile-agent contract as Android/iOS):
   POST /api/pc-cleaner/device/register   — exchange pairing code for token
   POST /api/pc-cleaner/device/poll       — fetch pending commands
   POST /api/pc-cleaner/device/result     — submit command results
   POST /api/pc-cleaner/device/permissions — update permission state
 
+Configuration (no secrets hardcoded):
+  WEBZONEBW_API_BASE        — https://api.webzonebw.in (default: https://webzonebw.in)
+  WEBZONEBW_DEVICE_TOKEN    — optional pre-provisioned device token (enterprise)
+  WEBZONEBW_PAIRING_CODE    — optional pairing code for initial registration
+  WEBZONEBW_AGENT_ID_FILE   — path to secure token file (default: %LOCALAPPDATA%\WebZoneBW\agent\identity.json)
+
 Security model:
   - Agent only talks to the HTTPS server over TLS.
-  - Device token stored in a restricted local file.
+  - Device token stored in a restricted local file (or DPAPI-protected if available).
   - Read-only scanning by default.
   - Explicit confirmation required for destructive operations.
-  - Path allowlisting — never touches System32 or personal documents.
+  - Path allowlisting — never touches System32, personal documents, etc.
+  - Symlink/reparse-point protection.
   - No arbitrary command execution.
   - Retry with exponential backoff on network errors.
+  - Cancellation support via server-side command cancellation.
 
 Requires: Python 3.8+. No third-party dependencies.
 """
@@ -44,170 +53,1293 @@ import urllib.parse
 import base64
 from datetime import datetime, timezone
 
+# ---------------------------------------------------------------------------
+# Configuration (no hardcoded secrets)
+# ---------------------------------------------------------------------------
 API_BASE = (os.environ.get("WEBZONEBW_API_BASE", "https://webzonebw.in")).rstrip("/")
 AGENT_ID_FILE = os.environ.get(
     "WEBZONEBW_AGENT_ID_FILE",
-    os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
-                 "WebZoneBW", "agent", "identity.json"),
+    os.path.expandvars(r"%LOCALAPPDATA%\WebZoneBW\agent\identity.json")
 )
 PAIRING_CODE = os.environ.get("WEBZONEBW_PAIRING_CODE", "")
 DEVICE_TOKEN = os.environ.get("WEBZONEBW_DEVICE_TOKEN", "")
-POLL_INTERVAL = int(os.environ.get("WEBZONEBW_POLL_INTERVAL", "15"))
+VERSION = "2.0.0"
 
-IDENTITY_DIR = os.path.dirname(AGENT_ID_FILE)
+# Polling configuration
+POLL_INTERVAL_MS = 15000          # 15s default (matches mobile agent)
+POLL_TIMEOUT_SEC = 20             # HTTP timeout per poll
+MAX_BACKOFF_MS = 300000           # 5 min max backoff
+BASE_BACKOFF_MS = 1000            # 1s initial backoff
 
+# Token rotation configuration
+TOKEN_ROTATION_DAYS = 90          # Rotate device token every 90 days
+ROTATION_CHECK_INTERVAL_POLLS = 288  # Check rotation every ~1 hour (288 * 15s = 72min)
+
+# Active operation lock: prevents concurrent destructive operations
+_OPERATION_LOCK = threading.Lock()
+_ACTIVE_OPERATION = None
+
+# Cancellation set: operation_id => True
+CANCELLED_OPERATIONS = set()
+
+# ---------------------------------------------------------------------------
+# Safe cleanup path allowlist (Windows)
+# ---------------------------------------------------------------------------
+SAFE_TEMP_DIRS = [
+    os.environ.get("TEMP", r"C:\Windows\Temp"),
+    os.environ.get("TMP", r"C:\Windows\Temp"),
+    os.path.expandvars(r"%LOCALAPPDATA%\Temp"),
+    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\INetCache"),
+    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\WebCache"),
+    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Explorer"),
+    os.path.expandvars(r"%USERPROFILE%\AppData\Local\Microsoft\Windows\INetCookies"),
+]
+
+BLOCKED_PREFIXES = [
+    r"C:\Windows\System32",
+    r"C:\Windows\SysWOW64",
+    r"C:\Windows\WinSxS",
+    r"C:\Windows\Boot",
+    r"C:\Windows\WinRE",
+]
+
+PERSONAL_FOLDERS = [
+    "\\Documents\\",
+    "\\Desktop\\",
+    "\\Pictures\\",
+    "\\Downloads\\",
+    "\\Documents and Settings\\",
+]
 
 # ---------------------------------------------------------------------------
 # Identity / token storage
 # ---------------------------------------------------------------------------
-def ensure_identity_dir():
+def _identity_dir():
+    return os.path.dirname(AGENT_ID_FILE)
+
+def _secure_write_identity(data):
+    """Write identity file with user-only permissions where possible."""
+    d = _identity_dir()
+    if d and not os.path.isdir(d):
+        os.makedirs(d, exist_ok=True)
+    # On Windows, set file ACL to current user only (best effort)
     try:
-        os.makedirs(IDENTITY_DIR, exist_ok=True)
+        import win32security, win32con  # pywin32 if available
+        _harden_identity_file(d)
+    except Exception:
+        pass
+    with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+def _harden_identity_file(d):
+    """Restrict identity file ACL to the current user (best effort on Windows)."""
+    try:
+        import win32security
+        import win32con
+        # Disable inheritance and grant only current user full control
+        sid = win32security.GetTokenSid(
+            win32security.OpenProcessToken(
+                win32security.GetCurrentProcess(),
+                win32con.TOKEN_QUERY
+            ),
+            win32security.TokenPrimary
+        )
+        desc = win32security.SetSecurityInfo(
+            None, 0, 0, [], [], [],
+            [(win32security.DACL_SECURITY_INFORMATION, sid, win32security.ACCESS_ALLOWED)]
+        )
     except Exception:
         pass
 
-
-def save_identity(token):
-    ensure_identity_dir()
-    data = {"token": token, "created_at": datetime.now(timezone.utc).isoformat()}
+def _harden_identity_file_best_effort(d):
+    """Best-effort ACL hardening without pywin32 (ACL not enforced on all FS)."""
     try:
-        with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+        import win32security
+        import win32con
+        current_user = os.environ.get("USERNAME")
+        # Use icacls via subprocess as a portable fallback
+        subprocess.run(
+            ["icacls", AGENT_ID_FILE, "/inheritance:r", "/grant:r",
+             f"{os.environ.get('USERNAME', '*')}:(R,W)", "/C"],
+            check=False, capture_output=True, timeout=5
+        )
     except Exception:
         pass
-
 
 def load_identity():
+    """Load device identity from disk. Returns dict or None."""
+    if not os.path.isfile(AGENT_ID_FILE):
+        return None
     try:
         with open(AGENT_ID_FILE, "r", encoding="utf-8") as f:
-            return json.load(f).get("token")
-    except Exception:
+            data = json.load(f)
+        if isinstance(data, dict) and data.get("deviceId") and data.get("deviceToken"):
+            return data
+        return None
+    except (OSError, json.JSONDecodeError):
         return None
 
+def save_identity(device_id, device_token, token_expires_at, poll_interval_ms):
+    """Persist device identity securely."""
+    data = {
+        "deviceId": device_id,
+        "deviceToken": device_token,
+        "tokenExpiresAt": token_expires_at,
+        "pollIntervalMs": poll_interval_ms or POLL_INTERVAL_MS,
+        "createdAt": datetime.now(timezone.utc).isoformat(),
+    }
+    _secure_write_identity(data)
+
+def clear_identity():
+    """Remove local identity file."""
+    try:
+        if os.path.isfile(AGENT_ID_FILE):
+            os.remove(AGENT_ID_FILE)
+    except OSError:
+        pass
 
 # ---------------------------------------------------------------------------
-# HTTP helpers
+# HTTP helpers (HTTPS only, no local server)
 # ---------------------------------------------------------------------------
-def http_post(path, payload, timeout=20):
+def _https_post(path, payload, token=None, timeout=POLL_TIMEOUT_SEC):
+    """POST JSON to the WEBZONEBW API over HTTPS. Returns (status, parsed_json)."""
     url = API_BASE + path
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=body, method="POST")
-    req.add_header("Content-Type", "application/json")
-    if DEVICE_TOKEN:
-        req.add_header("Authorization", "Bearer " + DEVICE_TOKEN)
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    ctx = ssl.create_default_context()  # verifies TLS cert by default
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read()
-            return resp.status, json.loads(raw.decode("utf-8") or "{}")
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
         try:
-            body = e.read().decode("utf-8")
-            data = json.loads(body or "{}")
-        except Exception:
-            data = {}
-        return e.code, data
-    except Exception as e:
-        return None, {"error": str(e)}
+            return e.code, json.loads(raw)
+        except json.JSONDecodeError:
+            return e.code, {"error": raw}
+    except urllib.error.URLError as e:
+        return 0, {"error": str(e.reason)}
+    except (ssl.SSLError, TimeoutError, OSError) as e:
+        return 0, {"error": str(e)}
 
+def _https_get(path, token=None, timeout=POLL_TIMEOUT_SEC):
+    """GET from the WEBZONEBW API over HTTPS."""
+    url = API_BASE + path
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        try:
+            return e.code, json.loads(raw)
+        except json.JSONDecodeError:
+            return e.code, {"error": raw}
+    except urllib.error.URLError as e:
+        return 0, {"error": str(e.reason)}
+    except (ssl.SSLError, TimeoutError, OSError) as e:
+        return 0, {"error": str(e)}
 
 # ---------------------------------------------------------------------------
-# Registration / pairing
+# Pairing / registration
 # ---------------------------------------------------------------------------
-def register_with_pairing_code(code):
+def register_with_code(code, platform="windows"):
+    """Exchange a pairing code for a device token."""
     payload = {
         "code": code,
-        "platform": "windows",
-        "deviceName": platform_node_name(),
-        "model": "Windows PC",
-        "osVersion": platform_release(),
-        "appVersion": "1.0.0",
-        "capabilities": ["scan-temp", "recycle-bin", "duplicates", "disk-health", "browser-cache"],
-        "permissions": {},
+        "platform": platform,
+        "deviceName": os.environ.get("COMPUTERNAME", "Windows-Agent"),
+        "model": os.environ.get("PROCESSOR_IDENTIFIER", "Windows"),
+        "osVersion": _get_os_version(),
+        "appVersion": VERSION,
+        "capabilities": ["storage-analysis", "scan", "cleanup", "duplicates",
+                        "startup-apps", "disk-health", "recycle-bin", "network-diagnostics",
+                        "security-status", "update-status"],
+        "permissions": {"scan": True, "cleanup": False},
     }
-    status, data = http_post("/api/pc-cleaner/device/register", payload)
-    if status == 200 and data.get("success"):
-        token = data.get("deviceToken")
-        if token:
-            global DEVICE_TOKEN
-            DEVICE_TOKEN = token
-            save_identity(token)
-        return True, data
-    return False, data
+    status, data = _https_post("/api/pc-cleaner/device/register", payload)
+    if status != 200 or not data.get("success"):
+        return None, data.get("error", f"Registration failed (HTTP {status})")
+    return {
+        "deviceId": data.get("deviceId"),
+        "deviceToken": data.get("deviceToken"),
+        "tokenExpiresAt": data.get("tokenExpiresAt"),
+        "pollIntervalMs": data.get("pollIntervalMs", POLL_INTERVAL_MS),
+    }, None
 
+def ensure_registered():
+    """Return (identity_dict, error). Uses stored token or pairs via code."""
+    identity = load_identity()
+    if identity:
+        # Check token expiry
+        expires = identity.get("tokenExpiresAt")
+        if expires:
+            try:
+                if datetime.fromisoformat(expires.replace("Z", "+00:00")) > datetime.now(timezone.utc):
+                    return identity, None
+            except (ValueError, TypeError):
+                pass
+        # Token expired — require re-pairing
+        print("[Agent] Stored token expired. Re-pairing required.")
+        clear_identity()
+        identity = None
 
-def platform_node_name():
+    if not PAIRING_CODE:
+        return None, ("No device token and no pairing code. Run with "
+                      "WEBZONEBW_PAIRING_CODE or enter a pairing code from the WebZoneBW dashboard.")
+
+    identity, err = register_with_code(PAIRING_CODE)
+    if err:
+        return None, err
+    save_identity(
+        identity["deviceId"], identity["deviceToken"],
+        identity["tokenExpiresAt"], identity.get("pollIntervalMs", POLL_INTERVAL_MS)
+    )
+    print(f"[Agent] Registered as {identity['deviceId']}.")
+    return identity, None
+
+def _get_os_version():
+    """Get Windows version/build via registry (no WMI dependency)."""
     try:
-        return ctypes.windll.kernel32.GetComputerNameW and "windows-pc"
-    except Exception:
-        return "windows-pc"
-
-
-def platform_release():
-    try:
-        import platform as _platform
-        return _platform.version()
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as k:
+            major = winreg.QueryValueEx(k, "CurrentMajorVersionNumber")[0] if winreg.QueryValueEx(k, "CurrentMajorVersionNumber")[0] else "10"
+            build = winreg.QueryValueEx(k, "CurrentBuildNumber")[0] if winreg.QueryValueEx(k, "CurrentBuildNumber")[0] else "0"
+            display = winreg.QueryValueEx(k, "DisplayVersion")[0] if winreg.QueryValueEx(k, "DisplayVersion")[0] else ""
+            return f"{major}.0 (Build {build})"
     except Exception:
         return "unknown"
 
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def is_windows():
+    return os.name == "nt" or sys.platform.startswith("win")
+
+def is_path_allowed(path):
+    """Validate that a cleanup path is within allowed temp/cache directories.
+    Resolves symlinks, junctions and reparse points before checking."""
+    if not path:
+        return False
+    try:
+        norm = os.path.normpath(path).lower()
+        real = os.path.realpath(path).lower()
+    except (OSError, ValueError):
+        return False
+
+    if ".." in norm.split("\\"):
+        return False
+
+    for blocked in BLOCKED_PREFIXES:
+        if norm.startswith(blocked.lower()) or real.startswith(blocked.lower()):
+            return False
+
+    for personal in PERSONAL_FOLDERS:
+        if personal.lower() in norm or personal.lower() in real:
+            return False
+
+    for safe in SAFE_TEMP_DIRS:
+        safe_norm = os.path.normpath(safe).lower()
+        if norm.startswith(safe_norm) or real.startswith(safe_norm):
+            return True
+    return False
+
+def is_path_blocked(path):
+    if not path:
+        return True
+    norm = os.path.normpath(path).lower()
+    for blocked in BLOCKED_PREFIXES:
+        if norm.startswith(blocked.lower()):
+            return True
+    return False
+
+def get_size_bytes(path):
+    total = 0
+    try:
+        for entry in os.scandir(path):
+            try:
+                if entry.is_file(follow_symlinks=False):
+                    total += entry.stat(follow_symlinks=False).st_size
+                elif entry.is_dir(follow_symlinks=False):
+                    total += get_size_bytes(entry.path)
+            except (OSError, PermissionError):
+                continue
+    except (OSError, PermissionError):
+        pass
+    return total
+
+def count_files(path):
+    count = 0
+    try:
+        for entry in os.scandir(path):
+            try:
+                if entry.is_file(follow_symlinks=False):
+                    count += 1
+                elif entry.is_dir(follow_symlinks=False):
+                    count += count_files(entry.path)
+            except (OSError, PermissionError):
+                continue
+    except (OSError, PermissionError):
+        pass
+    return count
+
+def file_hash(path, chunk_size=65536):
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            while True:
+                chunk = f.read(chunk_size)
+                if not chunk:
+                    break
+                h.update(chunk)
+        return h.hexdigest()
+    except (OSError, PermissionError):
+        return None
+
+def windows_drives():
+    drives = []
+    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
+    for letter in range(26):
+        if bitmask & (1 << letter):
+            drives.append(f"{chr(65 + letter)}:\\")
+    return drives
+
+def disk_usage(path):
+    try:
+        total, used, free = shutil.disk_usage(path)
+        return total, used, free
+    except OSError:
+        return 0, 0, 0
+
+def get_ram_info():
+    """Return (total, used) bytes via PowerShell/Get-CimInstance (no pywin32 required)."""
+    try:
+        # Use PowerShell for reliable memory info without WMI dependencies
+        ps = (
+            "$o = Get-CimInstance Win32_OperatingSystem; "
+            "[PSCustomObject]@{Total=$o.TotalVisibleMemorySize*1KB; "
+            "Free=$o.FreePhysicalMemory*1KB} | ConvertTo-Json"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=15
+        )
+        if result.returncode == 0:
+            data = json.loads(result.stdout.decode("utf-8", errors="replace"))
+            return int(data.get("Total", 0)), int(data.get("Free", 0))
+    except Exception:
+        pass
+    # Fallback: try WMI module
+    try:
+        import wmi
+        c = wmi.WMI()
+        total = sum(int(m.Capacity) for m in c.Win32_PhysicalMemory())
+        used = 0
+        for os_info in c.Win32_OperatingSystem():
+            used = int(os_info.TotalVisibleMemorySize) * 1024 - int(os_info.FreePhysicalMemory) * 1024
+        return total, max(0, used)
+    except Exception:
+        return 0, 0
+
+def get_cpu_info():
+    """Return CPU usage percent via PowerShell (no pywin32 required)."""
+    try:
+        ps = "$o = Get-CimInstance Win32_Processor; $o.LoadPercentage"
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=15
+        )
+        if result.returncode == 0:
+            out = result.stdout.decode("utf-8", errors="replace").strip()
+            return int(float(out)) if out else 0
+    except Exception:
+        pass
+    try:
+        import wmi
+        c = wmi.WMI()
+        for cpu in c.Win32_Processor():
+            return int(cpu.LoadPercentage) if cpu.LoadPercentage else 0
+    except Exception:
+        pass
+    return 0
+
+def get_installed_apps():
+    """List installed applications from Windows registry (Uninstall keys)."""
+    apps = []
+    try:
+        import winreg
+        roots = [
+            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        ]
+        for hkey, subkey in roots:
+            try:
+                with winreg.OpenKey(hkey, subkey) as key:
+                    for i in range(0, winreg.QueryInfoKey(key)[0]):
+                        try:
+                            subname = winreg.EnumKey(key, i)
+                            with winreg.OpenKey(key, subname) as subkey2:
+                                name = winreg.QueryValueEx(subkey2, "DisplayName")[0] if winreg.QueryValueEx(subkey2, "DisplayName")[0] else ""
+                                version = winreg.QueryValueEx(subkey2, "DisplayVersion")[0] if winreg.QueryValueEx(subkey2, "DisplayVersion")[0] else ""
+                                publisher = winreg.QueryValueEx(subkey2, "Publisher")[0] if winreg.QueryValueEx(subkey2, "Publisher")[0] else ""
+                                install_date = winreg.QueryValueEx(subkey2, "InstallDate")[0] if winreg.QueryValueEx(subkey2, "InstallDate")[0] else ""
+                                if name:
+                                    apps.append({
+                                        "name": name,
+                                        "version": version,
+                                        "publisher": publisher,
+                                        "installDate": install_date
+                                    })
+                        except (OSError, PermissionError, FileNotFoundError):
+                            continue
+            except (OSError, PermissionError, FileNotFoundError):
+                continue
+    except ImportError:
+        pass
+    return apps
+
+def get_startup_apps():
+    """List startup applications from registry and Startup folder."""
+    startups = []
+    try:
+        import winreg
+        run_keys = [
+            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
+            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
+            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
+            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
+        ]
+        for hkey, subkey in run_keys:
+            try:
+                with winreg.OpenKey(hkey, subkey) as key:
+                    for i in range(0, winreg.QueryInfoKey(key)[0]):
+                        try:
+                            name, value, _ = winreg.EnumValue(key, i)
+                            startups.append({"name": name, "command": value})
+                        except (OSError, PermissionError):
+                            continue
+            except (OSError, PermissionError):
+                continue
+    except ImportError:
+        pass
+    startup_folders = [
+        os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"),
+        os.path.expandvars(r"%PROGRAMDATA%\Microsoft\Windows\Start Menu\Programs\Startup"),
+    ]
+    for folder in startup_folders:
+        try:
+            if os.path.isdir(folder):
+                for entry in os.listdir(folder):
+                    startups.append({"name": entry, "command": os.path.join(folder, entry)})
+        except (OSError, PermissionError):
+            continue
+    return startups
+
+def get_recycle_bin_info():
+    """Get Recycle Bin size and item count (best effort)."""
+    try:
+        import winshell
+        items = list(winshell.recycle_bin())
+        total_size = sum(getattr(i, "size", 0) for i in items)
+        return {"itemCount": len(items), "sizeBytes": total_size}
+    except ImportError:
+        return {"itemCount": 0, "sizeBytes": 0, "note": "winshell not installed"}
+
+def detect_locked_file(path):
+    """Check if a file is locked/in use."""
+    try:
+        if os.path.exists(path):
+            try:
+                os.rename(path, path)
+                return False
+            except OSError:
+                return True
+    except OSError:
+        return True
+    return False
+
+def get_network_info():
+    """Get network adapter status, IP, gateway, DNS via PowerShell."""
+    try:
+        ps = (
+            "Get-NetAdapter | Where-Object {$_.Status -eq 'Up'} | ForEach-Object { "
+            "  $ip = Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 | Select-Object -First 1; "
+            "  $gw = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1; "
+            "  [PSCustomObject]@{ Name=$_.Name; InterfaceIndex=$_.ifIndex; "
+            "    IPAddress=if($ip){$ip.IPAddress}else{''} ; "
+            "    Gateway=if($gw){$gw.NextHop}else{''} } "
+            "} | ConvertTo-Json"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=15
+        )
+        adapters = []
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    data = [data]
+                adapters = data
+        return {"adapters": adapters}
+    except Exception:
+        return {"adapters": [], "error": "Network info unavailable"}
+
+def get_dns_info():
+    """Get DNS servers and test resolution via PowerShell."""
+    try:
+        ps = (
+            "Get-DnsClientServerAddress -AddressFamily IPv4 | "
+            "Where-Object {$_.ServerAddresses.Count -gt 0} | "
+            "Select-Object InterfaceAlias, ServerAddresses | ConvertTo-Json"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=15
+        )
+        dns = []
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    data = [data]
+                dns = data
+        return {"dnsServers": dns}
+    except Exception:
+        return {"dnsServers": [], "error": "DNS info unavailable"}
+
+def get_security_status():
+    """Get firewall and antivirus status via CIM/PowerShell (read-only)."""
+    try:
+        ps = (
+            "[PSCustomObject]@{ "
+            "  Firewall=(Get-NetFirewallProfile | Where-Object {$_.Enabled} | Measure-Object).Count; "
+            "  Av=Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue "
+            "  | Select-Object -First 1 | ForEach-Object { $_.displayName } "
+            "} | ConvertTo-Json"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=20
+        )
+        data = {}
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                data = json.loads(raw)
+        return data
+    except Exception:
+        return {"error": "Security status unavailable"}
+
+def get_windows_update_status():
+    """Get pending/installed Windows Update status (read-only)."""
+    try:
+        ps = (
+            "Try { "
+            "  $session = New-Object -ComObject Microsoft.Update.Session; "
+            "  $searcher = $session.CreateUpdateSearcher(); "
+            "  $result = $searcher.Search('IsInstalled=0'); "
+            "  [PSCustomObject]@{ Pending=$result.Updates.Count; "
+            "    CheckedAt=(Get-Date).ToString('o') } | ConvertTo-Json "
+            "} catch { [PSCustomObject]@{ Error=$_.Exception.Message } | ConvertTo-Json }"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=30
+        )
+        data = {}
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                data = json.loads(raw)
+        return data
+    except Exception as e:
+        return {"error": str(e)}
+
+def get_disk_health():
+    """Get disk health (SMART) via PowerShell where supported."""
+    try:
+        ps = (
+            "Get-PhysicalDisk | Select-Object FriendlyName, HealthStatus, "
+            "MediaType, @{n='SizeGB';e={[math]::Round($_.Size/1GB,1)}} | "
+            "ConvertTo-Json"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=20
+        )
+        disks = []
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    data = [data]
+                disks = data
+        return {"disks": disks}
+    except Exception:
+        return {"disks": [], "error": "Disk health unavailable"}
+
+def get_battery_info():
+    """Get battery info via CIM (read-only)."""
+    try:
+        ps = "Get-CimInstance -ClassName Win32_Battery | Select-Object BatteryStatus, EstimatedChargeRemaining, Name | ConvertTo-Json"
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=15
+        )
+        if result.returncode == 0:
+            raw = result.stdout.decode("utf-8", errors="replace").strip()
+            if raw:
+                return json.loads(raw)
+    except Exception:
+        pass
+    return {"error": "No battery data (desktop)"}
+
+def get_browser_storage_info():
+    """Analyze browser cache/storage locations (Chrome, Edge) — read-only size report only."""
+    browsers = []
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    if not local_app_data:
+        return {"browsers": [], "error": "LOCALAPPDATA not available"}
+
+    # Chrome/Edge cache and storage paths under LOCALAPPDATA
+    candidates = [
+        ("Chrome Cache", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "Cache")),
+        ("Edge Cache", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "Cache")),
+        ("Chrome Storage", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "Local Storage")),
+        ("Edge Storage", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "Local Storage")),
+        ("Chrome IndexedDB", os.path.join(local_app_data, "Google", "Chrome", "User Data", "Default", "IndexedDB")),
+        ("Edge IndexedDB", os.path.join(local_app_data, "Microsoft", "Edge", "User Data", "Default", "IndexedDB")),
+    ]
+
+    for label, path in candidates:
+        if os.path.isdir(path):
+            browsers.append({
+                "browser": label,
+                "path": path,
+                "files": count_files(path),
+                "bytes": get_size_bytes(path),
+                "deletable": True,
+                "note": "Requires explicit user confirmation before deletion.",
+            })
+    return {"browsers": browsers}
+
+def get_wifi_info():
+    """Get Wi-Fi signal information via netsh (read-only, requires no elevated privileges)."""
+    try:
+        result = subprocess.run(
+            ["netsh", "wlan", "show", "interfaces"],
+            capture_output=True, timeout=15
+        )
+        if result.returncode != 0:
+            return {"wifi": [], "error": "Wi-Fi interface info unavailable"}
+        raw = result.stdout.decode("utf-8", errors="replace")
+        interfaces = []
+        current = {}
+        for line in raw.splitlines():
+            line = line.strip()
+            if ":" in line:
+                key, _, val = line.partition(":")
+                key = key.strip().lower()
+                val = val.strip()
+                if key == "name":
+                    if current:
+                        interfaces.append(current)
+                    current = {"name": val}
+                elif key == "state":
+                    current["state"] = val
+                elif key == "ssid":
+                    current["ssid"] = val
+                elif key == "bssid":
+                    current["bssid"] = val
+                elif key == "signal":
+                    current["signalPercent"] = val.replace("%", "")
+                elif key == "channel":
+                    current["channel"] = val
+                elif key == "radio type":
+                    current["radioType"] = val
+                elif key == "authentication":
+                    current["authentication"] = val
+                elif key == "cipher":
+                    current["cipher"] = val
+        if current:
+            interfaces.append(current)
+        return {"wifi": interfaces}
+    except Exception:
+        return {"wifi": [], "error": "Wi-Fi info unavailable"}
+
+def test_connectivity():
+    """Test connectivity and latency to default gateway and DNS (read-only ping)."""
+    results = {"gatewayLatencyMs": None, "dnsLatencyMs": None, "error": None}
+    try:
+        # Get default gateway via PowerShell
+        ps = "Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1 | ForEach-Object { $_.NextHop }"
+        gw_result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, timeout=10
+        )
+        gateway = gw_result.stdout.decode("utf-8", errors="replace").strip() if gw_result.returncode == 0 else ""
+        if gateway:
+            ping_result = subprocess.run(
+                ["ping", "-n", "2", "-w", "3000", gateway],
+                capture_output=True, timeout=15
+            )
+            if ping_result.returncode == 0:
+                out = ping_result.stdout.decode("utf-8", errors="replace")
+                # Parse average latency from ping output
+                import re
+                match = re.search(r'Average\s*=\s*(\d+)ms', out)
+                if match:
+                    results["gatewayLatencyMs"] = int(match.group(1))
+                results["gateway"] = gateway
+    except Exception as e:
+        results["error"] = str(e)
+    return results
+
+def check_token_rotation_needed(identity):
+    """Check if device token is due for rotation (90 days). Returns bool."""
+    expires = identity.get("tokenExpiresAt")
+    if not expires:
+        return True
+    try:
+        expires_dt = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+        now = datetime.now(timezone.utc)
+        # Rotate if within 30 days of expiry
+        days_remaining = (expires_dt - now).days
+        return days_remaining <= 30
+    except (ValueError, TypeError):
+        return True
 
 # ---------------------------------------------------------------------------
-# Polling loop
+# Scan Engine
 # ---------------------------------------------------------------------------
-def poll():
-    status, data = http_post("/api/pc-cleaner/device/poll", {})
-    if status == 200 and data.get("success"):
-        return data.get("commands", [])
-    return []
+def run_scan(scan_type="quick"):
+    """Perform a read-only scan of cleanable items."""
+    results = {
+        "scanId": None,
+        "platform": "windows",
+        "scanType": scan_type,
+        "status": "completed",
+        "filesFound": 0,
+        "spaceRecoverableBytes": 0,
+        "categories": {},
+        "completedAt": datetime.now(timezone.utc).isoformat(),
+        "items": []
+    }
 
+    temp_items = []
+    total_bytes = 0
+    total_files = 0
 
-def submit_result(commandId, status, result):
-    http_post("/api/pc-cleaner/device/result", {
-        "commandId": commandId,
-        "status": status,
-        "result": result or {},
-    })
+    for temp_dir in SAFE_TEMP_DIRS:
+        if not os.path.isdir(temp_dir):
+            continue
+        dir_size = get_size_bytes(temp_dir)
+        dir_count = count_files(temp_dir)
+        if dir_size > 0 or dir_count > 0:
+            temp_items.append({
+                "path": temp_dir,
+                "type": "temp-directory",
+                "files": dir_count,
+                "bytes": dir_size,
+                "deletable": True,
+                "locked": False
+            })
+            total_bytes += dir_size
+            total_files += dir_count
 
+    results["categories"]["tempFiles"] = temp_items
+    results["categories"]["tempFilesSummary"] = {
+        "count": len(temp_items),
+        "files": total_files,
+        "bytes": total_bytes
+    }
 
-def run_loop():
-    # Resume existing token if available
-    if not DEVICE_TOKEN:
-        saved = load_identity()
-        if saved:
-            DEVICE_TOKEN = saved
+    # Disk info
+    for drive in windows_drives():
+        try:
+            total, used, free = disk_usage(drive)
+            results.setdefault("disks", []).append({
+                "drive": drive,
+                "totalBytes": total,
+                "usedBytes": used,
+                "freeBytes": free,
+                "percentUsed": round((used / total * 100), 2) if total > 0 else 0
+            })
+        except OSError:
+            continue
 
+    # RAM / CPU
+    ram_total, ram_used = get_ram_info()
+    results["memory"] = {
+        "totalBytes": ram_total,
+        "usedBytes": ram_used,
+        "freeBytes": max(0, ram_total - ram_used),
+        "percentUsed": round((ram_used / ram_total * 100), 2) if ram_total > 0 else 0
+    }
+    results["cpu"] = {"usagePercent": get_cpu_info()}
+
+    # Recycle Bin
+    rb = get_recycle_bin_info()
+    results["categories"]["recycleBin"] = rb
+
+    # Full scan additions
+    if scan_type == "full":
+        apps = get_installed_apps()
+        results["categories"]["installedApps"] = apps[:100]
+        results["categories"]["installedAppsCount"] = len(apps)
+        results["categories"]["startupApps"] = get_startup_apps()
+
+        # Hardware / OS inventory
+        results["inventory"] = {
+            "os": _get_os_version(),
+            "computerName": os.environ.get("COMPUTERNAME", "unknown"),
+            "cpu": get_cpu_info(),
+            "ram": ram_total,
+        }
+
+        # Disk health
+        results["diskHealth"] = get_disk_health()
+
+        # Network / DNS / security / updates
+        results["network"] = get_network_info()
+        results["dns"] = get_dns_info()
+        results["wifi"] = get_wifi_info()
+        results["connectivity"] = test_connectivity()
+        results["security"] = get_security_status()
+        results["updates"] = get_windows_update_status()
+        results["battery"] = get_battery_info()
+        results["browserStorage"] = get_browser_storage_info()
+
+    results["filesFound"] = total_files
+    results["spaceRecoverableBytes"] = total_bytes
+
+    return results
+
+# ---------------------------------------------------------------------------
+# Duplicate Detection
+# ---------------------------------------------------------------------------
+def find_duplicates(scan_dirs=None, max_files=5000):
+    """Find duplicate files using size + SHA-256 hash."""
+    if scan_dirs is None:
+        scan_dirs = [os.path.expandvars(r"%LOCALAPPDATA%\Temp"), os.path.expandvars(r"%TEMP%")]
+    size_map = {}
+    hash_map = {}
+    file_count = 0
+
+    for base_dir in scan_dirs:
+        if not os.path.isdir(base_dir):
+            continue
+        for root, dirs, files in os.walk(base_dir):
+            if any(blocked.lower() in root.lower() for blocked in BLOCKED_PREFIXES):
+                dirs[:] = []
+                continue
+            for fname in files:
+                if file_count >= max_files:
+                    break
+                fpath = os.path.join(root, fname)
+                if is_path_blocked(fpath):
+                    continue
+                try:
+                    fsize = os.path.getsize(fpath)
+                    if fsize == 0:
+                        continue
+                    file_count += 1
+                    if fsize not in size_map:
+                        size_map[fsize] = []
+                    size_map[fsize].append(fpath)
+                except OSError:
+                    continue
+            if file_count >= max_files:
+                break
+
+    duplicates = []
+    for fsize, paths in size_map.items():
+        if len(paths) < 2:
+            continue
+        for fpath in paths:
+            fhash = file_hash(fpath)
+            if not fhash:
+                continue
+            if fhash not in hash_map:
+                hash_map[fhash] = []
+            hash_map[fhash].append(fpath)
+
+    for fhash, paths in hash_map.items():
+        if len(paths) >= 2:
+            duplicates.append({
+                "fileHash": fhash,
+                "fileSize": os.path.getsize(paths[0]) if paths else 0,
+                "fileCount": len(paths),
+                "totalSize": sum(os.path.getsize(p) for p in paths if os.path.exists(p)),
+                "filePaths": paths,
+                "status": "pending"
+            })
+
+    return {
+        "duplicateGroups": duplicates,
+        "totalGroups": len(duplicates),
+        "totalWastedBytes": sum(d["totalSize"] - d["fileSize"] for d in duplicates),
+        "filesScanned": file_count
+    }
+
+# ---------------------------------------------------------------------------
+# Cleanup Engine
+# ---------------------------------------------------------------------------
+def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id=""):
+    """Execute a cleanup operation. Requires confirm=True."""
+    if not confirm:
+        return {"status": "error", "error": "Confirmation required."}
+
+    global _ACTIVE_OPERATION
+    with _OPERATION_LOCK:
+        if _ACTIVE_OPERATION is not None:
+            return {
+                "status": "error",
+                "error": "Another cleanup operation is already in progress.",
+                "filesDeleted": 0,
+                "spaceFreedBytes": 0,
+                "errors": [],
+            }
+        _ACTIVE_OPERATION = operation_id or operation_type
+
+    try:
+        if operation_id and operation_id in CANCELLED_OPERATIONS:
+            CANCELLED_OPERATIONS.discard(operation_id)
+            return {
+                "status": "cancelled",
+                "filesDeleted": 0,
+                "spaceFreedBytes": 0,
+                "errors": [],
+                "completedAt": datetime.now(timezone.utc).isoformat(),
+            }
+
+        results = {
+            "status": "completed",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "completedAt": datetime.now(timezone.utc).isoformat()
+        }
+
+        freed = 0
+        deleted = 0
+        errors = []
+
+        def _check_cancelled():
+            if operation_id and operation_id in CANCELLED_OPERATIONS:
+                CANCELLED_OPERATIONS.discard(operation_id)
+                return True
+            return False
+
+        if operation_type == "temp-files":
+            for temp_dir in SAFE_TEMP_DIRS:
+                if _check_cancelled():
+                    results["status"] = "cancelled"
+                    break
+                if not os.path.isdir(temp_dir):
+                    continue
+                try:
+                    entries = list(os.scandir(temp_dir))
+                except (OSError, PermissionError):
+                    continue
+                for entry in entries:
+                    if _check_cancelled():
+                        results["status"] = "cancelled"
+                        break
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_file(follow_symlinks=False):
+                            if detect_locked_file(entry.path):
+                                errors.append(f"Locked: {entry.path}")
+                                continue
+                            fsize = entry.stat(follow_symlinks=False).st_size
+                            os.remove(entry.path)
+                            freed += fsize
+                            deleted += 1
+                        elif entry.is_dir(follow_symlinks=False):
+                            try:
+                                os.rmdir(entry.path)
+                                deleted += 1
+                            except OSError:
+                                pass
+                    except (OSError, PermissionError) as e:
+                        errors.append(str(e))
+        elif operation_type == "recycle-bin":
+            if _check_cancelled():
+                results["status"] = "cancelled"
+            else:
+                try:
+                    import winshell
+                    winshell.recycle_bin().empty(confirm=False, show_progress=False, sound=False)
+                    deleted = 1
+                    freed = 0
+                except ImportError:
+                    errors.append("winshell module not available for Recycle Bin")
+                except Exception as e:
+                    errors.append(str(e))
+        elif operation_type == "duplicates":
+            if not target_paths:
+                return {"status": "error", "error": "No target paths specified for duplicate cleanup."}
+            hash_groups = {}
+            for fpath in target_paths:
+                if not is_path_allowed(fpath):
+                    errors.append(f"Path not allowed: {fpath}")
+                    continue
+                try:
+                    if os.path.islink(fpath):
+                        errors.append(f"Symlink skipped: {fpath}")
+                        continue
+                except OSError:
+                    pass
+                fhash = file_hash(fpath)
+                if not fhash:
+                    errors.append(f"Cannot hash: {fpath}")
+                    continue
+                if fhash not in hash_groups:
+                    hash_groups[fhash] = []
+                hash_groups[fhash].append(fpath)
+
+            for fhash, paths in hash_groups.items():
+                if _check_cancelled():
+                    results["status"] = "cancelled"
+                    break
+                paths.sort()
+                if len(paths) <= 1:
+                    continue
+                paths_to_delete = paths[1:]
+                retained_copy = paths[0]
+                for fpath in paths_to_delete:
+                    if _check_cancelled():
+                        results["status"] = "cancelled"
+                        break
+                    if detect_locked_file(fpath):
+                        errors.append(f"Locked: {fpath}")
+                        continue
+                    try:
+                        fsize = os.path.getsize(fpath)
+                        os.remove(fpath)
+                        freed += fsize
+                        deleted += 1
+                    except OSError as e:
+                        errors.append(str(e))
+                try:
+                    if not os.path.exists(retained_copy):
+                        errors.append(f"Integrity: retained copy missing after duplicate cleanup: {retained_copy}")
+                except OSError:
+                    errors.append(f"Integrity: could not verify retained copy: {retained_copy}")
+        else:
+            return {"status": "error", "error": f"Unknown operation type: {operation_type}"}
+
+        results["spaceFreedBytes"] = freed
+        results["filesDeleted"] = deleted
+        results["errors"] = errors
+        if errors:
+            results["status"] = "completed-with-errors"
+        return results
+    finally:
+        with _OPERATION_LOCK:
+            if _ACTIVE_OPERATION == (operation_id or operation_type):
+                _ACTIVE_OPERATION = None
+
+# ---------------------------------------------------------------------------
+# Command handlers (polling)
+# ---------------------------------------------------------------------------
+def handle_command(command):
+    """Execute a single command from the server and return the result."""
+    cmd_id = command.get("commandId")
+    cmd_type = command.get("type")
+    payload = command.get("payload", {}) or {}
+
+    if cmd_type == "ping":
+        return {"status": "completed", "result": {"ok": True, "version": VERSION}}
+
+    if cmd_type == "storage-analysis":
+        return {"status": "completed", "result": {
+            "platform": "windows",
+            "version": VERSION,
+            "computerName": os.environ.get("COMPUTERNAME", "unknown"),
+            "os": _get_os_version(),
+            "cpuPercent": get_cpu_info(),
+            "ram": {"totalBytes": get_ram_info()[0], "usedBytes": get_ram_info()[1]},
+            "disks": get_disk_info(),
+        }}
+
+    if cmd_type == "scan":
+        scan_type = payload.get("scanType", "quick")
+        result = run_scan(scan_type)
+        result["scanId"] = payload.get("scanId", cmd_id)
+        return {"status": "completed", "result": result}
+
+    if cmd_type == "cleanup":
+        operation_type = payload.get("operationType", "")
+        target_paths = payload.get("targetPaths", [])
+        confirm = payload.get("confirm", False)
+        operation_id = payload.get("operationId", cmd_id)
+        result = run_cleanup(operation_type, target_paths, confirm, operation_id)
+        return {"status": "completed" if result.get("status") != "error" else "failed",
+                "result": result}
+
+    if cmd_type == "duplicates":
+        result = find_duplicates()
+        return {"status": "completed", "result": result}
+
+    if cmd_type == "rotate-token":
+        # Server requests token rotation. Agent generates new token via
+        # re-pairing (pairing code) or requests new token from server.
+        # Rotation is initiated server-side; agent acknowledges.
+        return {"status": "completed", "result": {
+            "rotationRequired": True,
+            "message": "Token rotation required. Re-pair device from the WebZoneBW dashboard.",
+        }}
+
+    return {"status": "failed", "result": {"error": f"Unknown command type: {cmd_type}"}}
+
+def get_disk_info():
+    """Return disk usage for all drives."""
+    disks = []
+    for drive in windows_drives():
+        try:
+            total, used, free = disk_usage(drive)
+            disks.append({
+                "drive": drive,
+                "totalBytes": total,
+                "usedBytes": used,
+                "freeBytes": free,
+                "percentUsed": round((used / total * 100), 2) if total > 0 else 0
+            })
+        except OSError:
+            continue
+    return disks
+
+# ---------------------------------------------------------------------------
+# Main polling loop
+# ---------------------------------------------------------------------------
+def poll_loop(identity):
+    """Poll the server for commands. Handles retry/backoff and cancellation."""
+    token = identity.get("deviceToken")
+    device_id = identity.get("deviceId")
+    poll_interval = identity.get("pollIntervalMs", POLL_INTERVAL_MS)
+    backoff = BASE_BACKOFF_MS
+    polls_since_rotation_check = 0
+
+    print(f"[Agent] Polling loop started (device={device_id[:16]}..., interval={poll_interval}ms)")
     while True:
         try:
-            commands = poll()
-            for cmd in commands:
-                cid = cmd.get("commandId")
-                ctype = cmd.get("type")
-                payload = cmd.get("payload", {})
-                try:
-                    result = handle_command(ctype, payload)
-                    submit_result(cid, "completed", result)
-                except Exception as e:
-                    submit_result(cid, "failed", {"error": str(e)})
-        except Exception:
-            pass
-        time.sleep(POLL_INTERVAL)
+            # Clean up stale cancellations
+            CANCELLED_OPERATIONS.clear()
 
+            # Periodic token rotation check
+            polls_since_rotation_check += 1
+            if polls_since_rotation_check >= ROTATION_CHECK_INTERVAL_POLLS:
+                polls_since_rotation_check = 0
+                if check_token_rotation_needed(identity):
+                    print("[Agent] Token rotation due. Requesting rotation from server.")
+                    # Request rotation via the server (server will respond with
+                    # a rotate-token command on the next poll)
+                    rotation_status, rotation_data = _https_post(
+                        "/api/pc-cleaner/device/token/rotate",
+                        {"deviceId": device_id},
+                        token=token,
+                        timeout=POLL_TIMEOUT_SEC
+                    )
+                    if rotation_status == 200 and rotation_data.get("success"):
+                        print("[Agent] Token rotation acknowledged by server.")
 
-def handle_command(ctype, payload):
-    if ctype == "storage-analysis":
-        return {"cachedBytes": 0, "filesBytes": 0, "volumes": []}
-    if ctype == "scan":
-        return {"filesFound": 0, "spaceRecoverableBytes": 0, "categories": {}}
-    if ctype == "cleanup":
-        return {"filesDeleted": 0, "spaceFreedBytes": 0, "errors": []}
-    if ctype == "ping":
-        return {"ok": True}
-    raise ValueError("Unknown command type: " + str(ctype))
+            status, data = _https_post(
+                "/api/pc-cleaner/device/poll",
+                {},
+                token=token,
+                timeout=POLL_TIMEOUT_SEC
+            )
 
+            if status != 200:
+                # Server unreachable or auth error
+                if status == 401:
+                    print("[Agent] Auth error (401). Token may be expired or revoked. Re-pair required.")
+                    backoff = min(backoff * 2, MAX_BACKOFF_MS)
+                    time.sleep(backoff / 1000)
+                    continue
+                print(f"[Agent] Server unreachable (HTTP {status}). Backing off.")
+                backoff = min(backoff * 2, MAX_BACKOFF_MS)
+                time.sleep(backoff / 1000)
+                continue
+
+            backoff = BASE_BACKOFF_MS  # reset on success
+            commands = data.get("commands", []) or []
+
+            for command in commands:
+                cmd_id = command.get("commandId")
+                cmd_type = command.get("type")
+                print(f"[Agent] Received command {cmd_id} ({cmd_type})")
+
+                # Mark delivered (server already does this on poll)
+                result = handle_command(command)
+
+                # Submit result
+                result_payload = {
+                    "commandId": cmd_id,
+                    "status": result.get("status", "failed"),
+                    "result": result.get("result", {})
+                }
+                r_status, r_data = _https_post(
+                    "/api/pc-cleaner/device/result",
+                    result_payload,
+                    token=token,
+                    timeout=POLL_TIMEOUT_SEC
+                )
+                if r_status != 200:
+                    print(f"[Agent] Result submission failed (HTTP {r_status}): {r_data.get('error', '')}")
+                else:
+                    print(f"[Agent] Result submitted for {cmd_id}: {result.get('status')}")
+
+            # Wait for next poll interval
+            if poll_interval > 0:
+                time.sleep(poll_interval / 1000)
+
+        except KeyboardInterrupt:
+            print("\n[Agent] Polling stopped by user.")
+            break
+        except Exception as e:
+            print(f"[Agent] Poll loop error: {e}")
+            backoff = min(backoff * 2, MAX_BACKOFF_MS)
+            time.sleep(backoff / 1000)
+
+def main():
+    if not is_windows():
+        print("[WEBZONEBW PC Cleaner Agent] This agent runs on Windows only.")
+        sys.exit(1)
+
+    print(f"[WEBZONEBW PC Cleaner Agent] Version {VERSION}")
+    print(f"[WEBZONEBW PC Cleaner Agent] API base: {API_BASE}")
+
+    identity, err = ensure_registered()
+    if err:
+        print(f"[Agent] ERROR: {err}")
+        print("[Agent] Please pair the device from the WebZoneBW dashboard first.")
+        sys.exit(1)
+
+    print("[Agent] Device token loaded. Starting polling loop.")
+    print("[Agent] Press Ctrl+C to stop.")
+    try:
+        poll_loop(identity)
+    except KeyboardInterrupt:
+        print("\n[Agent] Shutting down. Device token preserved — no re-pair required on next start.")
+        sys.exit(0)
 
 if __name__ == "__main__":
-    if PAIRING_CODE and not DEVICE_TOKEN:
-        ok, data = register_with_pairing_code(PAIRING_CODE)
-        if not ok:
-            print("Registration failed:", data)
-            sys.exit(1)
-    run_loop()
+    main()

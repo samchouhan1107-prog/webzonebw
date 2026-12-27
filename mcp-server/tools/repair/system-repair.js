@@ -25,6 +25,7 @@
 
 const os = require("os");
 const { execSync } = require("child_process");
+const crypto = require("crypto");
 
 const ALLOWED_REPAIR_COMMANDS = {
   sfc_scannow: "sfc /scannow",
@@ -59,7 +60,7 @@ function runAllowedRepairCommand(cmdKey, arg, timeoutMs = 300000) {
  * Approval Request Helper
  * ------------------------------------------------------------------ */
 function createApprovalRequest(mcpDb, { sessionId, toolName, proposedAction, justification, ip }) {
-  const id = require("uuid").v4();
+  const id = crypto.randomUUID();
   mcpDb.prepare(
     `INSERT INTO mcp_approval_requests (id, sessionId, toolName, proposedAction, justification, status, requestedAt, ip)
      VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`

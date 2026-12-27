@@ -28,7 +28,7 @@ const express = require("express");
 const helmet = require("helmet");
 const compression = require("compression");
 const crypto = require("crypto");
-const { v4: uuidv4 } = require("uuid");
+const uuidv4 = () => crypto.randomUUID();
 const Database = require("better-sqlite3");
 
 /* ============================================================

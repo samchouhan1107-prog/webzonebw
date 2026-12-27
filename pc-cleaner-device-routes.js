@@ -297,7 +297,7 @@ function authenticateDevice(db) {
  * ROUTER FACTORY
  * ------------------------------------------------------------ */
 
-function createDeviceRouter(db) {
+function createDeviceRouter(db, app) {
     initDeviceTables(db);
     initAuditTable(db);
     const router = express.Router();
@@ -307,18 +307,22 @@ function createDeviceRouter(db) {
      * CSRF PROTECTION (double-submit) for web endpoints
      * -------------------------------------------------------- */
 
-    const getCsrfToken = req.app.locals.generatePcCleanerCsrfToken;
-    const validateCsrfToken = req.app.locals.validatePcCleanerCsrfToken;
-    const rotateCsrfToken = req.app.locals.rotatePcCleanerCsrfToken;
+    const getCsrfToken = app.locals.generatePcCleanerCsrfToken;
+    const validateCsrfToken = app.locals.validatePcCleanerCsrfToken;
+    const rotateCsrfToken = app.locals.rotatePcCleanerCsrfToken;
 
     function requireCsrf(req, res) {
-        if (!validateCsrfToken) {
-            return true; // CSRF not configured — fail open for backward compat
+        if (typeof validateCsrfToken !== "function") {
+            createErrorResponse(res, 500, "CSRF_CONFIGURATION_ERROR",
+                "CSRF protection is not configured.");
+            return false;
         }
         const header = req.headers["x-pc-cleaner-csrf"] || "";
         const bodyToken = req.body && req.body.csrfToken ? String(req.body.csrfToken) : "";
         const token = header || bodyToken;
         if (!token || !validateCsrfToken(req)) {
+            createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
+                "CSRF token missing or invalid.");
             return false;
         }
         return true;
@@ -350,10 +354,7 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/pairing/create — start a pairing session.
     router.post("/pairing/create", deviceRateLimiter, (req, res) => {
         try {
-            if (!requireCsrf(req, res)) {
-                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
-                    "CSRF token missing or invalid.");
-            }
+            if (!requireCsrf(req, res)) return;
             const session = requireWebSession(req, res);
             if (!session) return;
 
@@ -441,10 +442,7 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/device/revoke — revoke a paired device.
     router.post("/device/revoke", deviceRateLimiter, (req, res) => {
         try {
-            if (!requireCsrf(req, res)) {
-                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
-                    "CSRF token missing or invalid.");
-            }
+            if (!requireCsrf(req, res)) return;
             const session = requireWebSession(req, res);
             if (!session) return;
 
@@ -483,10 +481,7 @@ function createDeviceRouter(db) {
     // POST /api/pc-cleaner/device/command — queue a command for a device.
     router.post("/device/command", deviceRateLimiter, (req, res) => {
         try {
-            if (!requireCsrf(req, res)) {
-                return createErrorResponse(res, 403, "CSRF_TOKEN_INVALID",
-                    "CSRF token missing or invalid.");
-            }
+            if (!requireCsrf(req, res)) return;
             const session = requireWebSession(req, res);
             if (!session) return;
 
