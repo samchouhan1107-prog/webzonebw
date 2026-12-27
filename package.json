@@ -1,6 +1,6 @@
 {
   "name": "webzonebw",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "WEBZONEBW - Portfolio, ER Studio, and Creative Camera Effects Platform",
   "main": "server.js",
   "scripts": {
@@ -30,7 +30,9 @@
     "er-studio",
     "camera-effects",
     "portfolio",
-    "paypal"
+    "paypal",
+    "snow-effect",
+    "pwa"
   ],
   "author": "WEBZONEBW",
   "license": "MIT"

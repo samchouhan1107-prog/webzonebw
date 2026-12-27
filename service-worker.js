@@ -1,5 +1,5 @@
 /* ============================================================
- * WEBZONEBW — ROOT SERVICE WORKER (v16)
+ * WEBZONEBW — ROOT SERVICE WORKER (v17)
  * ------------------------------------------------------------
  * Versioned, size-bounded application shell cache with
  * NavigationPreload for faster repeat visits.
@@ -14,8 +14,8 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v16`;
-const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v16`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v17`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v17`;
 const MAX_IMAGE_CACHE_ENTRIES = 50;
 const MAX_SHELL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -26,7 +26,9 @@ const APP_SHELL = [
   "/manifest.webmanifest",
   "/css/style.css?v=2.4.0",
   "/css/responsive.css?v=2.4.0",
+  "/css/snow.css",
   "/js/script.js?v=2.4.0",
+  "/js/snow.js",
   "/js/consent-bootstrap.js",
   "/js/cookie-utils.js?v=2.4.0",
   "/js/cookie-consent.js?v=2.4.0",
