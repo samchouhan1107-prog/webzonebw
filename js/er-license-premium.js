@@ -1337,7 +1337,9 @@ function escapeHTML(value) {
     return resolveAPIBase()
       .then(function (apiBase) {
         if (apiBase === "unavailable") {
-          throw new Error("HALLOWEEN_STATUS_UNAVAILABLE");
+          // No backend API configured — gracefully skip Halloween status
+          state.promoActive = false;
+          return null;
         }
 
         return fetchJSON(API_BASE + "/api/halloween/status");

@@ -1582,6 +1582,7 @@
     },
 
     renderHubSections: function () {
+      var self = this;
       // Inject dynamic hubs into er/index.html if placeholders exist, or append to main content
       var mainContainer =
         document.querySelector(".er-layout-container main") || document.body;
@@ -1655,8 +1656,8 @@
                                 <button type="button" class="btn btn-sm er-try-lens-btn" data-lens-id="${lens.id}" title="Activate this lens on live camera">
                                     ⚡ Try Live in Studio
                                 </button>
-                                <button type="button" class="btn btn-sm er-fav-btn ${this.isFavorite(lens.id) ? "favorited" : ""}" data-lens-id="${lens.id}" title="${this.isFavorite(lens.id) ? "Remove from favourites" : "Add to favourites"}" aria-pressed="${this.isFavorite(lens.id)}">
-                                    ${this.isFavorite(lens.id) ? "★" : "☆"}
+                                <button type="button" class="btn btn-sm er-fav-btn ${self.isFavorite(lens.id) ? "favorited" : ""}" data-lens-id="${lens.id}" title="${self.isFavorite(lens.id) ? "Remove from favourites" : "Add to favourites"}" aria-pressed="${self.isFavorite(lens.id)}">
+                                    ${self.isFavorite(lens.id) ? "★" : "☆"}
                                 </button>
                                 <button type="button" class="btn btn-sm view-pack-btn" data-lens-id="${lens.id}" title="Inspect full feature pack assets and sounds">
                                     📦 View Feature Pack

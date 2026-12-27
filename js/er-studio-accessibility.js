@@ -322,19 +322,24 @@
             
             this.errors.push(errorInfo);
             
-            // Log to console
-            console.error(`[ER Studio Error] ${source}:`, error);
+            // Log to console using the original (pre-interception) console.error
+            // to avoid infinite recursion through the intercepted console.error
+            if (this._originalConsoleError) {
+                this._originalConsoleError(`[ER Studio Error] ${source}:`, error);
+            } else {
+                console.error(`[ER Studio Error] ${source}:`, error);
+            }
             
             // Show user-friendly error message
             this.showUserError(error);
         }
 
         interceptConsole() {
-            const originalError = console.error;
+            this._originalConsoleError = console.error;
             const originalWarn = console.warn;
             
             console.error = (...args) => {
-                originalError.apply(console, args);
+                this._originalConsoleError.apply(console, args);
                 if (args[0]) {
                     this.handleError(args[0], 'console');
                 }

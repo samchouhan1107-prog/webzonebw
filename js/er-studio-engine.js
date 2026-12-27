@@ -4955,6 +4955,7 @@ function initWebZoneERStudio() {
       captureSnapshot(canvas, currentFilter);
     });
   }
+}
 
   // ==========================================================
   // CLOSE SNAPSHOT
