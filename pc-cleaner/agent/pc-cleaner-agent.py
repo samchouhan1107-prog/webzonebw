@@ -54,6 +54,225 @@ import base64
 from datetime import datetime, timezone
 
 # ---------------------------------------------------------------------------
+# Standard diagnostic result contract
+# ---------------------------------------------------------------------------
+
+RESULT_SUCCESS = "SUCCESS"
+RESULT_PARTIAL = "PARTIAL"
+RESULT_UNSUPPORTED = "UNSUPPORTED"
+RESULT_PERMISSION_DENIED = "PERMISSION_DENIED"
+RESULT_TOOL_MISSING = "TOOL_MISSING"
+RESULT_FAILED = "FAILED"
+
+_TOOL_NATIVE = "native"
+_TOOL_POWERSHELL = "powershell"
+_TOOL_NETSH = "netsh"
+_TOOL_PING = "ping"
+_TOOL_ICACLS = "icacls"
+
+
+def _contract(status, data=None, error=None, tool=_TOOL_NATIVE):
+    """Build a standard diagnostic result dict."""
+    return {
+        "status": status,
+        "data": data if data is not None else {},
+        "error": error,
+        "tool": tool,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Windows API structures (ctypes)
+# ---------------------------------------------------------------------------
+
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_ulong),
+        ("dwMemoryLoad", ctypes.c_ulong),
+        ("ullTotalPhys", ctypes.c_ulonglong),
+        ("ullAvailPhys", ctypes.c_ulonglong),
+        ("ullTotalPageFile", ctypes.c_ulonglong),
+        ("ullAvailPageFile", ctypes.c_ulonglong),
+        ("ullTotalVirtual", ctypes.c_ulonglong),
+        ("ullAvailVirtual", ctypes.c_ulonglong),
+        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+    ]
+
+
+class _SYSTEM_POWER_STATUS(ctypes.Structure):
+    _fields_ = [
+        ("ACLineStatus", ctypes.c_byte),
+        ("BatteryFlag", ctypes.c_byte),
+        ("BatteryLifePercent", ctypes.c_byte),
+        ("Reserved1", ctypes.c_byte),
+        ("BatteryLifeTime", ctypes.c_ulong),
+        ("BatteryFullLifeTime", ctypes.c_ulong),
+    ]
+
+
+class _FILETIME(ctypes.Structure):
+    _fields_ = [
+        ("dwLowDateTime", ctypes.c_ulong),
+        ("dwHighDateTime", ctypes.c_ulong),
+    ]
+
+
+class _SOCKET_ADDRESS(ctypes.Structure):
+    _fields_ = [
+        ("lpSockaddr", ctypes.c_void_p),
+        ("iSockaddrLength", ctypes.c_int),
+    ]
+
+
+class _IP_ADAPTER_UNICAST_ADDRESS(ctypes.Structure):
+    pass
+
+
+_IP_ADAPTER_UNICAST_ADDRESS._fields_ = [
+    ("Length", ctypes.c_ulong),
+    ("Flags", ctypes.c_ulong),
+    ("Next", ctypes.POINTER(_IP_ADAPTER_UNICAST_ADDRESS)),
+    ("Address", _SOCKET_ADDRESS),
+]
+
+
+class _IP_ADAPTER_DNS_SERVER_ADDRESS(ctypes.Structure):
+    pass
+
+    _IP_ADAPTER_DNS_SERVER_ADDRESS._fields_ = [
+        ("Length", ctypes.c_ulong),
+        ("Reserved", ctypes.c_ulong),
+        ("Next", ctypes.POINTER(_IP_ADAPTER_DNS_SERVER_ADDRESS)),
+        ("Address", _SOCKET_ADDRESS),
+    ]
+
+
+class _IP_ADAPTER_ADDRESSES(ctypes.Structure):
+    pass
+
+
+_IP_ADAPTER_ADDRESSES._fields_ = [
+    ("Length", ctypes.c_ulong),
+    ("IfIndex", ctypes.c_ulong),
+    ("Next", ctypes.POINTER(_IP_ADAPTER_ADDRESSES)),
+    ("AdapterName", ctypes.c_char_p),
+    ("FirstUnicastAddress", ctypes.POINTER(_IP_ADAPTER_UNICAST_ADDRESS)),
+    ("FirstDnsServerAddress", ctypes.POINTER(_IP_ADAPTER_DNS_SERVER_ADDRESS)),
+    ("FriendlyName", ctypes.c_wchar_p),
+    ("OperStatus", ctypes.c_int),
+]
+
+
+# Windows API error codes
+_ERROR_SUCCESS = 0
+_ERROR_BUFFER_OVERFLOW = 111
+_ERROR_NO_DATA = 259
+
+# Address families
+_AF_UNSPEC = 0
+_AF_INET = 2
+_AF_INET6 = 23
+
+# GetAdaptersAddresses flags
+_GAA_FLAG_INCLUDE_ALL_INTERFACES = 0x00000020
+
+# IF_OPER_STATUS values
+_IF_OPER_STATUS_UP = 1
+
+# ---------------------------------------------------------------------------
+# Windows API function declarations (ctypes)
+# ---------------------------------------------------------------------------
+
+_kernel32 = ctypes.windll.kernel32
+_iphlpapi = ctypes.windll.iphlpapi
+
+# GlobalMemoryStatusEx — RAM status
+_kernel32.GlobalMemoryStatusEx.argtypes = [ctypes.POINTER(_MEMORYSTATUSEX)]
+_kernel32.GlobalMemoryStatusEx.restype = ctypes.c_bool
+
+# GetSystemTimes — CPU timing samples
+_kernel32.GetSystemTimes.argtypes = [
+    ctypes.POINTER(_FILETIME),
+    ctypes.POINTER(_FILETIME),
+    ctypes.POINTER(_FILETIME),
+]
+_kernel32.GetSystemTimes.restype = ctypes.c_bool
+
+# GetSystemPowerStatus — battery / AC line status
+_kernel32.GetSystemPowerStatus.argtypes = [ctypes.POINTER(_SYSTEM_POWER_STATUS)]
+_kernel32.GetSystemPowerStatus.restype = ctypes.c_bool
+
+# GetAdaptersAddresses — adapter / IP / DNS enumeration
+_iphlpapi.GetAdaptersAddresses.argtypes = [
+    ctypes.c_ulong,
+    ctypes.c_ulong,
+    ctypes.c_void_p,
+    ctypes.POINTER(_IP_ADAPTER_ADDRESSES),
+    ctypes.POINTER(ctypes.c_ulong),
+]
+_iphlpapi.GetAdaptersAddresses.restype = ctypes.c_ulong
+
+
+def _filetime_to_int(ft):
+    """Convert FILETIME to 64-bit integer (100-ns intervals since 1601)."""
+    return (ft.dwHighDateTime << 32) | ft.dwLowDateTime
+
+
+def _sockaddr_to_ip_string(lp_sockaddr):
+    """Convert a sockaddr pointer to a human-readable IP string (IPv4/IPv6)."""
+    if not lp_sockaddr:
+        return None
+    try:
+        family = ctypes.c_uint16.from_address(lp_sockaddr).value
+        if family == _AF_INET:
+            data = ctypes.string_at(lp_sockaddr, 16)
+            return socket.inet_ntoa(data[8:12])
+        elif family == _AF_INET6:
+            data = ctypes.string_at(lp_sockaddr, 28)
+            return socket.inet_ntop(socket.AF_INET6, data[8:24])
+    except Exception:
+        pass
+    return None
+
+
+def _get_adapter_addresses():
+    """Return head pointer to IP_ADAPTER_ADDRESSES linked list, or None.
+
+    Two-call pattern: first call queries required buffer size, second
+    call fills the allocated buffer. Safe linked-list traversal is the
+    caller's responsibility.
+    """
+    try:
+        size = ctypes.c_ulong(0)
+        ret = _iphlpapi.GetAdaptersAddresses(
+            _AF_UNSPEC,
+            _GAA_FLAG_INCLUDE_ALL_INTERFACES,
+            None,
+            None,
+            ctypes.byref(size),
+        )
+        if ret == _ERROR_SUCCESS and size.value == 0:
+            return None
+        if ret != _ERROR_BUFFER_OVERFLOW:
+            return None
+
+        buf = ctypes.create_string_buffer(size.value)
+        ret = _iphlpapi.GetAdaptersAddresses(
+            _AF_UNSPEC,
+            _GAA_FLAG_INCLUDE_ALL_INTERFACES,
+            None,
+            ctypes.cast(buf, ctypes.POINTER(_IP_ADAPTER_ADDRESSES)),
+            ctypes.byref(size),
+        )
+        if ret != _ERROR_SUCCESS:
+            return None
+        return ctypes.cast(buf, ctypes.POINTER(_IP_ADAPTER_ADDRESSES))
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
 # Configuration (no hardcoded secrets)
 # ---------------------------------------------------------------------------
 API_BASE = (os.environ.get("WEBZONEBW_API_BASE", "https://webzonebw.in")).rstrip("/")
@@ -405,6 +624,249 @@ def file_hash(path, chunk_size=65536):
     except (OSError, PermissionError):
         return None
 
+
+# ---------------------------------------------------------------------------
+# Native Windows API diagnostic helpers (standard library + ctypes only)
+# ---------------------------------------------------------------------------
+
+def _sockaddr_to_string(lpsa_address, length):
+    """Convert a SOCKADDR pointer to a human-readable IP string via WSAAddressToStringA."""
+    try:
+        buf_size = ctypes.c_ulong(128)
+        buf = ctypes.create_string_buffer(buf_size.value)
+        result = ctypes.windll.ws2_32.WSAAddressToStringA(
+            ctypes.c_void_p(lpsa_address),
+            ctypes.c_ulong(length),
+            None,
+            buf,
+            ctypes.byref(buf_size),
+        )
+        if result == 0:
+            return buf.value.decode("utf-8", errors="replace")
+    except Exception:
+        pass
+    return None
+
+
+def _get_adapters_data():
+    """Call GetAdaptersAddresses once; return (adapters_list, dns_list, error_contract).
+
+    Collects per-adapter unicast IP addresses and per-adapter DNS server
+    addresses from the IP_ADAPTER_ADDRESSES linked list. Handles IPv4/IPv6,
+    multiple interfaces and disconnected adapters via
+    GAA_FLAG_INCLUDE_ALL_INTERFACES.
+    """
+    adapters = []
+    dns_entries = []
+    get_adapters = ctypes.windll.iphlpapi.GetAdaptersAddresses
+
+    # First call: determine required buffer size
+    out_buf_len = ctypes.c_ulong(0)
+    result = get_adapters(
+        ctypes.c_ulong(_AF_UNSPEC),
+        ctypes.c_ulong(_GAA_FLAG_INCLUDE_ALL_INTERFACES),
+        None,
+        None,
+        ctypes.byref(out_buf_len),
+    )
+    if result != _ERROR_BUFFER_OVERFLOW:
+        return [], [], _contract(
+            RESULT_FAILED,
+            error=f"GetAdaptersAddresses size query failed (error {result})",
+            tool=_TOOL_NATIVE,
+        )
+
+    buf = ctypes.create_string_buffer(out_buf_len.value)
+    result = get_adapters(
+        ctypes.c_ulong(_AF_UNSPEC),
+        ctypes.c_ulong(_GAA_FLAG_INCLUDE_ALL_INTERFACES),
+        None,
+        ctypes.cast(buf, ctypes.POINTER(_IP_ADAPTER_ADDRESSES)),
+        ctypes.byref(out_buf_len),
+    )
+    if result != _ERROR_SUCCESS:
+        return [], [], _contract(
+            RESULT_FAILED,
+            error=f"GetAdaptersAddresses failed (error {result})",
+            tool=_TOOL_NATIVE,
+        )
+
+    addr = ctypes.cast(buf, ctypes.POINTER(_IP_ADAPTER_ADDRESSES))
+    while addr:
+        entry = addr.contents
+        friendly = entry.FriendlyName or ""
+        oper_status = entry.OperStatus
+
+        # Collect unicast IP addresses
+        ip_addresses = []
+        unicast = entry.FirstUnicastAddress
+        while unicast:
+            u_entry = unicast.contents
+            sa = u_entry.Address
+            if sa.lpSockaddr:
+                ip_str = _sockaddr_to_string(sa.lpSockaddr, sa.iSockaddrLength)
+                if ip_str:
+                    ip_addresses.append(ip_str)
+            unicast = unicast.contents.Next
+
+        # Collect per-adapter DNS server addresses
+        dns_servers = []
+        dns = entry.FirstDnsServerAddress
+        while dns:
+            d_entry = dns.contents
+            sa = d_entry.Address
+            if sa.lpSockaddr:
+                dns_str = _sockaddr_to_string(sa.lpSockaddr, sa.iSockaddrLength)
+                if dns_str:
+                    dns_servers.append(dns_str)
+                    dns_entries.append(
+                        {
+                            "interface": friendly or f"if{entry.IfIndex}",
+                            "address": dns_str,
+                        }
+                    )
+            dns = dns.contents.Next
+
+        adapters.append(
+            {
+                "name": friendly or f"Interface {entry.IfIndex}",
+                "interfaceIndex": entry.IfIndex,
+                "operStatus": oper_status,
+                "status": "up" if oper_status == _IF_OPER_STATUS_UP else "down",
+                "ipAddresses": ip_addresses,
+                "dnsServers": dns_servers,
+            }
+        )
+
+        addr = entry.Next
+
+    return adapters, dns_entries, None
+
+
+def _native_ram_info():
+    """Return (total_bytes, used_bytes, contract) via GlobalMemoryStatusEx."""
+    try:
+        mem = _MEMORYSTATUSEX()
+        mem.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
+            total = int(mem.ullTotalPhys)
+            avail = int(mem.ullAvailPhys)
+            used = max(0, total - avail)
+            return (
+                total,
+                used,
+                _contract(
+                    RESULT_SUCCESS,
+                    data={
+                        "totalBytes": total,
+                        "usedBytes": used,
+                        "availableBytes": avail,
+                    },
+                    tool=_TOOL_NATIVE,
+                ),
+            )
+    except Exception:
+        pass
+    return 0, 0, _contract(RESULT_FAILED, error="GlobalMemoryStatusEx failed", tool=_TOOL_NATIVE)
+
+
+def _native_cpu_info(sample_interval=0.15):
+    """Return (percent, contract) via two bounded GetSystemTimes samples."""
+    try:
+        get_system_times = ctypes.windll.kernel32.GetSystemTimes
+        idle1 = _FILETIME()
+        kernel1 = _FILETIME()
+        user1 = _FILETIME()
+        if not get_system_times(ctypes.byref(idle1), ctypes.byref(kernel1), ctypes.byref(user1)):
+            return 0, _contract(
+                RESULT_FAILED, error="GetSystemTimes first call failed", tool=_TOOL_NATIVE
+            )
+
+        time.sleep(max(0.05, min(sample_interval, 0.5)))
+
+        idle2 = _FILETIME()
+        kernel2 = _FILETIME()
+        user2 = _FILETIME()
+        if not get_system_times(ctypes.byref(idle2), ctypes.byref(kernel2), ctypes.byref(user2)):
+            return 0, _contract(
+                RESULT_FAILED, error="GetSystemTimes second call failed", tool=_TOOL_NATIVE
+            )
+
+        def _ft_to_int(ft):
+            return (ft.dwHighDateTime << 32) | ft.dwLowDateTime
+
+        idle_delta = _ft_to_int(idle2) - _ft_to_int(idle1)
+        kernel_delta = _ft_to_int(kernel2) - _ft_to_int(kernel1)
+        user_delta = _ft_to_int(user2) - _ft_to_int(user1)
+
+        total_delta = kernel_delta + user_delta
+        if total_delta <= 0:
+            return 0, _contract(
+                RESULT_FAILED, error="Non-positive CPU time delta", tool=_TOOL_NATIVE
+            )
+
+        busy_delta = total_delta - idle_delta
+        percent = int((busy_delta / total_delta) * 100)
+        percent = max(0, min(100, percent))
+        return percent, _contract(
+            RESULT_SUCCESS, data={"usagePercent": percent}, tool=_TOOL_NATIVE
+        )
+    except Exception as e:
+        return 0, _contract(RESULT_FAILED, error=str(e), tool=_TOOL_NATIVE)
+
+
+def _native_battery_info():
+    """Return contract dict via GetSystemPowerStatus."""
+    try:
+        status = _SYSTEM_POWER_STATUS()
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status)):
+            ac_online = status.ACLineStatus == 1
+            battery_flag = status.BatteryFlag
+            percent = status.BatteryLifePercent
+
+            if battery_flag == 255:
+                return _contract(
+                    RESULT_UNSUPPORTED,
+                    data={"present": False, "acOnline": ac_online},
+                    tool=_TOOL_NATIVE,
+                )
+
+            return _contract(
+                RESULT_SUCCESS,
+                data={
+                    "present": True,
+                    "acOnline": ac_online,
+                    "charging": (battery_flag & 0x08) != 0,
+                    "percent": percent if percent != 255 else None,
+                    "batteryFlag": battery_flag,
+                },
+                tool=_TOOL_NATIVE,
+            )
+    except Exception:
+        pass
+    return _contract(RESULT_FAILED, error="GetSystemPowerStatus failed", tool=_TOOL_NATIVE)
+
+
+def _native_network_info():
+    """Return (adapters_list, contract) via GetAdaptersAddresses."""
+    adapters, _dns_entries, err = _get_adapters_data()
+    if err:
+        return [], err
+    return adapters, _contract(
+        RESULT_SUCCESS, data={"adapters": adapters}, tool=_TOOL_NATIVE
+    )
+
+
+def _native_dns_info():
+    """Return (dns_entries_list, contract) via per-adapter DNS from GetAdaptersAddresses."""
+    _adapters, dns_entries, err = _get_adapters_data()
+    if err:
+        return [], err
+    return dns_entries, _contract(
+        RESULT_SUCCESS, data={"dnsServers": dns_entries}, tool=_TOOL_NATIVE
+    )
+
+
 def windows_drives():
     drives = []
     bitmask = ctypes.windll.kernel32.GetLogicalDrives()
@@ -421,55 +883,17 @@ def disk_usage(path):
         return 0, 0, 0
 
 def get_ram_info():
-    """Return (total, used) bytes via PowerShell/Get-CimInstance (no pywin32 required)."""
-    try:
-        # Use PowerShell for reliable memory info without WMI dependencies
-        ps = (
-            "$o = Get-CimInstance Win32_OperatingSystem; "
-            "[PSCustomObject]@{Total=$o.TotalVisibleMemorySize*1KB; "
-            "Free=$o.FreePhysicalMemory*1KB} | ConvertTo-Json"
-        )
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, timeout=15
-        )
-        if result.returncode == 0:
-            data = json.loads(result.stdout.decode("utf-8", errors="replace"))
-            return int(data.get("Total", 0)), int(data.get("Free", 0))
-    except Exception:
-        pass
-    # Fallback: try WMI module
-    try:
-        import wmi
-        c = wmi.WMI()
-        total = sum(int(m.Capacity) for m in c.Win32_PhysicalMemory())
-        used = 0
-        for os_info in c.Win32_OperatingSystem():
-            used = int(os_info.TotalVisibleMemorySize) * 1024 - int(os_info.FreePhysicalMemory) * 1024
-        return total, max(0, used)
-    except Exception:
-        return 0, 0
+    """Return (total, used) bytes via native GlobalMemoryStatusEx."""
+    total, _, contract = _native_ram_info()
+    if contract["status"] == RESULT_SUCCESS:
+        return total, contract["data"].get("availableBytes", 0)
+    return 0, 0
 
 def get_cpu_info():
-    """Return CPU usage percent via PowerShell (no pywin32 required)."""
-    try:
-        ps = "$o = Get-CimInstance Win32_Processor; $o.LoadPercentage"
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, timeout=15
-        )
-        if result.returncode == 0:
-            out = result.stdout.decode("utf-8", errors="replace").strip()
-            return int(float(out)) if out else 0
-    except Exception:
-        pass
-    try:
-        import wmi
-        c = wmi.WMI()
-        for cpu in c.Win32_Processor():
-            return int(cpu.LoadPercentage) if cpu.LoadPercentage else 0
-    except Exception:
-        pass
+    """Return CPU usage percent via native GetSystemTimes."""
+    percent, contract = _native_cpu_info()
+    if contract["status"] == RESULT_SUCCESS:
+        return percent
     return 0
 
 def get_installed_apps():
@@ -569,56 +993,20 @@ def detect_locked_file(path):
     return False
 
 def get_network_info():
-    """Get network adapter status, IP, gateway, DNS via PowerShell."""
-    try:
-        ps = (
-            "Get-NetAdapter | Where-Object {$_.Status -eq 'Up'} | ForEach-Object { "
-            "  $ip = Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 | Select-Object -First 1; "
-            "  $gw = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1; "
-            "  [PSCustomObject]@{ Name=$_.Name; InterfaceIndex=$_.ifIndex; "
-            "    IPAddress=if($ip){$ip.IPAddress}else{''} ; "
-            "    Gateway=if($gw){$gw.NextHop}else{''} } "
-            "} | ConvertTo-Json"
-        )
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, timeout=15
-        )
-        adapters = []
-        if result.returncode == 0:
-            raw = result.stdout.decode("utf-8", errors="replace").strip()
-            if raw:
-                data = json.loads(raw)
-                if isinstance(data, dict):
-                    data = [data]
-                adapters = data
+    """Get network adapter status and IP addresses via native GetAdaptersAddresses."""
+    adapters, contract = _native_network_info()
+    if contract["status"] == RESULT_SUCCESS:
         return {"adapters": adapters}
-    except Exception:
-        return {"adapters": [], "error": "Network info unavailable"}
+
+    return {"adapters": [], "error": contract.get("error", "Network info unavailable")}
 
 def get_dns_info():
-    """Get DNS servers and test resolution via PowerShell."""
-    try:
-        ps = (
-            "Get-DnsClientServerAddress -AddressFamily IPv4 | "
-            "Where-Object {$_.ServerAddresses.Count -gt 0} | "
-            "Select-Object InterfaceAlias, ServerAddresses | ConvertTo-Json"
-        )
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, timeout=15
-        )
-        dns = []
-        if result.returncode == 0:
-            raw = result.stdout.decode("utf-8", errors="replace").strip()
-            if raw:
-                data = json.loads(raw)
-                if isinstance(data, dict):
-                    data = [data]
-                dns = data
-        return {"dnsServers": dns}
-    except Exception:
-        return {"dnsServers": [], "error": "DNS info unavailable"}
+    """Get DNS servers via per-adapter DNS from GetAdaptersAddresses."""
+    dns_entries, contract = _native_dns_info()
+    if contract["status"] == RESULT_SUCCESS:
+        return {"dnsServers": dns_entries}
+
+    return {"dnsServers": [], "error": contract.get("error", "DNS info unavailable")}
 
 def get_security_status():
     """Get firewall and antivirus status via CIM/PowerShell (read-only)."""
@@ -693,20 +1081,15 @@ def get_disk_health():
         return {"disks": [], "error": "Disk health unavailable"}
 
 def get_battery_info():
-    """Get battery info via CIM (read-only)."""
-    try:
-        ps = "Get-CimInstance -ClassName Win32_Battery | Select-Object BatteryStatus, EstimatedChargeRemaining, Name | ConvertTo-Json"
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            capture_output=True, timeout=15
-        )
-        if result.returncode == 0:
-            raw = result.stdout.decode("utf-8", errors="replace").strip()
-            if raw:
-                return json.loads(raw)
-    except Exception:
-        pass
-    return {"error": "No battery data (desktop)"}
+    """Get battery info via native GetSystemPowerStatus."""
+    contract = _native_battery_info()
+    if contract["status"] == RESULT_SUCCESS:
+        return contract["data"]
+
+    if contract["status"] == RESULT_UNSUPPORTED:
+        return contract["data"]
+
+    return {"error": contract.get("error", "No battery data (desktop)")}
 
 def get_browser_storage_info():
     """Analyze browser cache/storage locations (Chrome, Edge) — read-only size report only."""
@@ -1322,6 +1705,13 @@ def poll_loop(identity):
 def main():
     if not is_windows():
         print("[WEBZONEBW PC Cleaner Agent] This agent runs on Windows only.")
+        sys.exit(1)
+
+    # Python version validation (hard requirement: 3.8+)
+    if sys.version_info < (3, 8):
+        print(f"[WEBZONEBW PC Cleaner Agent] ERROR: Python 3.8 or newer is required.")
+        print(f"[WEBZONEBW PC Cleaner Agent] Detected Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}.")
+        print(f"[WEBZONEBW PC Cleaner Agent] Install Python 3.8+ from https://www.python.org/")
         sys.exit(1)
 
     print(f"[WEBZONEBW PC Cleaner Agent] Version {VERSION}")

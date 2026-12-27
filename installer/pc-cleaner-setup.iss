@@ -48,8 +48,116 @@ Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{group}\WEBZONEBW Dashboard"; Filename: "https://webzonebw.in/pc-cleaner.html"
 
 [Code]
+function ValidatePythonInterpreter(const ExePath: string): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := False;
+  if not FileExists(ExePath) then
+    Exit;
+  if not Exec(ExePath, '-c ''import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)''', '', SW_HIDE, ResultCode) then
+    Exit;
+  Result := (ResultCode = 0);
+end;
+
+function ValidatePythonLauncherVersion(const VersionSpec: string): Boolean;
+var
+  ResultCode: Integer;
+  LauncherPath: string;
+begin
+  Result := False;
+  LauncherPath := ExpandConstant('{sys}\py.exe');
+  if not FileExists(LauncherPath) then
+    LauncherPath := ExpandConstant('{windir}\py.exe');
+  if not FileExists(LauncherPath) then
+    Exit;
+  if not Exec(LauncherPath, VersionSpec + ' -c ''import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)''', '', SW_HIDE, ResultCode) then
+    Exit;
+  Result := (ResultCode = 0);
+end;
+
+function DetectPython: Boolean;
+var
+  RegKey: string;
+  InstallPath: string;
+  ExePath: string;
+  I: Integer;
+  ResultCode: Integer;
+begin
+  Result := False;
+
+  ; 1. Scan Windows registry for Python 3.8 through 3.99 (HKLM, then HKCU)
+  ;    No fixed upper limit of 3.13; covers future releases (3.14, 3.15, ...).
+  for I := 8 to 99 do
+  begin
+    RegKey := 'SOFTWARE\Python\PythonCore\3.' + IntToStr(I);
+
+    if RegQueryStringValue(HKEY_LOCAL_MACHINE, RegKey, 'InstallPath', InstallPath) then
+    begin
+      ExePath := InstallPath + 'python.exe';
+      if ValidatePythonInterpreter(ExePath) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+
+    if RegQueryStringValue(HKEY_CURRENT_USER, RegKey, 'InstallPath', InstallPath) then
+    begin
+      ExePath := InstallPath + 'python.exe';
+      if ValidatePythonInterpreter(ExePath) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+  end;
+
+  ; 2. Check PATH for python.exe / python3.exe (Windows resolves via PATH)
+  ;    No pre-check of FileExists; Exec relies on PATH resolution.
+  if Exec('python.exe', '-c ''import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)''', '', SW_HIDE, ResultCode) and (ResultCode = 0) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if Exec('python3.exe', '-c ''import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)''', '', SW_HIDE, ResultCode) and (ResultCode = 0) then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  ; 3. Python Launcher (py.exe) - explicitly test interpreter versions.
+  ;    Do not trust mere presence of py.exe; verify via launcher.
+  if ValidatePythonLauncherVersion('-3') then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  for I := 99 downto 8 do
+  begin
+    if ValidatePythonLauncherVersion('-3.' + IntToStr(I)) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 begin
+  if not DetectPython then
+  begin
+    MsgBox('WEBZONEBW PC Cleaner Agent requires Python 3.8 or newer.' + #13#10 +
+           #13#10 +
+           'Python was not found on this system.' + #13#10 +
+           'Please install Python 3.8+ from https://www.python.org/' + #13#10 +
+           'and ensure "python.exe" is discoverable via PATH or the Python Launcher (py.exe).' + #13#10 +
+           #13#10 +
+           'Installation cannot continue without Python.', mbCriticalError, MB_OK);
+    Result := False;
+    Exit;
+  end;
   Result := True;
 end;
 

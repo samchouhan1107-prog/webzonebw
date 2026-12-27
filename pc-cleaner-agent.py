@@ -1324,6 +1324,13 @@ def main():
         print("[WEBZONEBW PC Cleaner Agent] This agent runs on Windows only.")
         sys.exit(1)
 
+    # Python version validation (hard requirement: 3.8+)
+    if sys.version_info < (3, 8):
+        print(f"[WEBZONEBW PC Cleaner Agent] ERROR: Python 3.8 or newer is required.")
+        print(f"[WEBZONEBW PC Cleaner Agent] Detected Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}.")
+        print(f"[WEBZONEBW PC Cleaner Agent] Install Python 3.8+ from https://www.python.org/")
+        sys.exit(1)
+
     print(f"[WEBZONEBW PC Cleaner Agent] Version {VERSION}")
     print(f"[WEBZONEBW PC Cleaner Agent] API base: {API_BASE}")
 

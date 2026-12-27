@@ -889,6 +889,38 @@
 <script defer src="../js/beatles-playlists.js?v=2.0.0"></script>
 
     
+
+    <!-- ============================================================
+       WEBZONEBW-ER Studio — Lens Package View Buttons
+       Connects the six .package-view-btn elements to the existing
+       Lens Discovery & Feature Packs destination (#lensDiscoveryHub).
+       Does not invent package IDs or destinations.
+       ============================================================ -->
+    <script>
+        (function () {
+            'use strict';
+
+            var hub = document.getElementById('lensDiscoveryHub');
+            if (!hub) return;
+
+            var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            document.querySelectorAll('.package-view-btn').forEach(function (btn) {
+                // Defensive: ensure explicit type="button"
+                if (!btn.getAttribute('type')) {
+                    btn.setAttribute('type', 'button');
+                }
+
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    hub.scrollIntoView({
+                        behavior: reduceMotion ? 'auto' : 'smooth',
+                        block: 'start'
+                    });
+                });
+            });
+        })();
+    </script>
 </body>
 
 </html>
