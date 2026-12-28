@@ -52,11 +52,15 @@
 .webzone-snow-overlay {
     position: fixed;
     inset: 0;
-    /* High stacking order: snow paints in front of sidebar, header,
-       nav, content, cards and panels. pointer-events: none keeps every
-       click / tap / scroll / touch passing through to the element below,
-       so buttons, links, forms, sidebar nav and modals remain fully usable. */
-    z-index: 999999;
+    /* Stacking order: above page content, but BELOW interface elements.
+       - Sidebar (desktop 1200 / mobile 1300) appears above snow
+       - Mobile nav bar (1100) appears above snow
+       - Sidebar backdrop (1250) appears above snow
+       - Modals and confirmation dialogs appear above snow
+       - Loading overlays (10000) appear above snow
+       - Notifications (9999) appear above snow
+    */
+    z-index: 100;
     pointer-events: none;
     /* Intentionally no overflow: hidden — flakes enter from above the
        viewport and fall in. Absolutely positioned flakes are out of flow,

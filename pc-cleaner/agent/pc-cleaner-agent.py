@@ -771,9 +771,21 @@ def _native_ram_info():
     return 0, 0, _contract(RESULT_FAILED, error="GlobalMemoryStatusEx failed", tool=_TOOL_NATIVE)
 
 
+# CPU sample cache: avoid 150ms blocking sleep on every call
+_CPU_CACHE = {"percent": 0, "ts": 0}
+_CPU_MIN_INTERVAL_MS = 2000  # cache CPU for 2 seconds
+
+
 def _native_cpu_info(sample_interval=0.15):
     """Return (percent, contract) via two bounded GetSystemTimes samples."""
     try:
+        import time as _time
+        now = _time.time() * 1000
+        if _CPU_CACHE["ts"] and (now - _CPU_CACHE["ts"]) < _CPU_MIN_INTERVAL_MS:
+            return _CPU_CACHE["percent"], _contract(
+                RESULT_SUCCESS, data={"usagePercent": _CPU_CACHE["percent"]}, tool=_TOOL_NATIVE
+            )
+
         get_system_times = ctypes.windll.kernel32.GetSystemTimes
         idle1 = _FILETIME()
         kernel1 = _FILETIME()
@@ -809,6 +821,10 @@ def _native_cpu_info(sample_interval=0.15):
         busy_delta = total_delta - idle_delta
         percent = int((busy_delta / total_delta) * 100)
         percent = max(0, min(100, percent))
+
+        _CPU_CACHE["percent"] = percent
+        _CPU_CACHE["ts"] = now
+
         return percent, _contract(
             RESULT_SUCCESS, data={"usagePercent": percent}, tool=_TOOL_NATIVE
         )
@@ -884,10 +900,15 @@ def disk_usage(path):
         return 0, 0, 0
 
 def get_ram_info():
-    """Return (total, used) bytes via native GlobalMemoryStatusEx."""
-    total, _, contract = _native_ram_info()
+    """Return (total_bytes, used_bytes) via native GlobalMemoryStatusEx.
+    
+    NOTE: used_bytes = total_phys - available_phys. This is the ACTUAL used
+    memory, not available memory. Callers must not reinterpret as available.
+    """
+    total, available, contract = _native_ram_info()
     if contract["status"] == RESULT_SUCCESS:
-        return total, contract["data"].get("availableBytes", 0)
+        used = max(0, total - available)
+        return total, used
     return 0, 0
 
 def get_cpu_info():

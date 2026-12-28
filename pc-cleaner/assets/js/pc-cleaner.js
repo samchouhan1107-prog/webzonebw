@@ -6,55 +6,58 @@
 
 "use strict";
 
-// ---------- Loading screen (0-100%) ----------
+// ---------- Loading screen (0-100%) — event-driven, no simulation ----------
 const pcwLoading = {
     overlay: document.getElementById("pcwLoadingOverlay"),
     bar: document.getElementById("pcwProgressBar"),
     pct: document.getElementById("pcwLoaderPct"),
     text: document.getElementById("pcwLoaderText"),
-    started: Date.now(),
-    target: 100,
+    stages: [
+        { name: "init", label: "Initializing PC Cleaner", weight: 10 },
+        { name: "modules", label: "Loading workspace modules", weight: 25 },
+        { name: "scan-engine", label: "Preparing scan engine", weight: 45 },
+        { name: "agent", label: "Connecting to agent", weight: 75 },
+        { name: "ready", label: "Ready", weight: 100 }
+    ],
+    currentStage: 0,
     current: 0,
     resolved: false,
     resolve: null,
     promise: new Promise((res) => { this.resolve = res; }),
-
-    async animate() {
-        const steps = [10, 25, 45, 65, 80, 90, 100];
-        const messages = [
-            "Initializing PC Cleaner",
-            "Loading workspace modules",
-            "Preparing scan engine",
-            "Connecting to agent",
-            "Ready"
-        ];
-        let stepIdx = 0;
-        const startTime = Date.now();
-        const minDuration = 1200; // ms minimum show time
-
-        while (this.current < 100) {
-            const elapsed = Date.now() - startTime;
-            const progress = Math.min(this.current + (Math.random() * 12), 100);
-            this.current = Math.floor(progress);
-            this.update(this.current, messages[Math.min(stepIdx, messages.length - 1)]);
-            if (this.current >= steps[stepIdx]) stepIdx++;
-            await new Promise((r) => setTimeout(r, 80 + Math.random() * 60));
-        }
-
-        // Ensure minimum display time so the flash isn't jarring
-        await new Promise((r) => {
-            const remaining = Math.max(0, minDuration - (Date.now() - startTime));
-            setTimeout(r, remaining);
-        });
-
-        this.resolve();
-    },
+    minDisplayMs: 800,
+    startTime: null,
+    agentConnected: null,   // true | false | null(unknown)
 
     update(value, message) {
         this.current = Math.min(Math.max(value, 0), 100);
         if (this.bar) this.bar.style.width = this.current + "%";
         if (this.pct) this.pct.textContent = this.current + "%";
         if (message && this.text) this.text.textContent = message;
+    },
+
+    setStage(stageName, message) {
+        const stage = this.stages.find(s => s.name === stageName);
+        if (!stage) return;
+        this.currentStage = this.stages.indexOf(stage);
+        this.update(stage.weight, message || stage.label);
+    },
+
+    advance(message) {
+        if (this.currentStage >= this.stages.length - 1) return;
+        this.currentStage++;
+        const stage = this.stages[this.currentStage];
+        this.update(stage.weight, message || stage.label);
+    },
+
+    markAgent(result) {
+        this.agentConnected = result === true;
+        if (result === true) {
+            this.update(75, "Agent connected");
+        } else if (result === false) {
+            this.update(75, "Agent unavailable — offline mode");
+        } else {
+            this.update(75, "Agent status unknown — offline mode");
+        }
     },
 
     async hide() {
@@ -67,11 +70,37 @@ const pcwLoading = {
                 }
             }, 400);
         }
+    },
+
+    async complete() {
+        // Enforce minimum display time for visual smoothness,
+        // but never claim readiness before actual work is done.
+        if (this.startTime) {
+            const elapsed = Date.now() - this.startTime;
+            const remaining = Math.max(0, this.minDisplayMs - elapsed);
+            if (remaining > 0) {
+                await new Promise((r) => setTimeout(r, remaining));
+            }
+        }
+        this.update(100, this.agentConnected === true ? "Ready" : "Ready (offline mode)");
+        this.resolved = true;
+        this.resolve();
+        await this.hide();
     }
 };
 
-// Start loading animation immediately
-pcwLoading.animate();
+// Start at 0% immediately
+pcwLoading.update(0, pcwLoading.stages[0].label);
+pcwLoading.startTime = Date.now();
+
+// Mark module initialization stages as they actually complete
+window.pcwLoadingStage = (stageName, message) => {
+    pcwLoading.setStage(stageName, message);
+};
+
+window.pcwLoadingAgent = (result) => {
+    pcwLoading.markAgent(result);
+};
 
 // Wait for router + api modules (loaded as separate scripts).
 (function initWorkspace() {
@@ -82,6 +111,9 @@ pcwLoading.animate();
 
     const router = window.pcwRouter;
     const api = window.pcwApi;
+
+    // Signal: router + api modules loaded
+    window.pcwLoadingStage("modules", "Workspace modules loaded");
 
     // ---------- Power button ----------
     const powerBtn = document.getElementById("pcwPowerBtn");
@@ -109,16 +141,28 @@ pcwLoading.animate();
     window.addEventListener("pcw:page-loaded", (e) => {
         const page = e.detail.page;
         switch (page) {
-            case "dashboard": renderDashboard(); break;
+            case "dashboard":
+                window.pcwLoadingStage("scan-engine", "Scan engine ready");
+                renderDashboard();
+                break;
             case "scan-system": initScanSystem(); break;
             case "cleanup": initCleanup(); break;
             case "duplicates": initDuplicates(); break;
             case "history": initHistory(); break;
             case "settings": initSettings(); break;
         }
-        // Hide loading screen once first page is ready
-        pcwLoading.hide();
+        // Signal first page ready → loading can complete once agent status is known
+        window.pcwLoadingStage("ready", "Ready");
     });
+
+    // If the router already loaded a page before initWorkspace registered this
+    // listener (race condition: router.js loads before pc-cleaner.js), re-trigger
+    // the page-loaded event so renderDashboard() etc. actually run.
+    if (router.current && router.root && router.root.innerHTML.trim()) {
+        setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("pcw:page-loaded", { detail: { page: router.current } }));
+        }, 0);
+    }
 
     // ---------- Notifications ----------
     function notify(message, type = "info") {
@@ -157,85 +201,112 @@ pcwLoading.animate();
     // ---------- Dashboard ----------
     async function renderDashboard() {
         let data = {};
-        try { data = await api.status(); } catch (err) {
+        try {
+            data = await api.status();
+            // Report actual agent connection state to loading screen
+            window.pcwLoadingAgent(data.agentConnected === true);
+        } catch (err) {
             notify("Unable to reach PC Cleaner service. Offline mode.", "warn");
+            window.pcwLoadingAgent(null);
         }
 
-        const connected = data.agentConnected === true;
-        const platform = data.platform || "unknown";
-        const health = data.health || null;
+        try {
+            const connected = data.agentConnected === true;
+            const platform = data.platform || "unknown";
+            const health = data.health || null;
 
-        const container = document.getElementById("pcwDashboardRoot");
-        if (!container) return;
+            const container = document.getElementById("pcwDashboardRoot");
+            if (!container) return;
 
-        const healthCards = health ? `
-            <div class="pcw-metric-grid" style="margin-top:16px;">
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">CPU Usage</div>
-                    <div class="pcw-metric-value ${health.cpu?.usagePercent > 85 ? "err" : "ok"}">${health.cpu?.usagePercent ?? "\u2014"}%</div>
-                </div>
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">RAM Usage</div>
-                    <div class="pcw-metric-value ${health.memory?.percentUsed > 85 ? "err" : "ok"}">${health.memory?.percentUsed ?? "\u2014"}%</div>
-                </div>
-                ${Array.isArray(health.disks) ? health.disks.map((d) => `
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">Drive ${escapeHtml(d.drive)}</div>
-                    <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
-                    <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes)} free</div>
-                </div>`).join("") : ""}
-            </div>` : "";
+            // Build health cards — always show CPU/RAM, disks if available
+            const cpuPct = health?.cpu?.usagePercent ?? "\u2014";
+            const memPct = health?.memory?.percentUsed ?? "\u2014";
+            const cpuClass = typeof cpuPct === "number" && cpuPct > 85 ? "err" : "ok";
+            const memClass = typeof memPct === "number" && memPct > 85 ? "err" : "ok";
 
-        container.innerHTML = `
-            <div class="pcw-metric-grid">
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">Platform</div>
-                    <div class="pcw-metric-value accent">${platform.toUpperCase()}</div>
-                </div>
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">Agent</div>
-                    <div class="pcw-metric-value ${connected ? "ok" : "err"}">${connected ? "Connected" : "Disconnected"}</div>
-                </div>
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">Mode</div>
-                    <div class="pcw-metric-value">${escapeHtml(data.mode || "PC Cleaner")}</div>
-                </div>
-                <div class="pcw-metric">
-                    <div class="pcw-metric-label">Status</div>
-                    <div class="pcw-metric-value">${connected ? "Ready" : "Standby"}</div>
-                </div>
-            </div>
+            const healthCards = `
+                <div class="pcw-metric-grid" style="margin-top:16px;">
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">CPU Usage</div>
+                        <div class="pcw-metric-value ${cpuClass}">${cpuPct}%</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">RAM Usage</div>
+                        <div class="pcw-metric-value ${memClass}">${memPct}%</div>
+                    </div>
+                    ${Array.isArray(health?.disks) ? health.disks.map((d) => `
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Drive ${escapeHtml(d.drive)}</div>
+                        <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
+                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes ?? 0)} free</div>
+                    </div>`).join("") : `
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Drive</div>
+                        <div class="pcw-metric-value ok">\u2014</div>
+                        <div style="font-size:0.8rem;color:#71717A;">No disk data</div>
+                    </div>`}
+                </div>`;
 
-            ${healthCards || ""}
+            container.innerHTML = `
+                <div class="pcw-metric-grid">
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Platform</div>
+                        <div class="pcw-metric-value accent">${platform.toUpperCase()}</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Agent</div>
+                        <div class="pcw-metric-value ${connected ? "ok" : "err"}">${connected ? "Connected" : "Disconnected"}</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Mode</div>
+                        <div class="pcw-metric-value">${escapeHtml(data.mode || "PC Cleaner")}</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Status</div>
+                        <div class="pcw-metric-value">${connected ? "Ready" : "Standby"}</div>
+                    </div>
+                </div>
 
-            <div class="pcw-mode-notice ${connected ? "ok" : "warn"}">
-                ${connected
-                    ? "PC Cleaner is ready. Run a scan to see cleanable files."
-                    : "Agent not connected. Use Scan System / Web Cleaner for read-only cleanup."}
-            </div>
+                ${healthCards}
 
-            <div class="pcw-btn-group">
-                ${connected
-                    ? `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanQuick()">Quick Scan</button>`
-                    : `<button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwScanWeb()">Run Web Cleaner</button>`}
-            </div>
-        `;
+                <div class="pcw-mode-notice ${connected ? "ok" : "warn"}">
+                    ${connected
+                        ? "PC Cleaner is ready. Run a scan to see cleanable files."
+                        : "Agent not connected. Use Scan System / Web Cleaner for read-only cleanup."}
+                </div>
+
+                <div class="pcw-btn-group">
+                    ${connected
+                        ? `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanQuick()">Quick Scan</button>
+                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwScanSystemFull()">Full Scan</button>`
+                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwScanWeb()">Run Web Cleaner</button>`}
+                </div>
+            `;
+        } finally {
+            // Loading screen genuinely complete: app rendered + agent status known
+            pcwLoading.complete();
+        }
     }
 
     // Expose small inline handlers used by page HTML
     window.pcwScanQuick = async function () {
         const content = document.getElementById("pcwContent");
         if (!content) return;
-        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwProgressBar"></div></div><div class="pcw-progress-pct" id="pcwProgressPct">0%</div></div>`;
-        const bar = document.getElementById("pcwProgressBar"); const pct = document.getElementById("pcwProgressPct");
-        let w = 0; const iv = setInterval(() => { w += 10; if (bar) bar.style.width = w + "%"; if (pct) pct.textContent = w + "%"; if (w >= 100) clearInterval(iv); }, 100);
+        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwProgressBar"></div></div><div class="pcw-progress-pct" id="pcwProgressPct">0%</div><div id="pcwScanStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div></div>`;
+        const bar = document.getElementById("pcwProgressBar"); const pct = document.getElementById("pcwProgressPct"); const status = document.getElementById("pcwScanStatus");
+        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
+        setProgress(0, "Initializing scan...");
         try {
-            await api.scan({ scanType: "quick", platform: navigator.userAgent.includes("Windows") ? "windows" : "unknown", operationId: "PCSCAN-" + Date.now() });
+            setProgress(20, "Requesting scan from agent...");
+            const data = await api.scan({ scanType: "quick", platform: navigator.userAgent.includes("Windows") ? "windows" : "unknown", operationId: "PCSCAN-" + Date.now() });
+            setProgress(80, "Scan results received...");
+            const box = document.getElementById("pcwScanResultBox");
+            if (box) box.innerHTML = renderScanCards(data);
+            setProgress(100, "Scan complete.");
             notify("Quick scan completed.", "success");
         } catch (err) {
+            setProgress(0, "Scan failed.");
             notify("Scan failed: " + escapeHtml(err.message), "error");
-        } finally {
-            if (bar) bar.style.width = "100%"; if (pct) pct.textContent = "100%";
         }
         router.go("dashboard");
     };
@@ -274,22 +345,40 @@ pcwLoading.animate();
         `;
     }
     window.pcwScanSystemQuick = async function () {
+        const box = document.getElementById("pcwScanResultBox");
+        if (!box) return;
+        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div>`;
+        const bar = document.getElementById("pcwScanProgressBar"); const pct = document.getElementById("pcwScanProgressPct"); const status = document.getElementById("pcwScanStatusText");
+        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
+        setProgress(0, "Initializing scan...");
         try {
+            setProgress(20, "Requesting scan from agent...");
             const data = await api.scan({ scanType: "quick", platform: "windows", operationId: "PCSCAN-" + Date.now() });
-            const box = document.getElementById("pcwScanResultBox");
-            if (box) box.innerHTML = renderScanCards(data);
+            setProgress(80, "Scan results received...");
+            box.innerHTML = renderScanCards(data);
+            setProgress(100, "System scan complete.");
             notify("System scan complete.", "success");
         } catch (err) {
+            setProgress(0, "Scan failed.");
             notify("Scan failed: " + escapeHtml(err.message), "error");
         }
     };
     window.pcwScanSystemFull = async function () {
+        const box = document.getElementById("pcwScanResultBox");
+        if (!box) return;
+        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing full scan...</div>`;
+        const bar = document.getElementById("pcwScanProgressBar"); const pct = document.getElementById("pcwScanProgressPct"); const status = document.getElementById("pcwScanStatusText");
+        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
+        setProgress(0, "Initializing full scan...");
         try {
+            setProgress(20, "Requesting full scan from agent...");
             const data = await api.scan({ scanType: "full", platform: "windows", operationId: "PCSCAN-" + Date.now() });
-            const box = document.getElementById("pcwScanResultBox");
-            if (box) box.innerHTML = renderScanCards(data);
+            setProgress(80, "Full scan results received...");
+            box.innerHTML = renderScanCards(data);
+            setProgress(100, "Full scan complete.");
             notify("Full scan complete.", "success");
         } catch (err) {
+            setProgress(0, "Full scan failed.");
             notify("Scan failed: " + escapeHtml(err.message), "error");
         }
     };
@@ -321,11 +410,21 @@ pcwLoading.animate();
         root.innerHTML = `<div class="pcw-alert pcw-alert-info">Run a scan first to see cleanup targets.</div>`;
     }
     window.pcwCleanupTemp = async function () {
+        const content = document.getElementById("pcwContent");
+        if (!content) return;
+        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128465;</span><div><h3 class="pcw-card-title">Cleanup</h3><p class="pcw-card-subtitle">Cleaning temporary files...</p></div></div><div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwCleanupProgressBar"></div></div><div class="pcw-progress-pct" id="pcwCleanupProgressPct">0%</div><div id="pcwCleanupStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing cleanup...</div></div>`;
+        const bar = document.getElementById("pcwCleanupProgressBar"); const pct = document.getElementById("pcwCleanupProgressPct"); const status = document.getElementById("pcwCleanupStatus");
+        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
+        setProgress(0, "Initializing cleanup...");
         try {
+            setProgress(20, "Sending cleanup request to agent...");
             const data = await api.cleanup({ operationType: "temp-files", confirm: true, targetPaths: [], csrfToken: api.csrfToken, operationId: "PCCLEAN-" + Date.now() });
+            setProgress(80, "Cleanup results received...");
+            setProgress(100, `Cleanup complete: ${data.filesDeleted || 0} files deleted.`);
             notify(`Cleanup complete: ${data.filesDeleted || 0} files deleted, ${formatBytes(data.spaceFreedBytes || 0)} freed.`, "success");
             router.go("dashboard");
         } catch (err) {
+            setProgress(0, "Cleanup failed.");
             notify("Cleanup failed: " + escapeHtml(err.message), "error");
         }
     };

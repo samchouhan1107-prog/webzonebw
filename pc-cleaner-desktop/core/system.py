@@ -66,7 +66,11 @@ def _run_ps(command: str, timeout: int = 20) -> Optional[dict]:
 
 
 def get_cpu_info() -> CpuInfo:
-    """Return CPU usage percent via PowerShell Get-CimInstance Win32_Processor."""
+    """Return CPU usage percent via PowerShell Get-CimInstance Win32_Processor.
+
+    Returns usage_percent=0 and does not raise when PowerShell/WMI is
+    unavailable — callers should treat 0 as "unknown" and display "N/A".
+    """
     data = _run_ps(
         "$p = Get-CimInstance Win32_Processor; "
         "[PSCustomObject]@{ Load = [math]::Round(($p | Measure-Object LoadPercentage -Average).Average) } | ConvertTo-Json",
@@ -74,14 +78,20 @@ def get_cpu_info() -> CpuInfo:
     )
     if data and "Load" in data:
         try:
-            return CpuInfo(usage_percent=int(data["Load"]))
+            val = int(data["Load"])
+            if val >= 0:
+                return CpuInfo(usage_percent=val)
         except (ValueError, TypeError):
             pass
     return CpuInfo(usage_percent=0)
 
 
 def get_ram_info() -> RamInfo:
-    """Return RAM info via PowerShell Get-CimInstance Win32_OperatingSystem."""
+    """Return RAM info via PowerShell Get-CimInstance Win32_OperatingSystem.
+
+    Returns zero bytes when PowerShell/WMI is unavailable — callers should
+    treat total_bytes=0 as "unknown" and display "N/A" rather than "0 B / 0 B".
+    """
     data = _run_ps(
         "$o = Get-CimInstance Win32_OperatingSystem; "
         "[PSCustomObject]@{ Total=$o.TotalVisibleMemorySize*1KB; Free=$o.FreePhysicalMemory*1KB } | ConvertTo-Json",

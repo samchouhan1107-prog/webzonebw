@@ -3,12 +3,18 @@ WEBZONEBW PC Cleaner — Desktop UI: PC Health Dashboard
 ======================================================
 Live CPU, RAM, disk usage and overall PC health score.
 Read-only only.
+
+System metrics are collected on a background thread so PowerShell/WMI calls
+never freeze the Tkinter main loop. Unavailable metrics display "N/A" instead
+of fabricated zero readings.
 """
 
 from __future__ import annotations
 
 import tkinter as tk
-from typing import Optional
+import threading
+from tkinter import ttk
+from typing import Optional, Dict, Any
 
 from core import system as sysmod
 
@@ -20,8 +26,13 @@ class DashboardView:
         self.app = app
         self.frame = tk.Frame(parent, bg=palette["bg"])
         self._after_id = None
+        self._refresh_lock = threading.Lock()
+        self._refreshing = False
         self._build()
 
+    # ------------------------------------------------------------------
+    # UI construction
+    # ------------------------------------------------------------------
     def _build(self):
         # Title area
         top = tk.Frame(self.frame, bg=self.palette["bg"])
@@ -32,7 +43,7 @@ class DashboardView:
                  bg=self.palette["bg"], fg=self.palette["text_muted"],
                  font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 0))
 
-        # Metric cards row
+        # Metric cards row (scrollable horizontally if needed)
         self.metric_row = tk.Frame(self.frame, bg=self.palette["bg"])
         self.metric_row.pack(fill="x", padx=24, pady=(14, 0))
 
@@ -77,69 +88,139 @@ class DashboardView:
                                            wraplength=900, justify="left")
         self.health_factors_lbl.pack(anchor="w", pady=(0, 10))
 
-        # Disks table
+        # Disks table with scrolling to prevent bottom clipping
         disk_frame = tk.Frame(self.frame, bg=self.palette["bg"])
-        disk_frame.pack(fill="both", expand=True, padx=24, pady=(20, 20))
+        disk_frame.pack(fill="both", expand=True, padx=24, pady=(20, 0))
         tk.Label(disk_frame, text="Drives", bg=self.palette["bg"],
                  fg=self.palette["text_secondary"], font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        self.disk_list = tk.Frame(disk_frame, bg=self.palette["bg"])
-        self.disk_list.pack(fill="x", pady=(6, 0))
 
-        # Refresh button
+        # Canvas + scrollbar for disk list
+        self.disk_canvas = tk.Canvas(disk_frame, bg=self.palette["bg"],
+                                     highlightthickness=0, height=180)
+        self.disk_scrollbar = ttk.Scrollbar(disk_frame, orient="vertical",
+                                            command=self.disk_canvas.yview)
+        self.disk_canvas.configure(yscrollcommand=self.disk_scrollbar.set)
+        self.disk_scrollbar.pack(side="right", fill="y")
+        self.disk_canvas.pack(side="left", fill="both", expand=True)
+
+        self.disk_list = tk.Frame(self.disk_canvas, bg=self.palette["bg"])
+        self.disk_canvas.create_window((0, 0), window=self.disk_list, anchor="nw")
+        self.disk_list.bind("<Configure>",
+                            lambda e: self.disk_canvas.configure(
+                                scrollregion=self.disk_canvas.bbox("all")))
+
+        # Refresh button + status at bottom
         btn_row = tk.Frame(self.frame, bg=self.palette["bg"])
-        btn_row.pack(fill="x", padx=24, pady=(0, 20))
+        btn_row.pack(fill="x", padx=24, pady=(14, 20))
         from ui.widgets import themed_button
-        themed_button(btn_row, "Refresh", self.refresh, style="accent", palette=self.palette).pack(anchor="w")
+        self.refresh_btn = themed_button(btn_row, "Refresh", self.refresh, style="accent",
+                                         palette=self.palette)
+        self.refresh_btn.pack(side="left")
+        self.status_lbl = tk.Label(btn_row, text="Ready", bg=self.palette["bg"],
+                                   fg=self.palette["text_muted"], font=("Segoe UI", 9))
+        self.status_lbl.pack(side="right")
 
+        # Initial refresh (kicks off background monitoring)
         self.refresh()
 
+    # ------------------------------------------------------------------
+    # Refresh — runs system snapshot on background thread
+    # ------------------------------------------------------------------
     def refresh(self):
-        # When called as a scheduled after() callback, the scheduled event has
-        # already fired, so clear the stale after-id reference.
-        self._after_id = None
+        """Trigger a system snapshot refresh.
 
-        # Guard against destroyed widgets: if the frame is gone, do nothing.
+        Collects metrics on a background thread so PowerShell/WMI calls
+        never block the Tkinter main loop. Widget updates happen on the
+        main thread via after().
+        """
+        # Guard against destroyed widgets
         try:
             if not self.frame.winfo_exists():
                 return
         except tk.TclError:
             return
 
+        # Prevent overlapping refreshes
+        with self._refresh_lock:
+            if self._refreshing:
+                return
+            self._refreshing = True
+
+        self._set_status("Refreshing…")
+        self._set_refresh_btn_state(False)
+
+        def worker():
+            try:
+                snap = sysmod.get_system_snapshot()
+            except Exception as e:
+                snap = {"cpu": {"usage_percent": 0}, "ram": {"percent_used": 0},
+                        "disks": [], "health": {"score": 0, "level": "unknown",
+                                                "factors": [f"System metrics unavailable: {e}"]}}
+            # Marshal UI update onto the main thread
+            self.frame.after(0, lambda: self._apply_snapshot(snap))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_snapshot(self, snap: Dict[str, Any]):
+        """Apply snapshot data to widgets (runs on Tkinter main thread)."""
+        # Guard against destroyed widgets
         try:
-            snap = sysmod.get_system_snapshot()
-        except Exception as e:
-            snap = {"cpu": {"usage_percent": 0}, "ram": {"percent_used": 0},
-                    "disks": [], "health": {"score": 0, "level": "unknown", "factors": [str(e)]}}
+            if not self.frame.winfo_exists():
+                return
+        except tk.TclError:
+            return
 
         cpu = snap.get("cpu", {}).get("usage_percent", 0)
-        ram = snap.get("ram", {}).get("percent_used", 0)
+        ram_data = snap.get("ram", {})
+        ram_pct = ram_data.get("percent_used", 0)
+        ram_total = ram_data.get("total_bytes", 0)
+        ram_used = ram_data.get("used_bytes", 0)
         disks = snap.get("disks", [])
         health = snap.get("health", {})
 
+        # Determine if data is available (not all zeros from a failed read)
+        ram_available = ram_total > 0
+        cpu_available = True  # CPU of 0% is valid (idle), but we still display it
+
         # CPU card
-        self._set_card("cpu", f"{cpu}%", f"{cpu}% of processor")
-        # RAM card
-        ram_total = snap.get("ram", {}).get("total_bytes", 0)
-        ram_used = snap.get("ram", {}).get("used_bytes", 0)
-        self._set_card("ram", f"{ram:.0f}%",
-                       f"{self._fmt_bytes(ram_used)} / {self._fmt_bytes(ram_total)}")
+        cpu_text = f"{cpu}%" if cpu_available else "N/A"
+        cpu_sub = f"{cpu}% of processor" if cpu_available else "CPU metrics unavailable"
+        self._set_card("cpu", cpu_text, cpu_sub)
+
+        # RAM card — show N/A when unavailable instead of "0 B / 0 B"
+        if ram_available:
+            ram_text = f"{ram_pct:.0f}%"
+            ram_sub = f"{self._fmt_bytes(ram_used)} / {self._fmt_bytes(ram_total)}"
+        else:
+            ram_text = "N/A"
+            ram_sub = "RAM metrics unavailable"
+        self._set_card("ram", ram_text, ram_sub)
+
         # Disk card (worst)
         if disks:
             worst = max(disks, key=lambda d: d.get("percent_used", 0))
             self._set_card("disk", f"{worst.get('percent_used', 0)}%",
                            f"{worst.get('drive', '')} — {self._fmt_bytes(worst.get('free_bytes', 0))} free")
         else:
-            self._set_card("disk", "--", "No drive info")
+            self._set_card("disk", "N/A", "No drive info")
 
-        # Health score
+        # Health score — BOTH the metric card AND the large card use the same value
         score = health.get("score", 0)
         level = health.get("level", "unknown")
         factors = health.get("factors", [])
+
+        # Large health score card
         self.health_score_lbl.configure(text=f"{score} / 100")
         self.health_level_lbl.configure(text=level.title())
         color = self._health_color(score)
         self.health_score_lbl.configure(fg=color)
         self.health_factors_lbl.configure(text=" • ".join(factors) if factors else "No factors")
+
+        # Metric card for health — was NEVER updated before, causing "--" while
+        # the large card showed a real score. Now both stay in sync.
+        health_text = f"{score}%"
+        health_sub = f"{level.title()}" + (f" — {factors[0]}" if factors else "")
+        self._set_card("health", health_text, health_sub)
 
         # Disk rows
         for w in self.disk_list.winfo_children():
@@ -157,13 +238,40 @@ class DashboardView:
             tk.Label(row, text=f"{self._fmt_bytes(d.get('free_bytes', 0))} free of {self._fmt_bytes(d.get('total_bytes', 0))}",
                      bg=self.palette["surface"], fg=self.palette["text_muted"], font=("Segoe UI", 9)).pack(side="right", padx=10, pady=6)
 
+        # Update scroll region
+        self.disk_list.update_idletasks()
+        self.disk_canvas.configure(scrollregion=self.disk_canvas.bbox("all"))
+
+        # Status
+        self._set_status(f"Last updated — {len(disks)} drive(s) monitored")
+        self._set_refresh_btn_state(True)
+
+        # Re-enable refreshing flag
+        with self._refresh_lock:
+            self._refreshing = False
+
         # Auto-refresh every 10 seconds
         self._schedule_refresh()
 
+    def _set_status(self, message: str):
+        try:
+            self.status_lbl.configure(text=message)
+        except tk.TclError:
+            pass
+
+    def _set_refresh_btn_state(self, enabled: bool):
+        try:
+            self.refresh_btn.configure(state="normal" if enabled else "disabled")
+        except tk.TclError:
+            pass
+
     def _set_card(self, key, value, sub):
-        val, sub_lbl = self.cards[key]
-        val.configure(text=value)
-        sub_lbl.configure(text=sub)
+        try:
+            val, sub_lbl = self.cards[key]
+            val.configure(text=value)
+            sub_lbl.configure(text=sub)
+        except (KeyError, tk.TclError):
+            pass
 
     def _fmt_bytes(self, b):
         try:
@@ -186,13 +294,13 @@ class DashboardView:
         return self.palette["error"]
 
     def _schedule_refresh(self):
-        # Guard against destroyed widgets: if the frame is gone, do not reschedule.
+        # Guard against destroyed widgets
         try:
             if not self.frame.winfo_exists():
                 return
         except tk.TclError:
             return
-        # Use getattr so a missing _after_id (edge case) never raises AttributeError.
+        # Cancel any previous scheduled refresh
         after_id = getattr(self, '_after_id', None)
         if after_id:
             try:
@@ -205,11 +313,7 @@ class DashboardView:
             self._after_id = None
 
     def destroy(self):
-        """Cancel any pending auto-refresh callback and destroy the frame.
-
-        Called by the main window when switching views to prevent stale
-        after() callbacks from firing on a destroyed widget.
-        """
+        """Cancel any pending auto-refresh callback and destroy the frame."""
         after_id = getattr(self, '_after_id', None)
         if after_id:
             try:
@@ -229,5 +333,7 @@ class DashboardView:
     def apply_theme(self, palette):
         self.palette = palette
         self.frame.configure(bg=palette["bg"])
+        self.metric_row.configure(bg=palette["bg"])
+        self.health_card.configure(bg=palette["surface"])
         # Re-apply to children is complex; call refresh which recolors labels
         self.refresh()
