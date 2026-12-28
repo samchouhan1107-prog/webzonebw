@@ -6,6 +6,73 @@
 
 "use strict";
 
+// ---------- Loading screen (0-100%) ----------
+const pcwLoading = {
+    overlay: document.getElementById("pcwLoadingOverlay"),
+    bar: document.getElementById("pcwProgressBar"),
+    pct: document.getElementById("pcwLoaderPct"),
+    text: document.getElementById("pcwLoaderText"),
+    started: Date.now(),
+    target: 100,
+    current: 0,
+    resolved: false,
+    resolve: null,
+    promise: new Promise((res) => { this.resolve = res; }),
+
+    async animate() {
+        const steps = [10, 25, 45, 65, 80, 90, 100];
+        const messages = [
+            "Initializing PC Cleaner",
+            "Loading workspace modules",
+            "Preparing scan engine",
+            "Connecting to agent",
+            "Ready"
+        ];
+        let stepIdx = 0;
+        const startTime = Date.now();
+        const minDuration = 1200; // ms minimum show time
+
+        while (this.current < 100) {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(this.current + (Math.random() * 12), 100);
+            this.current = Math.floor(progress);
+            this.update(this.current, messages[Math.min(stepIdx, messages.length - 1)]);
+            if (this.current >= steps[stepIdx]) stepIdx++;
+            await new Promise((r) => setTimeout(r, 80 + Math.random() * 60));
+        }
+
+        // Ensure minimum display time so the flash isn't jarring
+        await new Promise((r) => {
+            const remaining = Math.max(0, minDuration - (Date.now() - startTime));
+            setTimeout(r, remaining);
+        });
+
+        this.resolve();
+    },
+
+    update(value, message) {
+        this.current = Math.min(Math.max(value, 0), 100);
+        if (this.bar) this.bar.style.width = this.current + "%";
+        if (this.pct) this.pct.textContent = this.current + "%";
+        if (message && this.text) this.text.textContent = message;
+    },
+
+    async hide() {
+        await this.promise;
+        if (this.overlay) {
+            this.overlay.style.opacity = "0";
+            setTimeout(() => {
+                if (this.overlay && this.overlay.parentNode) {
+                    this.overlay.parentNode.removeChild(this.overlay);
+                }
+            }, 400);
+        }
+    }
+};
+
+// Start loading animation immediately
+pcwLoading.animate();
+
 // Wait for router + api modules (loaded as separate scripts).
 (function initWorkspace() {
     if (!window.pcwRouter || !window.pcwApi) {
@@ -15,6 +82,25 @@
 
     const router = window.pcwRouter;
     const api = window.pcwApi;
+
+    // ---------- Power button ----------
+    const powerBtn = document.getElementById("pcwPowerBtn");
+    let powerOn = true;
+    if (powerBtn) {
+        powerBtn.addEventListener("click", () => {
+            powerOn = !powerOn;
+            powerBtn.classList.toggle("pcw-power-on", !powerOn);
+            const icon = powerBtn.querySelector("span");
+            if (icon) icon.textContent = powerOn ? "⏻" : "⏼";
+            if (!powerOn) {
+                document.body.style.filter = "grayscale(0.85)";
+                document.body.style.opacity = "0.6";
+            } else {
+                document.body.style.filter = "none";
+                document.body.style.opacity = "1";
+            }
+        });
+    }
 
     // Page title elements
     const pageTitle = document.getElementById("pcwPageTitle");
@@ -30,6 +116,8 @@
             case "history": initHistory(); break;
             case "settings": initSettings(); break;
         }
+        // Hide loading screen once first page is ready
+        pcwLoading.hide();
     });
 
     // ---------- Notifications ----------
@@ -75,9 +163,28 @@
 
         const connected = data.agentConnected === true;
         const platform = data.platform || "unknown";
+        const health = data.health || null;
 
         const container = document.getElementById("pcwDashboardRoot");
         if (!container) return;
+
+        const healthCards = health ? `
+            <div class="pcw-metric-grid" style="margin-top:16px;">
+                <div class="pcw-metric">
+                    <div class="pcw-metric-label">CPU Usage</div>
+                    <div class="pcw-metric-value ${health.cpu?.usagePercent > 85 ? "err" : "ok"}">${health.cpu?.usagePercent ?? "\u2014"}%</div>
+                </div>
+                <div class="pcw-metric">
+                    <div class="pcw-metric-label">RAM Usage</div>
+                    <div class="pcw-metric-value ${health.memory?.percentUsed > 85 ? "err" : "ok"}">${health.memory?.percentUsed ?? "\u2014"}%</div>
+                </div>
+                ${Array.isArray(health.disks) ? health.disks.map((d) => `
+                <div class="pcw-metric">
+                    <div class="pcw-metric-label">Drive ${escapeHtml(d.drive)}</div>
+                    <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
+                    <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes)} free</div>
+                </div>`).join("") : ""}
+            </div>` : "";
 
         container.innerHTML = `
             <div class="pcw-metric-grid">
@@ -91,13 +198,15 @@
                 </div>
                 <div class="pcw-metric">
                     <div class="pcw-metric-label">Mode</div>
-                    <div class="pcw-metric-value">PC Cleaner</div>
+                    <div class="pcw-metric-value">${escapeHtml(data.mode || "PC Cleaner")}</div>
                 </div>
                 <div class="pcw-metric">
                     <div class="pcw-metric-label">Status</div>
                     <div class="pcw-metric-value">${connected ? "Ready" : "Standby"}</div>
                 </div>
             </div>
+
+            ${healthCards || ""}
 
             <div class="pcw-mode-notice ${connected ? "ok" : "warn"}">
                 ${connected

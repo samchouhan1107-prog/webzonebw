@@ -9,9 +9,22 @@
 
 const PCW_API_BASE = "/api/pc-cleaner";
 
+// Local-mode session token (Phase A). The local agent serves this UI at
+// http://127.0.0.1:<port>/pc-cleaner/index.html#t=<token>. When present,
+// every API call carries it as X-PC-CLEANER-TOKEN. Hosted website mode is
+// unaffected (no #t= hash there, csrf flow unchanged).
+const PCW_LOCAL_TOKEN = (() => {
+    const m = window.location.hash.match(/[#&]t=([A-Za-z0-9_-]+)/);
+    if (!m) return null;
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+    try { sessionStorage.setItem("pcwLocalToken", m[1]); } catch (e) {}
+    return m[1];
+})();
+
 const pcwApi = {
     csrfToken: null,
     connected: false,
+    localToken: PCW_LOCAL_TOKEN,
 };
 
 // Tiny fetch with timeout + credentials (same session cookie as portfolio).
@@ -26,6 +39,13 @@ pcwApi.fetch = async function (path, options = {}, timeoutMs = 8000) {
     };
     if ((config.method === "POST" || config.method === "PUT" || config.method === "DELETE") && this.csrfToken) {
         config.headers["X-PC-CLEANER-CSRF"] = this.csrfToken;
+    }
+    // Local-mode bearer token (Phase A) — takes precedence when present.
+    if (!this.localToken) {
+        try { this.localToken = sessionStorage.getItem("pcwLocalToken"); } catch (e) {}
+    }
+    if (this.localToken) {
+        config.headers["X-PC-CLEANER-TOKEN"] = this.localToken;
     }
     if (config.body && typeof config.body === "object") config.body = JSON.stringify(config.body);
     try {

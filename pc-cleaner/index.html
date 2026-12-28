@@ -23,6 +23,23 @@
 </head>
 <body class="pcw-body">
 
+    <!-- =========================================================
+         LOADING SCREEN (0-100%) — shows on first load, fades out when ready
+         ========================================================= -->
+    <div class="pcw-loading-overlay" id="pcwLoadingOverlay">
+        <div class="pcw-loader-content" role="status" aria-live="polite">
+            <div class="pcw-power-btn" id="pcwPowerBtn" aria-label="Power PC Cleaner">
+                <span aria-hidden="true">⏻</span>
+            </div>
+            <div class="pcw-loader-icon" aria-hidden="true">🧹</div>
+            <div class="pcw-loader-text" id="pcwLoaderText">Initializing PC Cleaner</div>
+            <div class="pcw-progress-container">
+                <div class="pcw-progress-bar" id="pcwProgressBar"></div>
+            </div>
+            <div class="pcw-progress-pct" id="pcwLoaderPct">0%</div>
+        </div>
+    </div>
+
     <a href="#pcwMain" class="pcw-skip-link">Skip to main content</a>
 
     <div class="pcw-shell">

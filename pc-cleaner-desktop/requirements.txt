@@ -1,0 +1,5 @@
+# WEBZONEBW PC Cleaner — Desktop Build Dependencies
+# These are BUILD-TIME only. The installed application requires no
+# third-party runtime dependencies (standard library only).
+
+pyinstaller>=6.0

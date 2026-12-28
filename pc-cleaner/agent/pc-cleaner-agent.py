@@ -42,6 +42,7 @@ import json
 import ssl
 import hashlib
 import shutil
+import socket
 import ctypes
 import ctypes.wintypes
 import subprocess
