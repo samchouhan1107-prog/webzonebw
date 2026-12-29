@@ -181,6 +181,7 @@ def delete_to_recycle_bin(paths: List[str],
     deleted_count = 0
     skipped_count = 0
     freed_bytes = 0
+    total_count = 0
 
     def _report(status: str, current_file: str = "", message: str = "") -> None:
         processed = deleted_count + skipped_count
@@ -268,7 +269,7 @@ def delete_to_recycle_bin(paths: List[str],
 
             _report("cleaning", current_file="",
                     message=f"Moved {d} item(s) to Recycle Bin.")
-        except (OSError, Exception) as e:
+        except OSError as e:
             all_errors.append(str(e))
 
     result["filesDeleted"] = deleted_count
@@ -363,7 +364,7 @@ def empty_recycle_bin(progress_cb: Optional[Callable[[dict], None]] = None,
         result["completedAt"] = datetime.now(timezone.utc).isoformat()
         return result
 
-    result["filesDeleted"] = -1  # unknown count
+    result["filesDeleted"] = 0  # count unknown; 0 means "not enumerated"
     result["spaceFreedBytes"] = 0
     progress_cb({
         "status": "done",
@@ -371,7 +372,7 @@ def empty_recycle_bin(progress_cb: Optional[Callable[[dict], None]] = None,
         "total": 1,
         "percent": 100,
         "current_file": "Recycle Bin",
-        "files_deleted": -1,
+        "files_deleted": 0,
         "space_freed_bytes": 0,
         "elapsed_seconds": time.time() - start_time,
         "message": "Recycle Bin emptied.",

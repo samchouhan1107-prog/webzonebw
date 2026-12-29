@@ -489,6 +489,18 @@ class ScanEngine:
         return apps
 
     # -- public entry points ----------------------------------------------
+    def scan_broken_shortcuts(self) -> List[dict]:
+        """Public: scan for broken shortcuts."""
+        return self._scan_broken_shortcuts()
+
+    def scan_startup_entries(self) -> List[dict]:
+        """Public: scan for startup entries."""
+        return self._scan_startup()
+
+    def scan_installed_apps(self) -> List[dict]:
+        """Public: scan for installed applications."""
+        return self._scan_installed_apps()
+
     def scan_quick(self) -> ScanResult:
         """Quick scan: temp files + disk + RAM + CPU + recycle bin."""
         import uuid

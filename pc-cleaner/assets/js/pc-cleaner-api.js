@@ -103,5 +103,32 @@ pcwApi.deviceRevoke = async function (deviceId) {
     return this.fetch("/device/revoke", { method: "POST", body: { deviceId } });
 };
 
+// Health diagnostic
+pcwApi.healthDiagnostic = async function () {
+    return this.fetch("/health-diagnostic");
+};
+
+// POST /duplicates — find duplicate files by content hash
+pcwApi.duplicates = async function (body) {
+    return this.fetch("/duplicates", { method: "POST", body: body || {} });
+};
+
+// Phase 4 workspace endpoints (all read-only)
+pcwApi.systemOverview = async function () {
+    return this.fetch("/system-overview");
+};
+pcwApi.storageAnalysis = async function () {
+    return this.fetch("/storage-analysis");
+};
+pcwApi.tempFiles = async function () {
+    return this.fetch("/temp-files");
+};
+pcwApi.browserCleanup = async function () {
+    return this.fetch("/browser-cleanup");
+};
+pcwApi.startupApps = async function () {
+    return this.fetch("/startup-apps");
+};
+
 // Expose
 window.pcwApi = pcwApi;

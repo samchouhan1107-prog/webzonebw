@@ -100,7 +100,7 @@ class LargeFilesView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
                 files = engine.find_large_files(min_size_mb=min_mb, exclude_system=exclude)
                 self.frame.after(0, lambda: self._done(files, dlg))
             except Exception as e:

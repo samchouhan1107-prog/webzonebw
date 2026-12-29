@@ -77,8 +77,8 @@ class StartupView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
-                items = engine._scan_startup()
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                items = engine.scan_startup_entries()
                 self.frame.after(0, lambda: self._done(items, dlg))
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
@@ -169,6 +169,11 @@ class StartupView:
         def worker():
             try:
                 import winreg
+                from core import registry as regmod
+                from core.db import add_registry_backup
+                from datetime import datetime, timezone
+                import uuid
+
                 removed = 0
                 errors = 0
                 for it in removable:
@@ -177,8 +182,23 @@ class StartupView:
                         subkey = it.get("subkey")
                         name = it.get("name")
                         if hive and subkey and name:
-                            # hive is stored as a winreg constant integer (from scanner)
                             hkey = winreg.HKEY_CURRENT_USER if hive == winreg.HKEY_CURRENT_USER else winreg.HKEY_LOCAL_MACHINE
+                            # Backup before modification (safety contract)
+                            backup_id = f"RBK-{uuid.uuid4().hex[:12]}"
+                            try:
+                                with winreg.OpenKey(hkey, subkey, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                                    prev_val, prev_type = winreg.QueryValueEx(key, name)
+                            except (OSError, PermissionError, FileNotFoundError):
+                                prev_val, prev_type = None, None
+                            add_registry_backup(
+                                backup_id,
+                                "HKEY_CURRENT_USER" if hive == winreg.HKEY_CURRENT_USER else "HKEY_LOCAL_MACHINE",
+                                subkey,
+                                name,
+                                str(prev_val) if prev_val is not None else None,
+                                str(prev_type) if prev_type is not None else None,
+                            )
+                            # Delete the value
                             with winreg.OpenKey(hkey, subkey, 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
                                 winreg.DeleteValue(key, name)
                             removed += 1

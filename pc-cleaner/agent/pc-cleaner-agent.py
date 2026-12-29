@@ -55,8 +55,67 @@ import base64
 from datetime import datetime, timezone
 
 # ---------------------------------------------------------------------------
-# Standard diagnostic result contract
+# Safety switch for destructive cleanup operations
 # ---------------------------------------------------------------------------
+# Set to False by default. Cleanup execution is DISABLED until recoverable
+# deletion (Recycle Bin) has been implemented AND tested on a Windows host.
+# When False, run_cleanup() returns a maintenance warning and performs NO
+# file deletion. Scanning and preview remain fully available.
+CLEANUP_ENABLED = False
+
+# ---------------------------------------------------------------------------
+# Recycle Bin (recoverable deletion)
+# ---------------------------------------------------------------------------
+
+
+def move_to_recycle_bin(path):
+    """Move a file to the Windows Recycle Bin using SHFileOperationW.
+
+    Uses FOF_ALLOWUNDO so the operation is recoverable. Never permanently
+    deletes files. Returns (success: bool, error: str|None).
+    """
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [
+                ("hwnd", ctypes.wintypes.HWND),
+                ("wFunc", ctypes.wintypes.UINT),
+                ("pFrom", ctypes.wintypes.LPCWSTR),
+                ("pTo", ctypes.wintypes.LPCWSTR),
+                ("fFlags", ctypes.c_int),
+                ("fAnyOperationsAborted", ctypes.wintypes.BOOL),
+                ("hNameMappings", ctypes.wintypes.HANDLE),
+                ("lpszProgressTitle", ctypes.wintypes.LPCWSTR),
+            ]
+
+        FO_MOVE = 0x0001
+        FOF_ALLOWUNDO = 0x0040
+        FOF_NOCONFIRMATION = 0x0010
+        FOF_SILENT = 0x0004
+
+        # pFrom must be double-null terminated, absolute path
+        from_str = os.path.abspath(path) + "\0\0"
+
+        op = SHFILEOPSTRUCTW()
+        op.hwnd = 0
+        op.wFunc = FO_MOVE
+        op.pFrom = from_str
+        op.pTo = None
+        op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT
+        op.fAnyOperationsAborted = False
+        op.hNameMappings = None
+        op.lpszProgressTitle = None
+
+        result = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if result != 0:
+            return False, "SHFileOperationW failed with error code %d" % result
+        if op.fAnyOperationsAborted:
+            return False, "Recycle Bin operation was aborted"
+        return True, None
+    except Exception as e:
+        return False, str(e)
 
 RESULT_SUCCESS = "SUCCESS"
 RESULT_PARTIAL = "PARTIAL"
@@ -64,6 +123,10 @@ RESULT_UNSUPPORTED = "UNSUPPORTED"
 RESULT_PERMISSION_DENIED = "PERMISSION_DENIED"
 RESULT_TOOL_MISSING = "TOOL_MISSING"
 RESULT_FAILED = "FAILED"
+
+# ---------------------------------------------------------------------------
+# Standard diagnostic result contract
+# ---------------------------------------------------------------------------
 
 _TOOL_NATIVE = "native"
 _TOOL_POWERSHELL = "powershell"
@@ -141,12 +204,13 @@ _IP_ADAPTER_UNICAST_ADDRESS._fields_ = [
 class _IP_ADAPTER_DNS_SERVER_ADDRESS(ctypes.Structure):
     pass
 
-    _IP_ADAPTER_DNS_SERVER_ADDRESS._fields_ = [
-        ("Length", ctypes.c_ulong),
-        ("Reserved", ctypes.c_ulong),
-        ("Next", ctypes.POINTER(_IP_ADAPTER_DNS_SERVER_ADDRESS)),
-        ("Address", _SOCKET_ADDRESS),
-    ]
+
+_IP_ADAPTER_DNS_SERVER_ADDRESS._fields_ = [
+    ("Length", ctypes.c_ulong),
+    ("Reserved", ctypes.c_ulong),
+    ("Next", ctypes.POINTER(_IP_ADAPTER_DNS_SERVER_ADDRESS)),
+    ("Address", _SOCKET_ADDRESS),
+]
 
 
 class _IP_ADAPTER_ADDRESSES(ctypes.Structure):
@@ -532,9 +596,12 @@ def _get_os_version():
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as k:
-            major = winreg.QueryValueEx(k, "CurrentMajorVersionNumber")[0] if winreg.QueryValueEx(k, "CurrentMajorVersionNumber")[0] else "10"
-            build = winreg.QueryValueEx(k, "CurrentBuildNumber")[0] if winreg.QueryValueEx(k, "CurrentBuildNumber")[0] else "0"
-            display = winreg.QueryValueEx(k, "DisplayVersion")[0] if winreg.QueryValueEx(k, "DisplayVersion")[0] else ""
+            major = winreg.QueryValueEx(k, "CurrentMajorVersionNumber")[0]
+            build = winreg.QueryValueEx(k, "CurrentBuildNumber")[0]
+            display = winreg.QueryValueEx(k, "DisplayVersion")[0]
+            major = major or "10"
+            build = build or "0"
+            display = display or ""
             return f"{major}.0 (Build {build})"
     except Exception:
         return "unknown"
@@ -560,11 +627,13 @@ def is_path_allowed(path):
         return False
 
     for blocked in BLOCKED_PREFIXES:
-        if norm.startswith(blocked.lower()) or real.startswith(blocked.lower()):
+        blocked_lower = blocked.lower()
+        if norm.startswith(blocked_lower) or real.startswith(blocked_lower):
             return False
 
     for personal in PERSONAL_FOLDERS:
-        if personal.lower() in norm or personal.lower() in real:
+        personal_lower = personal.lower()
+        if personal_lower in norm or personal_lower in real:
             return False
 
     for safe in SAFE_TEMP_DIRS:
@@ -901,7 +970,7 @@ def disk_usage(path):
 
 def get_ram_info():
     """Return (total_bytes, used_bytes) via native GlobalMemoryStatusEx.
-    
+
     NOTE: used_bytes = total_phys - available_phys. This is the ACTUAL used
     memory, not available memory. Callers must not reinterpret as available.
     """
@@ -924,9 +993,9 @@ def get_installed_apps():
     try:
         import winreg
         roots = [
-            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
         ]
         for hkey, subkey in roots:
             try:
@@ -960,10 +1029,10 @@ def get_startup_apps():
     try:
         import winreg
         run_keys = [
-            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
-            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
-            (ctypes.wintypes.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
-            (ctypes.wintypes.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"),
         ]
         for hkey, subkey in run_keys:
             try:
@@ -1409,6 +1478,21 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
     if not confirm:
         return {"status": "error", "error": "Confirmation required."}
 
+    # Cleanup execution is disabled until Recycle Bin recovery is implemented
+    # and tested. Scanning and preview remain available.
+    if not CLEANUP_ENABLED:
+        return {
+            "status": "maintenance",
+            "error": "Cleanup execution is temporarily disabled. Recoverable deletion "
+                     "(Recycle Bin) is being validated on this host. Scanning and "
+                     "preview remain available.",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "skipped": [],
+            "completedAt": datetime.now(timezone.utc).isoformat(),
+        }
+
     global _ACTIVE_OPERATION
     with _OPERATION_LOCK:
         if _ACTIVE_OPERATION is not None:
@@ -1418,6 +1502,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                 "filesDeleted": 0,
                 "spaceFreedBytes": 0,
                 "errors": [],
+                "skipped": [],
             }
         _ACTIVE_OPERATION = operation_id or operation_type
 
@@ -1429,6 +1514,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                 "filesDeleted": 0,
                 "spaceFreedBytes": 0,
                 "errors": [],
+                "skipped": [],
                 "completedAt": datetime.now(timezone.utc).isoformat(),
             }
 
@@ -1437,12 +1523,14 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
             "filesDeleted": 0,
             "spaceFreedBytes": 0,
             "errors": [],
+            "skipped": [],
             "completedAt": datetime.now(timezone.utc).isoformat()
         }
 
         freed = 0
         deleted = 0
         errors = []
+        skipped = []
 
         def _check_cancelled():
             if operation_id and operation_id in CANCELLED_OPERATIONS:
@@ -1473,15 +1561,19 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                                 errors.append(f"Locked: {entry.path}")
                                 continue
                             fsize = entry.stat(follow_symlinks=False).st_size
-                            os.remove(entry.path)
-                            freed += fsize
-                            deleted += 1
-                        elif entry.is_dir(follow_symlinks=False):
-                            try:
-                                os.rmdir(entry.path)
+                            ok, err = move_to_recycle_bin(entry.path)
+                            if ok:
+                                freed += fsize
                                 deleted += 1
-                            except OSError:
-                                pass
+                            else:
+                                errors.append(f"Recycle Bin failed: {entry.path} — {err}")
+                                skipped.append(f"Skipped: {entry.path} — {err}")
+                            continue
+                        elif entry.is_dir(follow_symlinks=False):
+                            # Directories are not sent to Recycle Bin individually
+                            # to avoid recursive deletion risks. Skip with a note.
+                            errors.append(f"Skipped directory: {entry.path}")
+                            continue
                     except (OSError, PermissionError) as e:
                         errors.append(str(e))
         elif operation_type == "recycle-bin":
@@ -1537,9 +1629,13 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                         continue
                     try:
                         fsize = os.path.getsize(fpath)
-                        os.remove(fpath)
-                        freed += fsize
-                        deleted += 1
+                        ok, err = move_to_recycle_bin(fpath)
+                        if ok:
+                            freed += fsize
+                            deleted += 1
+                        else:
+                            errors.append(f"Recycle Bin failed: {fpath} — {err}")
+                            skipped.append(f"Skipped: {fpath} — {err}")
                     except OSError as e:
                         errors.append(str(e))
                 try:
@@ -1553,6 +1649,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
         results["spaceFreedBytes"] = freed
         results["filesDeleted"] = deleted
         results["errors"] = errors
+        results["skipped"] = skipped
         if errors:
             results["status"] = "completed-with-errors"
         return results

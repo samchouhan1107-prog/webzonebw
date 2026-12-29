@@ -70,6 +70,8 @@ class RamCleanerView:
 
     def refresh(self):
         try:
+            if not self.frame.winfo_exists():
+                return
             snap = sysmod.get_system_snapshot()
             ram = snap.get("ram", {})
             total = ram.get("total_bytes", 0)
@@ -82,6 +84,12 @@ class RamCleanerView:
         self.ram_lbl.configure(text=f"{pct:.0f}%")
         self.ram_detail.configure(text=f"{self._fmt(used)} used · {self._fmt(free)} free · {self._fmt(total)} total")
 
+        # Cancel any pending callback before scheduling a new one
+        if self._after_id:
+            try:
+                self.frame.after_cancel(self._after_id)
+            except tk.TclError:
+                pass
         self._after_id = self.frame.after(5000, self.refresh)
 
     def _fmt(self, b):

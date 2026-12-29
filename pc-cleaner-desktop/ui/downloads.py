@@ -79,7 +79,7 @@ class DownloadsView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
                 files = engine.scan_downloads()
                 self.frame.after(0, lambda: self._done(files, dlg))
             except Exception as e:
@@ -102,10 +102,11 @@ class DownloadsView:
 
     def _populate(self, files):
         for f in files:
+            fpath = f.get("path", "")
             date = datetime.fromtimestamp(f.get("modified", 0)).strftime("%Y-%m-%d %H:%M") if f.get("modified") else ""
-            tags = ("selected",) if f["path"] in self.selected else ()
-            self.tree.insert("", "end", iid=f["path"], values=(
-                "✓" if f["path"] in self.selected else "",
+            tags = ("selected",) if fpath in self.selected else ()
+            self.tree.insert("", "end", iid=fpath, values=(
+                "✓" if fpath in self.selected else "",
                 f.get("name", ""),
                 self._fmt_bytes(f.get("size", 0)),
                 date,

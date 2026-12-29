@@ -313,7 +313,12 @@ class DashboardView:
             self._after_id = None
 
     def destroy(self):
-        """Cancel any pending auto-refresh callback and destroy the frame."""
+        """Cancel any pending auto-refresh callback and hide the frame.
+
+        Does NOT destroy the frame — it can be repacked later when the view
+        is shown again. This prevents errors when switching back to a
+        previously-viewed view.
+        """
         after_id = getattr(self, '_after_id', None)
         if after_id:
             try:
@@ -322,8 +327,7 @@ class DashboardView:
                 pass
             self._after_id = None
         try:
-            if self.frame.winfo_exists():
-                self.frame.destroy()
+            self.frame.pack_forget()
         except tk.TclError:
             pass
 

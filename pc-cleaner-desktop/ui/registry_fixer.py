@@ -183,7 +183,9 @@ class RegistryFixerView:
         threading.Thread(target=worker, daemon=True).start()
 
     def _log_err(self, msg):
-        pass
+        # Collect errors to surface in the completion dialog
+        self._fix_errors = getattr(self, "_fix_errors", [])
+        self._fix_errors.append(msg)
 
     def _done_fix(self, fixed, errors, dlg):
         dlg.close()
@@ -191,6 +193,9 @@ class RegistryFixerView:
         msg = f"Fixed {fixed} registry issue(s)."
         if errors:
             msg += f"\n{errors} issue(s) could not be fixed (access denied or protected)."
+        errs = getattr(self, "_fix_errors", [])
+        if errs:
+            msg += "\n\nDetails:\n" + "\n".join(f"• {e}" for e in errs[:10])
         ResultDialog(self.frame.winfo_toplevel(), "Registry Fix Complete", msg, palette=self.palette)
 
     def _restore_ui(self):

@@ -1877,6 +1877,43 @@ app.get("/api/pc-cleaner/web-storage", (req, res) => {
     }
 });
 
+// GET /api/pc-cleaner/health-diagnostic — connectivity diagnostics for the
+// PC Cleaner workspace dashboard (server-side reachability only; reports the
+// live agent pairing state, never fabricates local hardware data).
+app.get("/api/pc-cleaner/health-diagnostic", pcCleanerRateLimiter, (req, res) => {
+    try {
+        const session = requirePcCleanerSession(req, res);
+        if (!session) return;
+
+        let agent = "disconnected";
+        let device = null;
+        try {
+            const row = db.prepare(
+                `SELECT deviceId, platform, lastSeenAt FROM pc_cleaner_devices
+                 WHERE ownerSessionId = ? AND status = 'active'
+                 ORDER BY lastSeenAt DESC LIMIT 1`
+            ).get(session.sessionId);
+            if (row) {
+                device = row;
+                const online = row.lastSeenAt &&
+                    (Date.now() - new Date(row.lastSeenAt).getTime()) < 5 * 60 * 1000;
+                if (online) agent = "ok";
+            }
+        } catch (e) { /* table may not exist yet */ }
+
+        res.json({
+            success: true,
+            agent,
+            api: [],
+            auth: { tokenPresent: Boolean(device) },
+            lastSeenAt: device ? device.lastSeenAt : null,
+            checkedAt: new Date().toISOString()
+        });
+    } catch (error) {
+        createErrorResponse(res, 500, 'HEALTH_DIAGNOSTIC_FAILED', error.message);
+    }
+});
+
 app.use("/api", (req, res, next) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     next();

@@ -76,8 +76,8 @@ class ShortcutsView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
-                items = engine._scan_broken_shortcuts()
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                items = engine.scan_broken_shortcuts()
                 self.frame.after(0, lambda: self._done(items, dlg))
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))

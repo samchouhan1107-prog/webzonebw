@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import queue
+import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 from typing import Callable, Optional
@@ -163,7 +164,7 @@ class ConfirmDialog:
 
         # Center on parent
         self.top.update_idletasks()
-        pw = parent.winfo_width(); ph = parent.winfo_height()
+        pw = max(parent.winfo_width(), 400); ph = max(parent.winfo_height(), 300)
         px = parent.winfo_rootx(); py = parent.winfo_rooty()
         w = 460; h = 240
         x = px + (pw - w) // 2
@@ -218,8 +219,6 @@ class ProgressDialog:
         self._queue: "queue.Queue[dict]" = queue.Queue()
         self._closed = False
 
-        import threading as _threading  # local import for cancel_event type
-
         self.top = tk.Toplevel(parent)
         self.top.title(title)
         self.top.configure(bg=self.palette["bg"])
@@ -228,7 +227,7 @@ class ProgressDialog:
         self.top.grab_set()
 
         self.top.update_idletasks()
-        pw = parent.winfo_width(); ph = parent.winfo_height()
+        pw = max(parent.winfo_width(), 400); ph = max(parent.winfo_height(), 300)
         px = parent.winfo_rootx(); py = parent.winfo_rooty()
         w = 460; h = 300
         x = px + (pw - w) // 2

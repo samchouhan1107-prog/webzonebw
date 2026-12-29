@@ -4,9 +4,17 @@
 <div class="pcw-card" id="pcwDuplicatesRoot">
     <div class="pcw-card-header">
         <span class="pcw-card-icon">&#128197;</span>
-        <div><h3 class="pcw-card-title">Duplicate Files</h3><p class="pcw-card-subtitle">Find and remove duplicate files</p></div>
+        <div>
+            <h3 class="pcw-card-title">Duplicate Files</h3>
+            <p class="pcw-card-subtitle">Find and remove duplicate files</p>
+        </div>
     </div>
     <div style="font-size:0.88rem;color:#71717A; margin-bottom:16px;">
-        Use Find Duplicates from the Scan System page to locate duplicate groups.
+        Scans common temp locations for files with identical content (SHA-256).
+        One copy of each duplicate group is always kept; only extra copies are selected for removal.
     </div>
+    <div class="pcw-btn-group" style="margin-bottom:16px;">
+        <button class="pcw-btn pcw-btn-primary" id="pcwDupFindBtn">Find Duplicates</button>
+    </div>
+    <div id="pcwDupResultBox" style="font-size:0.88rem;color:#71717A;">Ready. Click Find Duplicates to scan.</div>
 </div>

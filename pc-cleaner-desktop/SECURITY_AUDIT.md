@@ -5,6 +5,13 @@
 Standalone Windows desktop application (Python/tkinter), version 1.0.0.
 All code paths are local; no network, no cloud, no server dependency.
 
+## Audit Basis
+
+**This audit is based on static code review only.** No runtime penetration testing,
+fuzzing, or live execution has been performed. All mitigations listed below
+describe the code's intended design; they have not been verified against a live
+Windows system.
+
 ## Threat model & mitigations
 
 ### 1. Arbitrary command execution

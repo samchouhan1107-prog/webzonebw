@@ -62,7 +62,7 @@ class DeepCleanView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
                 # Full scan includes temp + browser caches
                 result = engine.scan_full(min_size_mb=100.0)
                 self.frame.after(0, lambda: self._scan_done(result, dlg))

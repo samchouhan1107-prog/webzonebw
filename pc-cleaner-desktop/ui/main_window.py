@@ -208,21 +208,20 @@ class PCCleanerApp:
     # ------------------------------------------------------------------
     def show_view(self, key: str):
         # Cancel pending auto-refresh callbacks on the current view before
-        # switching, so stale after() callbacks cannot fire on destroyed widgets.
+        # switching, so stale after() callbacks cannot fire on hidden widgets.
         if self.current_view and self.current_view in self.views:
             old_view = self.views[self.current_view]
             if hasattr(old_view, "destroy"):
                 try:
-                    old_view.destroy()
+                    old_view.destroy()  # cancels callbacks + pack_forget
                 except Exception:
                     pass
-
-        # Clear body
-        for widget in self.body.winfo_children():
-            try:
-                widget.destroy()
-            except tk.TclError:
-                pass
+            else:
+                # Views without a destroy() method: just hide the frame.
+                try:
+                    old_view.frame.pack_forget()
+                except tk.TclError:
+                    pass
 
         self.header_title.configure(text=self._view_title(key))
         self.header_sub.configure(text=self._view_subtitle(key))
@@ -239,8 +238,8 @@ class PCCleanerApp:
         for k, btn in self.nav_items:
             active = (k == key)
             btn.configure(
-                bg=("#0A0A0A" if active else "#050505") if self.palette is DARK else ("#D1D1D6" if active else "#FFFFFF"),
-                fg=("#008CFF" if active else ("#FFFFFF" if self.palette is DARK else "#1A1A1A")),
+                bg=("#0A0A0A" if active else "#050505") if self.palette == DARK else ("#D1D1D6" if active else "#FFFFFF"),
+                fg=("#008CFF" if active else ("#FFFFFF" if self.palette == DARK else "#1A1A1A")),
             )
 
     def _view_title(self, key: str) -> str:

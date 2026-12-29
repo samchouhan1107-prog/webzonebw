@@ -331,6 +331,12 @@ def get_routes():
             },
         },
         ("/api/pc-cleaner/settings", "POST"): api_settings_post,
+        ("/api/pc-cleaner/health-diagnostic", "GET"): lambda body: api_health_diagnostic(body),
+        ("/api/pc-cleaner/system-overview", "GET"): lambda body: core.get_system_overview(),
+        ("/api/pc-cleaner/storage-analysis", "GET"): lambda body: core.get_storage_analysis(),
+        ("/api/pc-cleaner/temp-files", "GET"): lambda body: core.get_temp_files_report(),
+        ("/api/pc-cleaner/browser-cleanup", "GET"): lambda body: core.get_browser_storage_info(),
+        ("/api/pc-cleaner/startup-apps", "GET"): lambda body: {"startupApps": core.get_startup_apps()},
     }
 
 
@@ -347,6 +353,11 @@ def api_settings_post(body):
                 raise ValueError("largeFileMinMb must be 1-10240")
         set_setting(key, value)
     return {"success": True}
+
+
+def api_health_diagnostic(_body=None):
+    """GET /api/pc-cleaner/health-diagnostic — agent subsystem availability."""
+    return core.agent_health_diagnostic()
 
 
 # ---------------------------------------------------------------------------
@@ -444,7 +455,20 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _serve_index(self):
+    def _serve_index(self, do_redirect=False):
+        if do_redirect:
+            # Tokenless entry (/, /index.html, /pc-cleaner) → send the browser
+            # to the token-bearing URL so the UI can authenticate. Verified
+            # against the API client's hash-matching regex:
+            #   /[#&]t=([A-Za-z0-9_-]+)/
+            self.send_response(302)
+            self.send_header(
+                "Location",
+                "/pc-cleaner/index.html#t=%s" % self.session_token,
+            )
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         index = os.path.join(WEB_ROOT, "pc-cleaner", "index.html")
         with open(index, "rb") as fh:
             data = fh.read()
@@ -475,7 +499,14 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 self._handle_api(path, method)
             elif path in ("/", "/index.html", "/pc-cleaner", "/pc-cleaner/"):
-                self._serve_index()
+                # Tokenless entry points redirect to the token-bearing URL.
+                self._serve_index(do_redirect=True)
+            elif path == "/pc-cleaner/index.html":
+                # Direct file access: redirect unless the token is already in
+                # the fragment (fragments are not sent to the server, so we
+                # just redirect — harmless if one is present, the API client
+                # re-reads the hash each load).
+                self._serve_index(do_redirect=True)
             else:
                 self._serve_static(path)
         except (BrokenPipeError, ConnectionResetError):

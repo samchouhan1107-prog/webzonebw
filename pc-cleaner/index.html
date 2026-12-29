@@ -26,7 +26,7 @@
     <!-- =========================================================
          LOADING SCREEN (0-100%) — shows on first load, fades out when ready
          ========================================================= -->
-    <div class="pcw-loading-overlay" id="pcwLoadingOverlay">
+    <div class="pcw-loading-overlay" id="pcwLoadingOverlay" role="status" aria-live="polite" aria-busy="true">
         <div class="pcw-loader-content" role="status" aria-live="polite">
             <div class="pcw-power-btn" id="pcwPowerBtn" aria-label="Power PC Cleaner">
                 <span aria-hidden="true">⏻</span>
@@ -43,6 +43,7 @@
     <a href="#pcwMain" class="pcw-skip-link">Skip to main content</a>
 
     <div class="pcw-shell">
+        <div id="pcwNotifications" class="pcw-notifications" aria-live="polite" aria-label="PC Cleaner notifications"></div>
 
         <!-- =========================================================
              MOBILE NAV BAR (workspace, small screens only)
@@ -59,7 +60,7 @@
              ========================================================= -->
         <aside class="pcw-sidebar" id="pcwSidebar" aria-label="PC Cleaner navigation">
             <div class="pcw-logo">
-                <a href="/index.html" class="pcw-home-btn" title="Back to WebZoneBW portfolio" aria-label="Back to WebZoneBW portfolio">
+                <a href="/index.html" class="pcw-home-btn" id="pcwHomeBtn" title="Back to WebZoneBW portfolio" aria-label="Back to WebZoneBW portfolio">
                     <span aria-hidden="true">🏠</span> Back to WebZoneBW
                 </a>
                 <div class="pcw-brand">
@@ -74,6 +75,11 @@
             <nav class="pcw-sidebar-nav" aria-label="PC Cleaner Navigation">
                 <ul>
                     <li><a href="#/dashboard" class="pcw-nav-item active" data-page="dashboard" aria-current="page"><span class="pcw-nav-icon" aria-hidden="true">&#128203;</span><span>Dashboard</span></a></li>
+                    <li><a href="#/system-overview" class="pcw-nav-item" data-page="system-overview"><span class="pcw-nav-icon" aria-hidden="true">&#128421;</span><span>System Overview</span></a></li>
+                    <li><a href="#/storage-analyzer" class="pcw-nav-item" data-page="storage-analyzer"><span class="pcw-nav-icon" aria-hidden="true">&#128190;</span><span>Storage Analyzer</span></a></li>
+                    <li><a href="#/temporary-files" class="pcw-nav-item" data-page="temporary-files"><span class="pcw-nav-icon" aria-hidden="true">&#128464;</span><span>Temporary Files</span></a></li>
+                    <li><a href="#/browser-cleanup" class="pcw-nav-item" data-page="browser-cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#127760;</span><span>Browser Cleanup</span></a></li>
+                    <li><a href="#/startup-apps" class="pcw-nav-item" data-page="startup-apps"><span class="pcw-nav-icon" aria-hidden="true">&#128640;</span><span>Startup Applications</span></a></li>
                     <li><a href="#/scan-system" class="pcw-nav-item" data-page="scan-system"><span class="pcw-nav-icon" aria-hidden="true">&#128269;</span><span>Scan System</span></a></li>
                     <li><a href="#/cleanup" class="pcw-nav-item" data-page="cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#128465;</span><span>Cleanup</span></a></li>
                     <li><a href="#/duplicates" class="pcw-nav-item" data-page="duplicates"><span class="pcw-nav-icon" aria-hidden="true">&#128197;</span><span>Duplicates</span></a></li>

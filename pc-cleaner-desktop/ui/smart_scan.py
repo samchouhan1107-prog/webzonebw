@@ -70,7 +70,7 @@ class SmartScanView:
         def worker():
             try:
                 engine = scanmod.ScanEngine(
-                    progress_cb=lambda m: dlg.set_progress_simple(50, m, "")
+                    progress_cb=lambda m: dlg.set_progress_simple(10, m, "")
                 )
                 result = engine.scan_quick()
                 self.frame.after(0, lambda: self._scan_done(result, dlg))

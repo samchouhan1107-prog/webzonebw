@@ -290,14 +290,14 @@
 
         var btnDecline = document.createElement("button");
         btnDecline.className = "wbc-btn wbc-btn-decline";
-        btnDecline.textContent = "Decline All";
-        btnDecline.setAttribute("aria-label", "Decline all non-essential cookies");
+        btnDecline.textContent = "Reject Non-Essential";
+        btnDecline.setAttribute("aria-label", "Reject all non-essential cookies");
         btnDecline.onclick = declineAll;
 
         var btnManage = document.createElement("button");
         btnManage.className = "wbc-btn wbc-btn-manage";
-        btnManage.textContent = "Manage";
-        btnManage.setAttribute("aria-label", "Manage cookie preferences");
+        btnManage.textContent = "Customize Preferences";
+        btnManage.setAttribute("aria-label", "Customize cookie preferences");
         btnManage.onclick = function () {
             showPreferencesPanel(inner, currentCats);
         };

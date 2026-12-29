@@ -594,9 +594,9 @@ function createDeviceRouter(db, app) {
                 return createErrorResponse(res, 400, "INVALID_PAIRING_CODE",
                     "A valid 8-character pairing code is required.");
             }
-            if (!["android", "ios"].includes(platform)) {
+            if (!["android", "ios", "windows"].includes(platform)) {
                 return createErrorResponse(res, 400, "INVALID_PLATFORM",
-                    "platform must be 'android' or 'ios'.");
+                    "platform must be 'android', 'ios' or 'windows'.");
             }
 
             const pairing = db.prepare(
@@ -622,7 +622,11 @@ function createDeviceRouter(db, app) {
             const ALLOWED_CAPS = [
                 "storage-analysis", "scan-saf", "cleanup-saf",
                 "duplicates-saf", "cache-inspect", "media-store",
-                "app-storage-report", "user-approved-delete"
+                "app-storage-report", "user-approved-delete",
+                // Windows agent (desktop) capabilities
+                "scan", "cleanup", "duplicates", "startup-apps",
+                "disk-health", "recycle-bin", "network-diagnostics",
+                "security-status", "update-status"
             ];
             let caps = [];
             if (Array.isArray(capabilities)) {

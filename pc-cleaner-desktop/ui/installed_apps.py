@@ -84,8 +84,8 @@ class InstalledAppsView:
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(50, m, ""))
-                apps = engine._scan_installed_apps()
+                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                apps = engine.scan_installed_apps()
                 self.frame.after(0, lambda: self._done(apps, dlg))
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
@@ -145,7 +145,6 @@ class InstalledAppsView:
         if not app:
             return
         # Launch Windows uninstaller via the UninstallString (never silent)
-        from core import registry as regmod
         uninstall_cmd = ""
         # Try to locate the UninstallString from registry roots
         for hive, subkey in [
@@ -194,8 +193,12 @@ class InstalledAppsView:
         if not dlg.result:
             return
         try:
-            # Launch uninstaller (not silent, not hidden)
-            subprocess.Popen(uninstall_cmd, shell=False)
+            # Launch uninstaller (not silent, not hidden).
+            # UninstallString from registry is a quoted command line; split it
+            # safely for shell=False execution.
+            import shlex
+            cmd_parts = shlex.split(uninstall_cmd, posix=False)
+            subprocess.Popen(cmd_parts, shell=False)
             ResultDialog(self.frame.winfo_toplevel(), "Uninstaller Launched",
                          f"The Windows uninstaller for {name} has been launched. Complete the uninstallation in the wizard.",
                          palette=self.palette)
