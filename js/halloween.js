@@ -1254,14 +1254,15 @@ function initWebZoneERStudio() {
   }
 
   function updateMotionTracking() {
-    if (!analysisCtx || isDemoMode || video.readyState < 2) {
+    const mCtx = UnifiedFaceTracker.analysisCtx;
+    if (!mCtx || isDemoMode || video.readyState < 2) {
       return;
     }
 
     try {
-      analysisCtx.drawImage(video, 0, 0, 48, 36);
+      mCtx.drawImage(video, 0, 0, 48, 36);
 
-      const frame = analysisCtx.getImageData(0, 0, 48, 36).data;
+      const frame = mCtx.getImageData(0, 0, 48, 36).data;
 
       if (prevAnalysisFrame) {
         let total = 0;
@@ -1480,14 +1481,34 @@ function initWebZoneERStudio() {
   }
 
   function handleUploadedFile(file) {
+    if (!file || !file.type || !file.type.startsWith("image/")) {
+      showSwipeToast("⚠️", "Please select a valid image file (PNG, JPG, WebP, GIF)");
+      return;
+    }
+    const maxBytes = 25 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showSwipeToast("⚠️", "Image is larger than 25 MB — please choose a smaller file");
+      return;
+    }
+
     const reader = new FileReader();
+
+    reader.onerror = () => {
+      showSwipeToast("⚠️", "Could not read the selected image file");
+    };
 
     reader.onload = (event) => {
       const img = new Image();
 
+      img.onerror = () => {
+        showSwipeToast("⚠️", "Selected file could not be decoded as an image");
+      };
+
       img.onload = () => {
         uploadedImage = img;
+        studioMode = "upload";
         renderUploadedImage();
+        showSwipeToast("🖼️", "Photo loaded — pick a lens or adjust Strength");
       };
 
       img.src = event.target.result;
@@ -1504,6 +1525,10 @@ function initWebZoneERStudio() {
     }
     canvas.style.display = "block";
     setCameraStageState("preview");
+
+    if (capturePhotoText) {
+      capturePhotoText.textContent = "Capture Photo";
+    }
 
     // Fit image nicely into canvas
     const maxW = 900;
@@ -2941,11 +2966,39 @@ function initWebZoneERStudio() {
     const tB = document.getElementById("erToggleBackground");
     const sR = document.getElementById("erStrengthRange");
     const sL = document.getElementById("erStrengthValue");
+    const eliteAuto = document.getElementById("eliteAutoEnhance");
+    const eliteRange = document.getElementById("eliteStrengthRange");
+    const eliteVal = document.getElementById("eliteStrengthValue");
+    const pct = Math.round(studioState.strength * 100);
     if (tE) tE.checked = studioState.effectEnabled;
     if (tA) tA.checked = studioState.animationEnabled;
     if (tB) tB.checked = studioState.backgroundEnabled;
-    if (sR) sR.value = Math.round(studioState.strength * 100);
-    if (sL) sL.textContent = Math.round(studioState.strength * 100) + "%";
+    if (sR) sR.value = pct;
+    if (sL) sL.textContent = pct + "%";
+    if (eliteAuto) eliteAuto.checked = isAutoHdEnabled;
+    if (eliteRange) eliteRange.value = pct;
+    if (eliteVal) eliteVal.textContent = pct + "%";
+  }
+
+  function erResetAllStudioFilters() {
+    studioState = {
+      ...studioState,
+      effectEnabled: true,
+      animationEnabled: true,
+      backgroundEnabled: true,
+      strength: 0.75,
+      selectedFilter: "cartoon"
+    };
+    isAutoHdEnabled = true;
+    isStudioLightEnabled = true;
+    erStoreCameraPreferences();
+    [autoHdBtn, autoHdBtnFloating].forEach((btn) => {
+      if (btn) btn.classList.toggle("active", isAutoHdEnabled);
+    });
+    teardownStudioEnvironment();
+    selectFilter("cartoon");
+    erSyncStudioControlsUI();
+    showSwipeToast("↺", "Studio Reset");
   }
 
   function erBindStudioControls() {
@@ -2954,6 +3007,10 @@ function initWebZoneERStudio() {
     const tB = document.getElementById("erToggleBackground");
     const sR = document.getElementById("erStrengthRange");
     const rB = document.getElementById("erResetStudioBtn");
+    const eliteAuto = document.getElementById("eliteAutoEnhance");
+    const eliteRange = document.getElementById("eliteStrengthRange");
+    const eliteReset = document.getElementById("eliteResetBtn");
+    const copyLinkBtn = document.getElementById("copyLensLinkBtn");
 
     if (tE && tE.dataset.erBound !== "1") {
       tE.dataset.erBound = "1";
@@ -2989,22 +3046,62 @@ function initWebZoneERStudio() {
     }
     if (rB && rB.dataset.erBound !== "1") {
       rB.dataset.erBound = "1";
-      rB.addEventListener("click", () => {
-        studioState = {
-          ...studioState,
-          effectEnabled: true,
-          animationEnabled: true,
-          backgroundEnabled: true,
-          strength: 1.0,
-          selectedFilter: "cartoon"
-        };
-        erSaveStudioState();
-        teardownStudioEnvironment();
-        selectFilter("cartoon");
-        erSyncStudioControlsUI();
-        showSwipeToast("♻️", "Studio Reset");
+      rB.addEventListener("click", erResetAllStudioFilters);
+    }
+
+    // Active ER Studio toolbar controls (er/index.html)
+    if (eliteAuto && eliteAuto.dataset.erBound !== "1") {
+      eliteAuto.dataset.erBound = "1";
+      eliteAuto.addEventListener("change", () => {
+        isAutoHdEnabled = eliteAuto.checked;
+        [autoHdBtn, autoHdBtnFloating].forEach((btn) => {
+          if (btn) btn.classList.toggle("active", isAutoHdEnabled);
+        });
+        erStoreCameraPreferences();
+        showSwipeToast("✨", isAutoHdEnabled ? "Auto Enhance ON" : "Auto Enhance OFF");
       });
     }
+    if (eliteRange && eliteRange.dataset.erBound !== "1") {
+      eliteRange.dataset.erBound = "1";
+      eliteRange.addEventListener("input", () => {
+        erSetStrength(eliteRange.value / 100);
+        erSyncStudioControlsUI();
+      });
+    }
+    if (eliteReset && eliteReset.dataset.erBound !== "1") {
+      eliteReset.dataset.erBound = "1";
+      eliteReset.addEventListener("click", erResetAllStudioFilters);
+    }
+    if (copyLinkBtn && copyLinkBtn.dataset.erBound !== "1") {
+      copyLinkBtn.dataset.erBound = "1";
+      copyLinkBtn.addEventListener("click", () => {
+        const shareUrl = new URL(window.location.origin + window.location.pathname);
+        shareUrl.searchParams.set("filter", currentFilter || "cartoon");
+        const text = shareUrl.toString();
+        const done = () => {
+          const orig = copyLinkBtn.innerHTML;
+          copyLinkBtn.innerHTML = "✅";
+          showSwipeToast("🔗", "Lens link copied");
+          setTimeout(() => { copyLinkBtn.innerHTML = orig; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => {
+            showSwipeToast("🔗", text);
+          });
+        } else {
+          showSwipeToast("🔗", "Copy URL from address bar");
+        }
+      });
+    }
+
+    // Apply ?filter= URL parameter once if valid
+    try {
+      const urlFilter = new URLSearchParams(window.location.search).get("filter");
+      if (urlFilter && !window.__erUrlFilterApplied && allFilterConfigs.some((f) => f.id === urlFilter)) {
+        window.__erUrlFilterApplied = true;
+        selectFilter(urlFilter);
+      }
+    } catch (e) {}
 
     erSyncStudioControlsUI();
   }
@@ -4978,11 +5075,10 @@ function initWebZoneERStudio() {
 
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) {
-        handleUploadedFile(e.target.files[0]);
-
-        studioMode = "upload";
-
+        const selectedFile = e.target.files[0];
         stopCameraFeed();
+        handleUploadedFile(selectedFile);
+        e.target.value = "";
       }
     });
   }
@@ -5240,6 +5336,10 @@ function initWebZoneERStudio() {
 
     if (permAlertIconWrap) {
       permAlertIconWrap.classList.toggle("error", !!err);
+    }
+
+    if (permRetryBtn) {
+      permRetryBtn.style.display = err ? "inline-flex" : "none";
     }
 
     // ======================================================
@@ -5804,6 +5904,11 @@ function initWebZoneERStudio() {
   }
 
   window.addEventListener("beforeunload", releaseCameraOnUnload, { passive: true });
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) {
+      stopCameraFeed();
+    }
+  }, { passive: true });
 
   // ==========================================================
   // START BUTTON
@@ -6025,6 +6130,19 @@ function initWebZoneERStudio() {
         }
       };
 
+      mediaRecorder.onerror = (event) => {
+        console.warn("[WEBZONE ER] MediaRecorder error:", event && event.error ? event.error : event);
+        isRecording = false;
+        if (recordVideoBtn) recordVideoBtn.classList.remove("recording");
+        if (recordVideoIcon) recordVideoIcon.textContent = "⏺";
+        if (recordVideoText) recordVideoText.textContent = "Record Video";
+        if (recordingStream) {
+          recordingStream.getTracks().forEach((t) => t.stop());
+          recordingStream = null;
+        }
+        showSwipeToast("⚠️", "Recording failed — please try again");
+      };
+
       mediaRecorder.onstop = () => {
         isRecording = false;
 
@@ -6212,14 +6330,18 @@ function initWebZoneERStudio() {
     }
 
     try {
-      const state = await navigator.mediaDevices.permissions.query({ name: "camera" });
-      if (state.state === "denied") {
-        updateCameraVerify("denied", "Camera permission blocked");
-      } else if (state.state === "granted") {
-        updateCameraVerify("ok", "Camera ready — tap Start Camera");
-      } else {
-        updateCameraVerify("unsupported", "Camera permission not yet granted");
+      if (navigator.permissions && typeof navigator.permissions.query === "function") {
+        const state = await navigator.permissions.query({ name: "camera" });
+        if (state.state === "denied") {
+          updateCameraVerify("denied", "Camera permission blocked");
+        } else if (state.state === "granted") {
+          updateCameraVerify("ok", "Camera ready — tap Start Camera");
+        } else {
+          updateCameraVerify("unsupported", "Camera permission not yet granted");
+        }
+        return;
       }
+      throw new Error("Permissions API unavailable");
     } catch (e) {
       // Permissions API not supported — try enumerateDevices as a soft check
       try {
@@ -6315,16 +6437,7 @@ function initWebZoneERStudio() {
     });
   }
 
-  // Wire capturePhotoBtn to also trigger snapshot if not starting camera
-  const capBtn = document.getElementById("capturePhotoBtn");
-  if (capBtn) {
-    capBtn.addEventListener("click", (e) => {
-      if (mediaStream || isDemoMode || studioMode === "upload") {
-        e.preventDefault();
-        if (shutterBtn) shutterBtn.click();
-      }
-    });
-  }
+  // Note: #capturePhotoBtn is already wired via snapBtn above; avoid double-capture listener.
 
   // ==========================================================
   // AUDIO
@@ -6791,7 +6904,7 @@ function initWebZoneERStudio() {
     ctx.restore();
   }
 
-  function drawWalkingDead(ctx, w, h, look) {
+  function drawWalkingDead(ctx, w, h, time) {
     ctx.save();
 
     const cx = faceBox.x * w;
@@ -9575,68 +9688,8 @@ function initWebZoneERStudio() {
     updatePromoAccessUI();
   }
 
-  // ==========================================================
-  // LENS FILTER CAROUSEL EVENT LISTENERS
-  // ==========================================================
-
-  const snapLensBubbles = document.querySelectorAll(".er-lens-bubble");
-
-  // Lens bubble click handlers
-  snapLensBubbles.forEach(bubble => {
-    bubble.addEventListener('click', function() {
-      const filter = this.dataset.filter;
-      if (filter) {
-        currentFilter = filter;
-        updateLensUI();
-        showCanvasToast(getFilterDisplayName(filter), `${filter} filter activated`);
-        
-        // Start render loop if not already running
-        if (!erPerf.running) {
-          startRenderLoop();
-        }
-      }
-    });
-  });
-
-  // Lens carousel navigation
-  const lensArrowLeft = document.getElementById("lensArrowLeft");
-  const lensArrowRight = document.getElementById("lensArrowRight");
-  
-  if (lensArrowLeft) {
-    lensArrowLeft.addEventListener('click', function() {
-      scrollLensCarousel(-1);
-    });
-  }
-  
-  if (lensArrowRight) {
-    lensArrowRight.addEventListener('click', function() {
-      scrollLensCarousel(1);
-    });
-  }
-
-  // Scroll lens carousel
-  function scrollLensCarousel(direction) {
-    const track = document.getElementById("snapLensTrack");
-    if (!track) return;
-    
-    const scrollAmount = 200; // pixels to scroll
-    track.scrollBy({
-      left: direction * scrollAmount,
-      behavior: 'smooth'
-    });
-  }
-
-  // Update lens UI to show active filter
-  function updateLensUI() {
-    snapLensBubbles.forEach(bubble => {
-      const filter = bubble.dataset.filter;
-      if (filter === currentFilter) {
-        bubble.classList.add('active');
-      } else {
-        bubble.classList.remove('active');
-      }
-    });
-  }
+  // Stale top-level duplicate lens handlers removed to prevent ReferenceError
+  // (currentFilter/erPerf/startRenderLoop are scoped inside initWebZoneERStudio).
 
   // Get display name for filter
   function getFilterDisplayName(filter) {
@@ -9699,8 +9752,7 @@ function initWebZoneERStudio() {
     }
   }
 
-  // Initialize lens UI
-  updateLensUI();
+  // Initialize lens UI skipped — handled inside initWebZoneERStudio().
 
   // ==========================================================
   // SMART CATEGORY FILTERING
@@ -9766,8 +9818,7 @@ function initWebZoneERStudio() {
     inventoryBadge.textContent = status.badge;
   }
 
-  // Initialize with smart category
-  updateSmartStatus('smart');
+  // Smart status initialized inside initWebZoneERStudio().
 
   // ==========================================================
   // MISSING FILTER FUNCTIONS

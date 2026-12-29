@@ -1,0 +1,32 @@
+<!-- =========================================================
+     PC CLEANER WORKSPACE — LARGE FILES PAGE (Phase B)
+     ========================================================= -->
+<div class="pcw-card" id="pcwLargeFilesRoot">
+    <div class="pcw-card-header">
+        <span class="pcw-card-icon">&#128190;</span>
+        <div>
+            <h3 class="pcw-card-title">Large Files Finder</h3>
+            <p class="pcw-card-subtitle">Find big files taking up disk space — read-only</p>
+        </div>
+    </div>
+    <div class="pcw-btn-group" style="margin-top:12px; flex-wrap:wrap;">
+        <label
+            style="font-size:0.85rem; color:var(--pcw-text-muted, #71717A); display:flex; gap:8px; align-items:center;">
+            Minimum size
+            <select id="pcwLargeMinMb" class="pcw-btn pcw-btn-outline pcw-btn-sm" style="padding:6px 10px;">
+                <option value="10">10 MB</option>
+                <option value="50">50 MB</option>
+                <option value="100" selected>100 MB</option>
+                <option value="500">500 MB</option>
+                <option value="1024">1 GB</option>
+            </select>
+        </label>
+        <button class="pcw-btn pcw-btn-primary pcw-btn-sm" id="pcwLargeFindBtn">Find Large Files</button>
+    </div>
+    <div id="pcwLargeResultBox" style="margin-top:16px;">
+        <div class="pcw-mode-notice pcw-mode-notice-info">
+            This scan is read-only. Files are never deleted automatically —
+            you choose what happens with each one.
+        </div>
+    </div>
+</div>

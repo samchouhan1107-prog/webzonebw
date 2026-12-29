@@ -12,8 +12,8 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v16`;
-const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v16`;
+const CACHE_NAME = `${CACHE_PREFIX}v17`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v17`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
 const APP_SHELL = [
@@ -33,8 +33,7 @@ const APP_SHELL = [
   "/js/cookie-consent.js?v=2.4.0",
   "/js/er-license-premium.js?v=3.2.0",
   "/js/er-gallery.js?v=1.2.0",
-  "/js/halloween.js?v=3.0.0",
-  "/js/er-studio-engine.js?v=3.6.2",
+  "/js/halloween.js?v=3.0.1",
   "/js/er-studio-accessibility.js?v=3.1.0",
   "/js/er-studio.js?v=3.0.0",
   "/lens-standard/lens-catalog.js?v=1.0.0",

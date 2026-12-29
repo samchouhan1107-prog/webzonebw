@@ -53,10 +53,21 @@ pcwApi.fetch = async function (path, options = {}, timeoutMs = 8000) {
         clearTimeout(timer);
         let data = {};
         try { data = await res.json(); } catch (e) {}
+        // 404 means the PC Cleaner API is not available on this host
+        // (hosted site without local agent). Return gracefully instead
+        // of throwing so the UI can show a disconnected state.
+        if (res.status === 404) {
+            return { success: false, error: "PC Cleaner API not available on this host" };
+        }
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         return data;
     } catch (err) {
         clearTimeout(timer);
+        // Network errors (connection refused, timeout) — return gracefully
+        // so the UI shows disconnected state instead of infinite retry spam.
+        if (err instanceof TypeError && err.message.includes("Failed to fetch")) {
+            return { success: false, error: "Connection refused — PC Cleaner agent not running" };
+        }
         throw err;
     }
 };
@@ -65,7 +76,7 @@ pcwApi.fetch = async function (path, options = {}, timeoutMs = 8000) {
 pcwApi.status = async function () {
     const data = await this.fetch("/status");
     this.csrfToken = data.csrfToken || null;
-    this.connected = data.agentConnected === true;
+    this.connected = data.success === true && data.agentConnected === true;
     return data;
 };
 
@@ -128,6 +139,41 @@ pcwApi.browserCleanup = async function () {
 };
 pcwApi.startupApps = async function () {
     return this.fetch("/startup-apps");
+};
+
+// Phase B endpoints
+pcwApi.largeFiles = async function (body) {
+    return this.fetch("/large-files", { method: "POST", body: body || {} }, 30000);
+};
+pcwApi.downloads = async function () {
+    return this.fetch("/downloads", {}, 15000);
+};
+pcwApi.downloadsClean = async function (body) {
+    return this.fetch("/downloads-clean", { method: "POST", body });
+};
+pcwApi.deepCleanScan = async function () {
+    return this.fetch("/deep-clean-scan", {}, 20000);
+};
+pcwApi.deepClean = async function (body) {
+    return this.fetch("/deep-clean", { method: "POST", body });
+};
+pcwApi.startupToggle = async function (body) {
+    return this.fetch("/startup-toggle", { method: "POST", body });
+};
+pcwApi.registryScan = async function () {
+    return this.fetch("/registry-scan");
+};
+pcwApi.registryFix = async function (body) {
+    return this.fetch("/registry-fix", { method: "POST", body });
+};
+pcwApi.registryBackups = async function () {
+    return this.fetch("/registry-backups");
+};
+pcwApi.registryRestore = async function (body) {
+    return this.fetch("/registry-restore", { method: "POST", body });
+};
+pcwApi.ramOptimize = async function () {
+    return this.fetch("/ram-optimize", { method: "POST", body: {} });
 };
 
 // Expose

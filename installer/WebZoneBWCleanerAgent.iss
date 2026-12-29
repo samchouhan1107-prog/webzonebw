@@ -19,7 +19,7 @@
 #define InstallSubDir "WebZoneBW\CleanerAgent"
 
 [Setup]
-AppId={{7C3A1F20-8B4E-4D2A-9F1C-6E3D5B7A9C2E}
+AppId={{7C3A1F20-8B4E-4D2A-9F1C-6E3D5B7A9C2E}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -55,10 +55,6 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autostart}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: startup
 Name: "{desktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
-
-[Run]
-; First run: show a readme/info, do NOT start the agent silently
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Remove the identity/token directory on uninstall? No — preserve user data.

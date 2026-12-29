@@ -872,8 +872,9 @@
     <script defer src="../js/er-license-premium.js?v=3.2.0"></script>
     <script defer src="../js/er-gallery.js?v=1.2.0"></script>
     <!-- STANDARD LENS RUNTIME — halloween.js owns camera/renderer + allFilterConfigs (must load before lens catalog) -->
-    <script defer src="../js/halloween.js?v=3.0.0"></script>
-    <script defer src="../js/er-studio-engine.js?v=3.6.2"></script>
+    <script defer src="../js/halloween.js?v=3.0.1"></script>
+    <!-- Note: er-studio-engine.js is intentionally not loaded alongside halloween.js
+         to prevent top-level const redeclaration (SyntaxError) and duplicate listeners. -->
     
     <!-- Accessibility and performance enhancements -->
     <script defer src="../js/er-studio-accessibility.js?v=3.1.0"></script>

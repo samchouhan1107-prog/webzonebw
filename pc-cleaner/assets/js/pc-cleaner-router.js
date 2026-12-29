@@ -7,7 +7,7 @@
 "use strict";
 
 const PCW_BASE = "/pc-cleaner";
-const PCW_PAGES = ["dashboard", "system-overview", "storage-analyzer", "temporary-files", "browser-cleanup", "scan-system", "cleanup", "duplicates", "startup-apps", "history", "settings"];
+const PCW_PAGES = ["dashboard", "system-overview", "storage-analyzer", "temporary-files", "browser-cleanup", "scan-system", "cleanup", "duplicates", "startup-apps", "large-files", "downloads-cleaner", "deep-clean", "registry-fixer", "history", "settings"];
 
 const pcwRouter = {
     current: "dashboard",
@@ -84,15 +84,21 @@ pcwRouter.init = function (opts = {}) {
         });
         this.backdrop.addEventListener("click", () => this.closeSidebar());
     }
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && this.sidebar && this.sidebar.classList.contains("pcw-open")) {
+            this.closeSidebar();
+        }
+    });
 
     // Handle hash changes + initial load
     window.addEventListener("hashchange", () => this.handleRoute());
-    this.handleRoute();
+    this.go(this.resolveRoute(), { silent: true });
 };
 
 pcwRouter.handleRoute = function () {
     const page = this.resolveRoute();
-    if (page === this.current && this.root.innerHTML.trim()) return;
+    const hasRenderedContent = this.root && this.root.children.length > 0;
+    if (page === this.current && hasRenderedContent) return;
     this.go(page, { silent: true });
 };
 
@@ -124,7 +130,11 @@ pcwRouter.go = function (page, opts = {}) {
         cleanup: ["Cleanup", "Review and remove cleanable files"],
         duplicates: ["Duplicates", "Find and remove duplicate files"],
         "startup-apps": ["Startup Applications", "Programs that run at sign-in"],
-        history: ["History", "Previous scan and cleanup operations"],
+        "large-files": ["Large Files", "Find large files taking up disk space (read-only)"],
+        "downloads-cleaner": ["Downloads Cleaner", "Review and clean files in Downloads"],
+        "deep-clean": ["Deep Clean", "Allowlisted Windows error reports, dumps, and caches"],
+        "registry-fixer": ["Registry Fixer", "Verified HKCU startup registry issues with backup"],
+        history: ["Cleanup History", "Previous scan and cleanup operations"],
         settings: ["Settings", "Agent and workspace configuration"],
     };
     const [title, subtitle] = labels[page] || labels.dashboard;
@@ -183,11 +193,13 @@ pcwRouter.toggleSidebar = function () {
 pcwRouter.openSidebar = function () {
     if (this.sidebar) this.sidebar.classList.add("pcw-open");
     if (this.backdrop) this.backdrop.classList.add("pcw-active");
+    if (this.toggleBtn) this.toggleBtn.setAttribute("aria-expanded", "true");
     document.body.style.overflow = "hidden";
 };
 pcwRouter.closeSidebar = function () {
     if (this.sidebar) this.sidebar.classList.remove("pcw-open");
     if (this.backdrop) this.backdrop.classList.remove("pcw-active");
+    if (this.toggleBtn) this.toggleBtn.setAttribute("aria-expanded", "false");
     document.body.style.overflow = "";
 };
 

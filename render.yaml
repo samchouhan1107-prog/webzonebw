@@ -11,19 +11,24 @@ services:
         value: 3000
       - key: HOST
         value: 0.0.0.0
+      # Admin credentials — set these via the Render environment dashboard,
+      # NOT in this file. Do not commit real values here.
       - key: ADMIN_EMAIL
-        value: admin@webzonebw.in
+        sync: false
       - key: ADMIN_PASSWORD
-        value: Webzonebw!2026
+        sync: false
       - key: ADMIN_KEY
-        value: QU-6mipeXL2-PRpMcQlpAwM-N1eeVrM9_Xzam4J0PBo
+        sync: false
       - key: ALLOWED_ORIGINS
         value: https://webzonebw.in
       - key: ADMIN_API_BASE
         value: https://webzonebw.onrender.com
       - key: HTTPS_PASSPHRASE
-        value: webzonebw
+        sync: false
       - key: PAYPAL_MODE
         value: LIVE
       - key: ORDER_EMAIL
         value: sam.chouhan32@gmail.com
+      # PC Cleaner — public base URL for QR pairing payloads
+      - key: PC_CLEANER_PUBLIC_BASE_URL
+        value: https://webzonebw.in

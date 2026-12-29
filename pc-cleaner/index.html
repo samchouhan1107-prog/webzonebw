@@ -15,8 +15,8 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/png" href="/assets/favicon/favicon.png">
     <link rel="apple-touch-icon" href="/assets/logo.png">
-    <link rel="stylesheet" href="/pc-cleaner/assets/css/pc-cleaner.css?v=1.0.0">
-    <link rel="stylesheet" href="/pc-cleaner/assets/css/pc-cleaner-responsive.css?v=1.0.0">
+    <link rel="stylesheet" href="/pc-cleaner/assets/css/pc-cleaner.css?v=1.1.0">
+    <link rel="stylesheet" href="/pc-cleaner/assets/css/pc-cleaner-responsive.css?v=1.1.0">
     <!-- Shared WEBZONEBW snow engine (global falling snow) -->
     <link rel="stylesheet" href="/css/snow.css?v=1.0.0">
     <script defer src="/js/snow.js?v=1.0.0"></script>
@@ -60,9 +60,6 @@
              ========================================================= -->
         <aside class="pcw-sidebar" id="pcwSidebar" aria-label="PC Cleaner navigation">
             <div class="pcw-logo">
-                <a href="/index.html" class="pcw-home-btn" id="pcwHomeBtn" title="Back to WebZoneBW portfolio" aria-label="Back to WebZoneBW portfolio">
-                    <span aria-hidden="true">🏠</span> Back to WebZoneBW
-                </a>
                 <div class="pcw-brand">
                     <img src="/assets/logo.png" alt="WEBZONEBW PC Cleaner icon" class="pcw-brand-img" loading="lazy" decoding="async">
                     <div class="pcw-brand-text">
@@ -70,21 +67,42 @@
                         <span class="pcw-brand-sub">SYSTEM • STORAGE</span>
                     </div>
                 </div>
+                <a href="/index.html" class="pcw-home-btn" id="pcwHomeBtn" title="Back to WebZoneBW portfolio" aria-label="Back to WebZoneBW portfolio">
+                    <span aria-hidden="true">←</span>
+                    <span>Back to WebZoneBW</span>
+                </a>
             </div>
 
             <nav class="pcw-sidebar-nav" aria-label="PC Cleaner Navigation">
+                <div class="pcw-nav-section-label">Overview</div>
                 <ul>
                     <li><a href="#/dashboard" class="pcw-nav-item active" data-page="dashboard" aria-current="page"><span class="pcw-nav-icon" aria-hidden="true">&#128203;</span><span>Dashboard</span></a></li>
                     <li><a href="#/system-overview" class="pcw-nav-item" data-page="system-overview"><span class="pcw-nav-icon" aria-hidden="true">&#128421;</span><span>System Overview</span></a></li>
                     <li><a href="#/storage-analyzer" class="pcw-nav-item" data-page="storage-analyzer"><span class="pcw-nav-icon" aria-hidden="true">&#128190;</span><span>Storage Analyzer</span></a></li>
+                    <li><a href="#/scan-system" class="pcw-nav-item" data-page="scan-system"><span class="pcw-nav-icon" aria-hidden="true">&#128269;</span><span>Scan System</span></a></li>
+                </ul>
+
+                <div class="pcw-nav-section-label">Cleanup &amp; Storage</div>
+                <ul>
+                    <li><a href="#/cleanup" class="pcw-nav-item" data-page="cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#128465;</span><span>Cleanup Hub</span></a></li>
                     <li><a href="#/temporary-files" class="pcw-nav-item" data-page="temporary-files"><span class="pcw-nav-icon" aria-hidden="true">&#128464;</span><span>Temporary Files</span></a></li>
                     <li><a href="#/browser-cleanup" class="pcw-nav-item" data-page="browser-cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#127760;</span><span>Browser Cleanup</span></a></li>
-                    <li><a href="#/startup-apps" class="pcw-nav-item" data-page="startup-apps"><span class="pcw-nav-icon" aria-hidden="true">&#128640;</span><span>Startup Applications</span></a></li>
-                    <li><a href="#/scan-system" class="pcw-nav-item" data-page="scan-system"><span class="pcw-nav-icon" aria-hidden="true">&#128269;</span><span>Scan System</span></a></li>
-                    <li><a href="#/cleanup" class="pcw-nav-item" data-page="cleanup"><span class="pcw-nav-icon" aria-hidden="true">&#128465;</span><span>Cleanup</span></a></li>
+                    <li><a href="#/downloads-cleaner" class="pcw-nav-item" data-page="downloads-cleaner"><span class="pcw-nav-icon" aria-hidden="true">&#128229;</span><span>Downloads Cleaner</span></a></li>
+                    <li><a href="#/large-files" class="pcw-nav-item" data-page="large-files"><span class="pcw-nav-icon" aria-hidden="true">&#128193;</span><span>Large Files</span></a></li>
                     <li><a href="#/duplicates" class="pcw-nav-item" data-page="duplicates"><span class="pcw-nav-icon" aria-hidden="true">&#128197;</span><span>Duplicates</span></a></li>
-                    <li><a href="#/history" class="pcw-nav-item" data-page="history"><span class="pcw-nav-icon" aria-hidden="true">&#128198;</span><span>History</span></a></li>
-                    <li><a href="#/settings" class="pcw-nav-item" data-page="settings"><span class="pcw-nav-icon" aria-hidden="true">&#128273;</span><span>Settings</span></a></li>
+                    <li><a href="#/deep-clean" class="pcw-nav-item" data-page="deep-clean"><span class="pcw-nav-icon" aria-hidden="true">&#129516;</span><span>Deep Clean</span></a></li>
+                </ul>
+
+                <div class="pcw-nav-section-label">System Tools</div>
+                <ul>
+                    <li><a href="#/startup-apps" class="pcw-nav-item" data-page="startup-apps"><span class="pcw-nav-icon" aria-hidden="true">&#128640;</span><span>Startup Applications</span></a></li>
+                    <li><a href="#/registry-fixer" class="pcw-nav-item" data-page="registry-fixer"><span class="pcw-nav-icon" aria-hidden="true">&#128736;</span><span>Registry Fixer</span></a></li>
+                </ul>
+
+                <div class="pcw-nav-section-label">Logs &amp; Preferences</div>
+                <ul>
+                    <li><a href="#/history" class="pcw-nav-item" data-page="history"><span class="pcw-nav-icon" aria-hidden="true">&#128198;</span><span>Cleanup History</span></a></li>
+                    <li><a href="#/settings" class="pcw-nav-item" data-page="settings"><span class="pcw-nav-icon" aria-hidden="true">&#9881;</span><span>Settings</span></a></li>
                 </ul>
             </nav>
         </aside>
@@ -103,11 +121,19 @@
                     <h1 class="pcw-page-title" id="pcwPageTitle">Dashboard</h1>
                     <p class="pcw-page-subtitle" id="pcwPageSubtitle">System status and quick actions</p>
                 </div>
+                <div class="pcw-header-right">
+                    <span class="pcw-status-pill" id="pcwHeaderStatusPill" role="status" aria-live="polite">
+                        <span class="pcw-status-dot" aria-hidden="true"></span>
+                        <span id="pcwHeaderStatusText">Checking agent…</span>
+                    </span>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm pcw-theme-btn" id="pcwHeaderThemeBtn" title="Toggle Dark/Light Theme" aria-label="Toggle dark or light theme">
+                        <span id="pcwHeaderThemeIcon" aria-hidden="true">🌙</span>
+                        <span id="pcwHeaderThemeLabel">Dark</span>
+                    </button>
+                </div>
             </header>
 
-            <div id="pcwContent">
-                <!-- Page content injected by router -->
-            </div>
+            <div id="pcwContent"></div>
         </main>
 
     </div>
@@ -115,9 +141,9 @@
     <!-- =========================================================
          PC CLEANER WORKSPACE SCRIPTS (isolated from portfolio)
          ========================================================= -->
-    <script defer src="/pc-cleaner/assets/js/pc-cleaner-router.js?v=1.0.0"></script>
+    <script defer src="/pc-cleaner/assets/js/pc-cleaner-router.js?v=1.1.0"></script>
     <script defer src="/pc-cleaner/assets/js/pc-cleaner-api.js?v=1.0.0"></script>
-    <script defer src="/pc-cleaner/assets/js/pc-cleaner.js?v=1.0.0"></script>
+    <script defer src="/pc-cleaner/assets/js/pc-cleaner.js?v=1.1.0"></script>
 
     <!-- Initialize router once scripts load -->
     <script>

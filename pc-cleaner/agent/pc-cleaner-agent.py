@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 WEBZONEBW PC Cleaner — Windows Companion Agent (Phase 2)
 =======================================================================
 Agent-initiated HTTPS polling client for WEBZONEBW.
@@ -396,59 +396,95 @@ PERSONAL_FOLDERS = [
 ]
 
 # ---------------------------------------------------------------------------
+# DPAPI protection for sensitive identity data (Windows only)
+# ---------------------------------------------------------------------------
+def _dpapi_encrypt(data: bytes) -> bytes:
+    """Encrypt bytes using Windows DPAPI (CryptProtectData, current user)."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+        crypt32 = ctypes.windll.crypt32
+        input_blob = _DATA_BLOB()
+        output_blob = _DATA_BLOB()
+        input_data = ctypes.create_string_buffer(data, len(data))
+        input_blob.cbData = len(data)
+        input_blob.pbData = ctypes.cast(input_data, ctypes.POINTER(ctypes.c_byte))
+
+        if crypt32.CryptProtectData(
+            ctypes.byref(input_blob),
+            ctypes.c_wchar_p("WebZoneBW PC Cleaner Identity"),
+            None, None, None, 0, ctypes.byref(output_blob)
+        ):
+            result = ctypes.string_at(output_blob.pbData, output_blob.cbData)
+            crypt32.LocalFree(output_blob.pbData)
+            return result
+    except Exception:
+        pass
+    return data  # fallback: return unencrypted
+
+
+def _dpapi_decrypt(data: bytes) -> bytes:
+    """Decrypt bytes using Windows DPAPI (CryptUnprotectData, current user)."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+        crypt32 = ctypes.windll.crypt32
+        input_blob = _DATA_BLOB()
+        output_blob = _DATA_BLOB()
+        input_data = ctypes.create_string_buffer(data, len(data))
+        input_blob.cbData = len(data)
+        input_blob.pbData = ctypes.cast(input_data, ctypes.POINTER(ctypes.c_byte))
+
+        if crypt32.CryptUnprotectData(
+            ctypes.byref(input_blob),
+            None, None, None, None, 0, ctypes.byref(output_blob)
+        ):
+            result = ctypes.string_at(output_blob.pbData, output_blob.cbData)
+            crypt32.LocalFree(output_blob.pbData)
+            return result
+    except Exception:
+        pass
+    return data  # fallback: return as-is
+
+# ---------------------------------------------------------------------------
 # Identity / token storage
 # ---------------------------------------------------------------------------
 def _identity_dir():
     return os.path.dirname(AGENT_ID_FILE)
 
 def _secure_write_identity(data):
-    """Write identity file with user-only permissions where possible."""
+    """Write identity file with user-only permissions where possible.
+    Sensitive fields (deviceToken) are DPAPI-encrypted on Windows."""
     d = _identity_dir()
     if d and not os.path.isdir(d):
         os.makedirs(d, exist_ok=True)
+
+    # Encrypt sensitive token before writing
+    write_data = dict(data)
+    token = write_data.get("deviceToken")
+    if token:
+        encrypted = _dpapi_encrypt(token.encode("utf-8"))
+        write_data["deviceToken"] = base64.b64encode(encrypted).decode("ascii")
+        write_data["tokenEncrypted"] = True
+
+    with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
+        json.dump(write_data, f, indent=2)
     # On Windows, set file ACL to current user only (best effort)
     try:
-        import win32security, win32con  # pywin32 if available
-        _harden_identity_file(d)
-    except Exception:
-        pass
-    with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-def _harden_identity_file(d):
-    """Restrict identity file ACL to the current user (best effort on Windows)."""
-    try:
-        import win32security
-        import win32con
-        # Disable inheritance and grant only current user full control
-        sid = win32security.GetTokenSid(
-            win32security.OpenProcessToken(
-                win32security.GetCurrentProcess(),
-                win32con.TOKEN_QUERY
-            ),
-            win32security.TokenPrimary
-        )
-        desc = win32security.SetSecurityInfo(
-            None, 0, 0, [], [], [],
-            [(win32security.DACL_SECURITY_INFORMATION, sid, win32security.ACCESS_ALLOWED)]
-        )
+        _harden_identity_file_best_effort()
     except Exception:
         pass
 
-def _harden_identity_file_best_effort(d):
-    """Best-effort ACL hardening without pywin32 (ACL not enforced on all FS)."""
-    try:
-        import win32security
-        import win32con
-        current_user = os.environ.get("USERNAME")
-        # Use icacls via subprocess as a portable fallback
-        subprocess.run(
-            ["icacls", AGENT_ID_FILE, "/inheritance:r", "/grant:r",
-             f"{os.environ.get('USERNAME', '*')}:(R,W)", "/C"],
-            check=False, capture_output=True, timeout=5
-        )
-    except Exception:
-        pass
 
 def load_identity():
     """Load device identity from disk. Returns dict or None."""
@@ -457,11 +493,27 @@ def load_identity():
     try:
         with open(AGENT_ID_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict) and data.get("deviceId") and data.get("deviceToken"):
-            return data
+        if not isinstance(data, dict):
+            return None
+        if not data.get("deviceId"):
+            return None
+        token = data.get("deviceToken")
+        if not token:
+            return None
+        # Decrypt token if it was DPAPI-encrypted
+        if data.get("tokenEncrypted"):
+            try:
+                raw = base64.b64decode(token.encode("ascii"))
+                decrypted = _dpapi_decrypt(raw)
+                data["deviceToken"] = decrypted.decode("utf-8")
+            except Exception:
+                # Cannot decrypt — treat as invalid
+                return None
+        data["tokenEncrypted"] = None
+        return data
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
-    except (OSError, json.JSONDecodeError):
-        return None
+
 
 def save_identity(device_id, device_token, token_expires_at, poll_interval_ms):
     """Persist device identity securely."""
@@ -971,12 +1023,11 @@ def disk_usage(path):
 def get_ram_info():
     """Return (total_bytes, used_bytes) via native GlobalMemoryStatusEx.
 
-    NOTE: used_bytes = total_phys - available_phys. This is the ACTUAL used
-    memory, not available memory. Callers must not reinterpret as available.
+    NOTE: _native_ram_info() already returns (total_bytes, used_bytes, contract)
+    where used_bytes = total_phys - available_phys. Do NOT subtract again.
     """
-    total, available, contract = _native_ram_info()
+    total, used, contract = _native_ram_info()
     if contract["status"] == RESULT_SUCCESS:
-        used = max(0, total - available)
         return total, used
     return 0, 0
 

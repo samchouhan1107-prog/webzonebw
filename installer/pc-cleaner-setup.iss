@@ -24,7 +24,7 @@ DefaultDirName={localappdata}\{#InstallSubDir}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile=../LICENSE
-InfoBeforeFile=../docs/PC_CLEANER_README.md
+InfoBeforeFile=../docs/PC_CLEANER_LAUNCH_GUIDE.md
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
@@ -36,7 +36,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"; Flags: unchecked
-Name: "startup"; Description: "Start agent with Windows"; GroupDescription: "Agent behaviour:"; Flags: checkedunchecked
+Name: "startup"; Description: "Start agent with Windows"; GroupDescription: "Agent behaviour:"; Flags: unchecked
 
 [Files]
 Source: "..\pc-cleaner\agent\pc-cleaner-agent.py"; DestDir: "{app}"; Flags: ignoreversion

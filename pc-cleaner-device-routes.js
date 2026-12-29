@@ -44,39 +44,9 @@ const MAX_PENDING_COMMANDS_PER_DEVICE = 10;
 const MAX_PAYLOAD_BYTES = 512 * 1024;            // 512 KB result cap
 
 // Audit log: in-memory ring buffer (last 1000 entries). Persisted
-// to SQLite on write for durability across restarts.
+// to SQLite via auditLog() for durability across restarts.
 const AUDIT_LOG_MAX = 1000;
 let auditLogBuffer = [];
-
-function auditLog(db, actorSessionId, deviceId, action, target, outcome, ip) {
-    const entry = {
-        timestamp: new Date().toISOString(),
-        actorSessionId: actorSessionId || null,
-        deviceId: deviceId || null,
-        action,
-        target: target || null,
-        outcome,
-        ip: ip || null,
-    };
-    auditLogBuffer.push(entry);
-    if (auditLogBuffer.length > AUDIT_LOG_MAX) {
-        auditLogBuffer = auditLogBuffer.slice(-AUDIT_LOG_MAX);
-    }
-    // Persist to SQLite (best effort; table created in initDeviceTables)
-    try {
-        db.prepare(
-            `INSERT INTO pc_cleaner_audit_log
-             (actorSessionId, deviceId, action, target, outcome, ip, createdAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-            entry.actorSessionId, entry.deviceId, entry.action,
-            entry.target, entry.outcome, entry.ip, entry.timestamp
-        );
-    } catch (e) {
-        // Table may not exist yet; ignore.
-    }
-    return entry;
-}
 
 /* ------------------------------------------------------------
  * CSRF HELPERS (device web endpoints)
@@ -201,18 +171,7 @@ function initDeviceTables(db) {
         );
     `);
 
-    db.exec(`
-        CREATE TABLE IF NOT EXISTS pc_cleaner_audit_log (
-            logId INTEGER PRIMARY KEY AUTOINCREMENT,
-            actorSessionId TEXT,
-            deviceId TEXT,
-            action TEXT NOT NULL,
-            target TEXT,
-            outcome TEXT NOT NULL,
-            ip TEXT,
-            createdAt TEXT NOT NULL
-        );
-    `);
+    initAuditTable(db);
 }
 
 /* ------------------------------------------------------------

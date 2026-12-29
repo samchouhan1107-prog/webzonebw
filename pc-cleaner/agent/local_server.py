@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 WEBZONEBW PC Cleaner — Local Mode Server (Phase A)
 =======================================================================
 Serves the WEBZONEBW PC Cleaner web UI from localhost so the product
@@ -40,6 +40,11 @@ import secrets
 import threading
 import mimetypes
 import urllib.parse
+
+# Ensure the agent directory is importable (same dir as this file)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime, timezone
 
@@ -216,6 +221,7 @@ def api_status():
         "agentConnected": True,
         "agentUrl": "127.0.0.1 (local mode)",
         "agentType": "local",
+        "cleanupEnabled": bool(core.CLEANUP_ENABLED),
         "csrfToken": None,          # token-header auth is used instead
         "lastHealthCheck": datetime.now(timezone.utc).isoformat(),
         "health": {
@@ -244,14 +250,20 @@ def api_scan(body):
 
 def api_cleanup(body):
     operation_type = body.get("operationType", "")
-    if operation_type != "temp-files":
-        raise ValueError("operationType must be 'temp-files' in local mode")
+    if operation_type not in ("temp-files", "duplicates"):
+        raise ValueError("operationType must be 'temp-files' or 'duplicates' in local mode")
+    target_paths = body.get("targetPaths", [])
+    if operation_type == "duplicates":
+        if not isinstance(target_paths, list) or not target_paths or not all(
+            isinstance(p, str) and p for p in target_paths
+        ):
+            raise ValueError("Duplicate cleanup requires a non-empty list of targetPaths")
     confirm = body.get("confirm", False)
     if confirm is not True:
         raise ValueError("Cleanup requires confirm=true")
     result = core.run_cleanup(
         operation_type,
-        body.get("targetPaths", []),
+        target_paths,
         confirm,
         body.get("operationId", ""),
     )
@@ -336,7 +348,22 @@ def get_routes():
         ("/api/pc-cleaner/storage-analysis", "GET"): lambda body: core.get_storage_analysis(),
         ("/api/pc-cleaner/temp-files", "GET"): lambda body: core.get_temp_files_report(),
         ("/api/pc-cleaner/browser-cleanup", "GET"): lambda body: core.get_browser_storage_info(),
-        ("/api/pc-cleaner/startup-apps", "GET"): lambda body: {"startupApps": core.get_startup_apps()},
+        ("/api/pc-cleaner/startup-apps", "GET"): lambda body: {
+            **{"startupApps": core.get_startup_apps()},
+            **pb.get_startup_apps_detailed(),
+        },
+        # ---- Phase B routes ----
+        ("/api/pc-cleaner/large-files", "POST"): pb.api_large_files,
+        ("/api/pc-cleaner/downloads", "GET"): lambda body: pb.scan_downloads(),
+        ("/api/pc-cleaner/downloads-clean", "POST"): pb.api_downloads_clean,
+        ("/api/pc-cleaner/deep-clean-scan", "GET"): lambda body: pb.deep_clean_scan(),
+        ("/api/pc-cleaner/deep-clean", "POST"): pb.api_deep_clean,
+        ("/api/pc-cleaner/startup-toggle", "POST"): pb.api_startup_toggle,
+        ("/api/pc-cleaner/registry-scan", "GET"): lambda body: pb.registry_scan(),
+        ("/api/pc-cleaner/registry-fix", "POST"): pb.api_registry_fix,
+        ("/api/pc-cleaner/registry-backups", "GET"): lambda body: pb.registry_backups(),
+        ("/api/pc-cleaner/registry-restore", "POST"): pb.api_registry_restore,
+        ("/api/pc-cleaner/ram-optimize", "POST"): pb.api_ram_optimize,
     }
 
 
@@ -358,6 +385,20 @@ def api_settings_post(body):
 def api_health_diagnostic(_body=None):
     """GET /api/pc-cleaner/health-diagnostic — agent subsystem availability."""
     return core.agent_health_diagnostic()
+
+
+# ---------------------------------------------------------------------------
+# Phase B feature module (large files, downloads, deep clean, startup,
+# registry fixer, RAM guidance)
+# ---------------------------------------------------------------------------
+try:
+    import pc_cleaner_phaseb as pb
+    pb.init_phaseb_db()
+except ImportError as _pb_err:
+    class _PhaseBUnavailable:
+        def __getattr__(self, name):
+            raise ValueError("Phase B module unavailable: %s" % _pb_err)
+    pb = _PhaseBUnavailable()
 
 
 # ---------------------------------------------------------------------------
@@ -475,6 +516,7 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(data)
 
@@ -502,11 +544,10 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
                 # Tokenless entry points redirect to the token-bearing URL.
                 self._serve_index(do_redirect=True)
             elif path == "/pc-cleaner/index.html":
-                # Direct file access: redirect unless the token is already in
-                # the fragment (fragments are not sent to the server, so we
-                # just redirect — harmless if one is present, the API client
-                # re-reads the hash each load).
-                self._serve_index(do_redirect=True)
+                # Serve the workspace shell directly; redirecting here causes
+                # an infinite loop because URL fragments (#t=<token>) are never
+                # sent to the server.
+                self._serve_index(do_redirect=False)
             else:
                 self._serve_static(path)
         except (BrokenPipeError, ConnectionResetError):

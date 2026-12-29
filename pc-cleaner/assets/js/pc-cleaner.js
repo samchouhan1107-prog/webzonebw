@@ -14,9 +14,10 @@ const pcwLoading = {
     text: document.getElementById("pcwLoaderText"),
     steps: [],                          // real completed steps
     totalSteps: 4,                      // modules → agent → dashboard → complete
-    completed: 0,
+    completedSteps: 0,                  // step counter (separate from percent)
+    percent: 0,
     resolved: false,
-    resolve: null,
+    resolveFn: null,                    // set by promise executor (closure)
     promise: null,
     minDisplayMs: 600,
     startTime: null,
@@ -24,21 +25,21 @@ const pcwLoading = {
 
     init() {
         if (!this.promise) {
-            this.promise = new Promise((res) => { this.resolve = res; });
+            this.promise = new Promise((res) => { this.resolveFn = res; });
         }
         return this;
     },
 
     update(value, message) {
-        this.completed = Math.min(Math.max(value, 0), 100);
-        if (this.bar) this.bar.style.width = this.completed + "%";
-        if (this.pct) this.pct.textContent = this.completed + "%";
+        this.percent = Math.min(Math.max(value, 0), 100);
+        if (this.bar) this.bar.style.width = this.percent + "%";
+        if (this.pct) this.pct.textContent = this.percent + "%";
         if (message && this.text) this.text.textContent = message;
     },
 
     step(label) {
-        this.completed++;
-        const pct = Math.round((this.completed / this.totalSteps) * 100);
+        this.completedSteps++;
+        const pct = Math.round((this.completedSteps / this.totalSteps) * 100);
         this.update(pct, label || "Working...");
     },
 
@@ -66,7 +67,7 @@ const pcwLoading = {
         // Always finish at 100% only after real work is done
         this.update(100, this.agentConnected === true ? "Ready" : "Ready (offline mode)");
         this.resolved = true;
-        if (this.resolve) this.resolve();
+        if (this.resolveFn) this.resolveFn();
         await this.hide();
     }
 };
@@ -75,6 +76,14 @@ const pcwLoading = {
 pcwLoading.init();
 pcwLoading.update(0, "Initializing PC Cleaner");
 pcwLoading.startTime = Date.now();
+
+// Safety timeout: never stay on loading screen longer than 10 seconds
+setTimeout(() => {
+    if (!pcwLoading.resolved) {
+        console.warn("[PC Cleaner] Loading timeout — forcing completion.");
+        pcwLoading.complete();
+    }
+}, 10000);
 
 // Register a real step as each module becomes available
 window.pcwLoadingStep = (label) => {
@@ -125,18 +134,30 @@ window.pcwLoadingAgent = (result) => {
         switch (page) {
             case "dashboard":
                 // renderDashboard() internally reports its own steps + complete()
-                renderDashboard();
+                renderDashboard().catch((err) => {
+                    console.error("[PC Cleaner] renderDashboard error:", err);
+                    pcwLoading.complete();
+                });
                 break;
             case "system-overview": initSystemOverview(); break;
             case "storage-analyzer": initStorageAnalyzer(); break;
             case "temporary-files": initTempFiles(); break;
             case "browser-cleanup": initBrowserCleanup(); break;
             case "startup-apps": initStartupApps(); break;
+            case "large-files": initLargeFiles(); break;
+            case "downloads-cleaner": initDownloadsCleaner(); break;
+            case "deep-clean": initDeepClean(); break;
+            case "registry-fixer": initRegistryFixer(); break;
             case "scan-system": initScanSystem(); break;
             case "cleanup": initCleanup(); break;
             case "duplicates": initDuplicates(); break;
             case "history": initHistory(); break;
             case "settings": initSettings(); break;
+            default: break;
+        }
+        // Complete loading for non-dashboard pages (dashboard handles it internally)
+        if (page !== "dashboard") {
+            pcwLoading.complete();
         }
     });
 
@@ -183,6 +204,97 @@ window.pcwLoadingAgent = (result) => {
     }
     function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+    // ---------- Browser Sandbox helpers (honest offline mode — never fakes OS data) ----------
+    const PCW_BROWSER_HISTORY_KEY = "pcwBrowserHistory";
+
+    function getBrowserHistory() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(PCW_BROWSER_HISTORY_KEY) || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function recordBrowserHistory(entry) {
+        try {
+            const history = getBrowserHistory();
+            history.unshift({
+                id: "WEB-" + Date.now(),
+                timestamp: new Date().toISOString(),
+                ...entry,
+            });
+            localStorage.setItem(PCW_BROWSER_HISTORY_KEY, JSON.stringify(history.slice(0, 30)));
+        } catch (e) {}
+    }
+
+    function isAgentError(data) {
+        return !data || data.success === false;
+    }
+
+    function renderAgentRequiredBanner(featureName, extraNote) {
+        return `
+            <div class="pcw-mode-notice warn" style="margin-bottom:16px; flex-direction:column; gap:6px;">
+                <div><strong>Browser Sandbox Mode — Local Desktop Agent Not Connected</strong></div>
+                <div>Browser JavaScript cannot read or delete Windows system files, drives, startup registry keys, or Downloads folders. <strong>${escapeHtml(featureName)}</strong> requires the permissioned local companion agent (<code>pc-cleaner/agent/local_server.py</code>) running on <code>127.0.0.1</code> with your session token.</div>
+                ${extraNote ? `<div style="font-size:0.84rem; opacity:0.9;">${extraNote}</div>` : ""}
+            </div>`;
+    }
+
+    async function inspectBrowserStorage() {
+        let localKeys = [];
+        let localBytes = 0;
+        let cleanableKeys = [];
+        let cleanableBytes = 0;
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k) continue;
+                const val = localStorage.getItem(k) || "";
+                const bytes = (k.length + val.length) * 2;
+                localKeys.push({ key: k, bytes });
+                localBytes += bytes;
+                if (k.startsWith("wzbw_") || k.startsWith("webzonebw_") || k.startsWith("pc-cleaner_")) {
+                    cleanableKeys.push({ key: k, bytes });
+                    cleanableBytes += bytes;
+                }
+            }
+        } catch (e) {}
+
+        let sessionCount = 0;
+        let sessionBytes = 0;
+        try {
+            sessionCount = sessionStorage.length;
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const k = sessionStorage.key(i);
+                if (!k) continue;
+                sessionBytes += (k.length + (sessionStorage.getItem(k) || "").length) * 2;
+            }
+        } catch (e) {}
+
+        let cacheNames = [];
+        if ("caches" in window && typeof window.caches.keys === "function") {
+            try { cacheNames = await window.caches.keys(); } catch (e) {}
+        }
+
+        let quota = null;
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+            try { quota = await navigator.storage.estimate(); } catch (e) {}
+        }
+
+        return {
+            localCount: localKeys.length,
+            localBytes,
+            cleanableKeys,
+            cleanableBytes,
+            sessionCount,
+            sessionBytes,
+            cacheNames,
+            quotaUsage: quota?.usage ?? null,
+            quotaLimit: quota?.quota ?? null,
+        };
+    }
+
     // ---------- Dashboard ----------
     async function renderDashboard() {
         let data = {};
@@ -192,31 +304,33 @@ window.pcwLoadingAgent = (result) => {
             // Report actual agent connection state to loading screen
             window.pcwLoadingAgent(data.agentConnected === true);
         } catch (err) {
-            notify("Unable to reach PC Cleaner service. Offline mode.", "warn");
+            notify("Unable to reach PC Cleaner service. Browser sandbox mode.", "warn");
             window.pcwLoadingAgent(null);
         }
 
-        try {
-            diag = await api.healthDiagnostic();
-        } catch (err) {
-            diag = { agent: "error", api: [err.message], cpu: { available: false }, ram: { available: false }, disk: { available: false }, auth: { tokenPresent: false } };
+        const connected = data.agentConnected === true;
+        if (connected) {
+            try {
+                diag = await api.healthDiagnostic();
+            } catch (err) {
+                diag = { agent: "error", api: [err.message], cpu: { available: false }, ram: { available: false }, disk: { available: false }, auth: { tokenPresent: false } };
+            }
         }
 
         try {
-            const connected = data.agentConnected === true;
-            const platform = data.platform || "unknown";
-            const health = data.health || null;
+            const platform = connected ? (data.platform || "windows") : "browser";
+            const health = connected ? (data.health || null) : null;
 
             const container = document.getElementById("pcwDashboardRoot");
             if (!container) return;
 
-            // Build health cards — always show CPU/RAM, disks if available
-            const cpuPct = health?.cpu?.usagePercent ?? "\u2014";
-            const memPct = health?.memory?.percentUsed ?? "\u2014";
-            const cpuClass = typeof cpuPct === "number" && cpuPct > 85 ? "err" : "ok";
-            const memClass = typeof memPct === "number" && memPct > 85 ? "err" : "ok";
-
-            const healthCards = `
+            let healthCards = "";
+            if (connected) {
+                const cpuPct = health?.cpu?.usagePercent ?? "\u2014";
+                const memPct = health?.memory?.percentUsed ?? "\u2014";
+                const cpuClass = typeof cpuPct === "number" && cpuPct > 85 ? "err" : "ok";
+                const memClass = typeof memPct === "number" && memPct > 85 ? "err" : "ok";
+                healthCards = `
                 <div class="pcw-metric-grid" style="margin-top:16px;">
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">CPU Usage</div>
@@ -238,53 +352,75 @@ window.pcwLoadingAgent = (result) => {
                         <div style="font-size:0.8rem;color:#71717A;">No disk data</div>
                     </div>`}
                 </div>`;
+            } else {
+                const store = await inspectBrowserStorage();
+                const quotaPct = store.quotaUsage !== null && store.quotaLimit ? Math.round((store.quotaUsage / store.quotaLimit) * 100) : null;
+                healthCards = `
+                <div class="pcw-metric-grid" style="margin-top:16px;">
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Origin LocalStorage</div>
+                        <div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div>
+                        <div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s) on this site</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Cleanable Site Keys</div>
+                        <div class="pcw-metric-value ${store.cleanableKeys.length ? "warn" : "ok"}">${store.cleanableKeys.length}</div>
+                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(store.cleanableBytes)}</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Browser Storage API</div>
+                        <div class="pcw-metric-value ok">${store.quotaUsage !== null ? formatBytes(store.quotaUsage) : "N/A"}</div>
+                        <div style="font-size:0.8rem;color:#71717A;">${quotaPct !== null ? `${quotaPct}% of ${formatBytes(store.quotaLimit)} origin quota` : "Estimate unavailable"}</div>
+                    </div>
+                    <div class="pcw-metric">
+                        <div class="pcw-metric-label">Cache Buckets</div>
+                        <div class="pcw-metric-value">${store.cacheNames.length}</div>
+                        <div style="font-size:0.8rem;color:#71717A;">Same-origin Cache API</div>
+                    </div>
+                </div>`;
+            }
 
             container.innerHTML = `
                 <div class="pcw-metric-grid">
                     <div class="pcw-metric">
-                        <div class="pcw-metric-label">Platform</div>
-                        <div class="pcw-metric-value accent">${platform.toUpperCase()}</div>
+                        <div class="pcw-metric-label">Environment</div>
+                        <div class="pcw-metric-value accent">${escapeHtml(platform.toUpperCase())}</div>
                     </div>
                     <div class="pcw-metric">
-                        <div class="pcw-metric-label">Agent</div>
-                        <div class="pcw-metric-value ${connected ? "ok" : "err"}">${connected ? "Connected" : "Disconnected"}</div>
+                        <div class="pcw-metric-label">Desktop Agent</div>
+                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Connected" : "Offline"}</div>
                     </div>
                     <div class="pcw-metric">
-                        <div class="pcw-metric-label">Agent Health</div>
-                        <div class="pcw-metric-value ${diag?.agent === "ok" ? "ok" : diag?.agent === "error" ? "err" : "warn"}">${diag?.agent ?? "—"}</div>
-                    </div>
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Mode</div>
-                        <div class="pcw-metric-value">${escapeHtml(data.mode || "PC Cleaner")}</div>
+                        <div class="pcw-metric-label">Access Scope</div>
+                        <div class="pcw-metric-value" style="font-size:1.05rem;">${connected ? "Native Local" : "Browser Only"}</div>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Status</div>
-                        <div class="pcw-metric-value">${connected ? "Ready" : "Standby"}</div>
+                        <div class="pcw-metric-value">${connected ? "Ready" : "Sandbox"}</div>
                     </div>
                 </div>
 
                 ${healthCards}
 
                 ${diag && diag.api && diag.api.length
-                    ? `<div class="pcw-alert pcw-alert-warn" style="margin-top:12px;"><strong>Agent diagnostics:</strong> ${diag.api.join("; ")}</div>`
+                    ? `<div class="pcw-alert pcw-alert-warn" style="margin-top:12px;"><strong>Agent diagnostics:</strong> ${diag.api.map(escapeHtml).join("; ")}</div>`
                     : ""
                 }
 
-                <div class="pcw-mode-notice ${connected ? "ok" : "warn"}">
-                    ${connected
-                        ? "PC Cleaner is ready. Run a scan to see cleanable files."
-                        : "Agent not connected. Use Scan System / Web Cleaner for read-only cleanup."}
-                </div>
+                ${connected
+                    ? `<div class="pcw-mode-notice ok">Local PC Cleaner agent is connected on <code>127.0.0.1</code>. Run a read-only scan before reviewing any cleanup actions.</div>`
+                    : renderAgentRequiredBanner("Windows System Cleanup", "You can still inspect real same-origin browser storage, run the Web Cleaner for WEBZONEBW site keys, view local cleanup history, and switch themes below.")}
 
                 <div class="pcw-btn-group">
                     ${connected
                         ? `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanQuick()">Quick Scan</button>
-                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwScanSystemFull()">Full Scan</button>`
-                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwScanWeb()">Run Web Cleaner</button>`}
+                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwRouter.go('scan-system')">Full Scan</button>`
+                        : `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanWeb()">Inspect Browser Storage</button>
+                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>`}
                 </div>
             `;
             // Signal: dashboard rendered + app ready
-            pcwLoadingStep("App ready");
+            window.pcwLoadingStep("App ready");
         } finally {
             // Loading screen genuinely complete: app rendered + agent status known
             pcwLoading.complete();
@@ -296,57 +432,100 @@ window.pcwLoadingAgent = (result) => {
         const content = document.getElementById("pcwContent");
         if (!content) return;
         const startTime = Date.now();
-        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwProgressBar"></div></div><div class="pcw-progress-pct" id="pcwProgressPct">0%</div><div id="pcwScanStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div><div id="pcwScanElapsed" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div></div>`;
-        const bar = document.getElementById("pcwProgressBar"); const pct = document.getElementById("pcwProgressPct"); const status = document.getElementById("pcwScanStatus"); const elapsed = document.getElementById("pcwScanElapsed");
+        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwQuickScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwQuickScanProgressPct">0%</div><div id="pcwScanStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div><div id="pcwScanElapsed" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div><div id="pcwQuickScanResultBox" style="margin-top:16px;"></div><div class="pcw-btn-group" style="margin-top:16px;"><button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('dashboard')">Back to Dashboard</button><button class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('temporary-files')">Review Temporary Files</button></div></div>`;
+        const bar = document.getElementById("pcwQuickScanProgressBar"); const pct = document.getElementById("pcwQuickScanProgressPct"); const status = document.getElementById("pcwScanStatus"); const elapsed = document.getElementById("pcwScanElapsed"); const box = document.getElementById("pcwQuickScanResultBox");
         const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
         const setElapsed = () => { const s = Math.floor((Date.now() - startTime) / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
         const elapsedInterval = setInterval(setElapsed, 1000);
         setProgress(0, "Initializing scan...");
         try {
             setProgress(10, "Contacting PC Cleaner service...");
-            bar.classList.add("indeterminate");
+            if (bar) bar.classList.add("indeterminate");
             const data = await api.scan({ scanType: "quick", platform: navigator.userAgent.includes("Windows") ? "windows" : "unknown", operationId: "PCSCAN-" + Date.now() });
             try { if (data && data.scanId) sessionStorage.setItem("pcwLastScanId", data.scanId); } catch (e) {}
-            bar.classList.remove("indeterminate");
+            if (bar) bar.classList.remove("indeterminate");
+            if (isAgentError(data)) {
+                setProgress(0, "Local desktop agent not connected.");
+                if (box) box.innerHTML = renderAgentRequiredBanner("Quick System Scan", escapeHtml(data.error || ""));
+                return;
+            }
             const cats = data.categories || {};
             const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
             const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
-            if (data.ok !== false) {
-                setProgress(100, totalFiles > 0 ? `Quick scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Quick scan complete — no cleanable files found");
-                const box = document.getElementById("pcwScanResultBox");
-                if (box) box.innerHTML = renderScanCards(data);
-                notify("Quick scan completed.", "success");
-            } else {
-                setProgress(0, "Scan returned no data.");
-                notify("Scan returned no data.", "warn");
-            }
+            setProgress(100, totalFiles > 0 ? `Quick scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Quick scan complete — no cleanable files found");
+            if (box) box.innerHTML = renderScanCards(data);
+            notify("Quick scan completed.", "success");
         } catch (err) {
-            bar.classList.remove("indeterminate");
+            if (bar) bar.classList.remove("indeterminate");
             setProgress(0, "Scan failed.");
+            if (box) box.innerHTML = `<div class="pcw-alert pcw-alert-error">${escapeHtml(err.message)}</div>`;
             notify("Scan failed: " + escapeHtml(err.message), "error");
         } finally {
             clearInterval(elapsedInterval);
             setElapsed();
-            setTimeout(() => router.go("dashboard"), 800);
         }
     };
     window.pcwScanWeb = async function () {
         try {
-            // Estimate WebZoneBW site storage client-side (browser sandbox only).
-            let bytes = 0, count = 0;
-            try {
-                const ls = window.localStorage;
-                for (let i = 0; i < ls.length; i++) {
-                    const k = ls.key(i);
-                    if (k && (k.startsWith("wzbw_") || k.startsWith("webzonebw_") || k.startsWith("pc-cleaner_"))) {
-                        bytes += (ls.getItem(k) || "").length + k.length; count++;
-                    }
+            const store = await inspectBrowserStorage();
+            recordBrowserHistory({
+                operationType: "browser-storage-inspect",
+                status: "completed",
+                itemsAffected: store.localCount + store.sessionCount,
+                bytesAffected: store.localBytes + store.sessionBytes,
+                note: `Inspected ${store.localCount} localStorage key(s), ${store.sessionCount} sessionStorage key(s), ${store.cacheNames.length} cache bucket(s).`,
+            });
+            notify(`Inspection complete: ${store.localCount} localStorage key(s) (${formatBytes(store.localBytes)}), ${store.cleanableKeys.length} WebZoneBW temp key(s). Nothing was deleted.`, "info");
+            if (router.current === "dashboard") {
+                renderDashboard();
+            } else if (router.current === "browser-cleanup") {
+                initBrowserCleanup();
+            } else if (router.current === "scan-system") {
+                const box = document.getElementById("pcwScanResultBox");
+                if (box) {
+                    box.innerHTML = `
+                        <div class="pcw-mode-notice ok" style="margin-top:12px;">Read-only browser storage scan complete (same origin only — Windows system files were not scanned).</div>
+                        <div class="pcw-metric-grid" style="margin-top:12px;">
+                            <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s)</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s)</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">Cache API Buckets</div><div class="pcw-metric-value">${store.cacheNames.length}</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">Cleanable Site Keys</div><div class="pcw-metric-value ${store.cleanableKeys.length ? "warn" : "ok"}">${store.cleanableKeys.length}</div><div style="font-size:0.8rem;color:#71717A;">${formatBytes(store.cleanableBytes)}</div></div>
+                        </div>`;
                 }
-            } catch (e) {}
-            notify(`Web Cleaner cleared ${count} WebZoneBW items (~${formatBytes(bytes)}).`, "success");
+            }
         } catch (err) {
-            notify("Web Cleaner failed: " + escapeHtml(err.message), "error");
+            notify("Browser storage inspection failed: " + escapeHtml(err.message), "error");
         }
+    };
+    window.pcwClearBrowserCache = async function () {
+        const store = await inspectBrowserStorage();
+        if (!store.cleanableKeys.length) {
+            notify("No WebZoneBW temporary site keys found to clear.", "info");
+            return;
+        }
+        if (!window.confirm(`Remove ${store.cleanableKeys.length} WebZoneBW temporary localStorage item(s) (~${formatBytes(store.cleanableBytes)}) from this browser? Theme preferences and ER Studio snapshots will NOT be deleted.`)) {
+            return;
+        }
+        let removed = 0;
+        let bytes = 0;
+        store.cleanableKeys.forEach((entry) => {
+            try {
+                localStorage.removeItem(entry.key);
+                removed++;
+                bytes += entry.bytes;
+            } catch (e) {}
+        });
+        recordBrowserHistory({
+            operationType: "web-temp-keys-cleanup",
+            status: "completed",
+            itemsAffected: removed,
+            bytesAffected: bytes,
+            note: `Cleared ${removed} WebZoneBW-prefixed localStorage item(s).`,
+        });
+        notify(`Cleared ${removed} WebZoneBW localStorage item(s) (~${formatBytes(bytes)}).`, "success");
+        if (router.current === "temporary-files") initTempFiles();
+        if (router.current === "browser-cleanup") initBrowserCleanup();
+        if (router.current === "dashboard") renderDashboard();
     };
 
     // ---------- Scan System ----------
@@ -380,17 +559,17 @@ window.pcwLoadingAgent = (result) => {
             const data = await api.scan({ scanType: "quick", platform: "windows", operationId: "PCSCAN-" + Date.now() });
             try { if (data && data.scanId) sessionStorage.setItem("pcwLastScanId", data.scanId); } catch (e) {}
             bar.classList.remove("indeterminate");
+            if (isAgentError(data)) {
+                setProgress(0, "Local desktop agent not connected.");
+                box.innerHTML = renderAgentRequiredBanner("System Quick Scan", escapeHtml(data.error || ""));
+                return;
+            }
             const cats = data.categories || {};
             const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
             const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
-            if (data.ok !== false) {
-                setProgress(100, totalFiles > 0 ? `System scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "System scan complete — no cleanable files found");
-                box.innerHTML = renderScanCards(data);
-                notify("System scan complete.", "success");
-            } else {
-                setProgress(0, "Scan returned no data.");
-                notify("Scan returned no data.", "warn");
-            }
+            setProgress(100, totalFiles > 0 ? `System scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "System scan complete — no cleanable files found");
+            box.innerHTML = renderScanCards(data);
+            notify("System scan complete.", "success");
         } catch (err) {
             bar.classList.remove("indeterminate");
             setProgress(0, "Scan failed.");
@@ -416,17 +595,17 @@ window.pcwLoadingAgent = (result) => {
             const data = await api.scan({ scanType: "full", platform: "windows", operationId: "PCSCAN-" + Date.now() });
             try { if (data && data.scanId) sessionStorage.setItem("pcwLastScanId", data.scanId); } catch (e) {}
             bar.classList.remove("indeterminate");
+            if (isAgentError(data)) {
+                setProgress(0, "Local desktop agent not connected.");
+                box.innerHTML = renderAgentRequiredBanner("Full System Scan", escapeHtml(data.error || ""));
+                return;
+            }
             const cats = data.categories || {};
             const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
             const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
-            if (data.ok !== false) {
-                setProgress(100, totalFiles > 0 ? `Full scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Full scan complete — no cleanable files found");
-                box.innerHTML = renderScanCards(data);
-                notify("Full scan complete.", "success");
-            } else {
-                setProgress(0, "Scan returned no data.");
-                notify("Scan returned no data.", "warn");
-            }
+            setProgress(100, totalFiles > 0 ? `Full scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Full scan complete — no cleanable files found");
+            box.innerHTML = renderScanCards(data);
+            notify("Full scan complete.", "success");
         } catch (err) {
             bar.classList.remove("indeterminate");
             setProgress(0, "Full scan failed.");
@@ -463,6 +642,23 @@ window.pcwLoadingAgent = (result) => {
         if (!root) return;
         try {
             const data = await api.systemOverview();
+            if (isAgentError(data)) {
+                const cores = navigator.hardwareConcurrency || "N/A";
+                const memGb = navigator.deviceMemory ? `${navigator.deviceMemory} GB` : "Not exposed by browser";
+                const plat = navigator.userAgentData?.platform || navigator.platform || "Unknown";
+                const online = navigator.onLine ? "Online" : "Offline";
+                root.innerHTML = `
+                    ${renderAgentRequiredBanner("Windows OS & Security Overview", "Showing only read-only properties exposed by your browser APIs — no Windows security, firewall, antivirus, or disk-health status is simulated.")}
+                    <div class="pcw-metric-grid">
+                        <div class="pcw-metric"><div class="pcw-metric-label">Platform (Browser)</div><div class="pcw-metric-value accent" style="font-size:1.05rem;">${escapeHtml(String(plat))}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Logical CPU Cores</div><div class="pcw-metric-value">${escapeHtml(String(cores))}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Device Memory Hint</div><div class="pcw-metric-value" style="font-size:1.05rem;">${escapeHtml(String(memGb))}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Network Status</div><div class="pcw-metric-value ${navigator.onLine ? "ok" : "warn"}">${online}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Viewport</div><div class="pcw-metric-value" style="font-size:1.05rem;">${window.innerWidth} × ${window.innerHeight}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Language</div><div class="pcw-metric-value" style="font-size:1.05rem;">${escapeHtml(navigator.language || "en")}</div></div>
+                    </div>`;
+                return;
+            }
             const os = data.os || {};
             const mem = data.memory || {};
             const rb = data.recycleBin || {};
@@ -531,6 +727,34 @@ window.pcwLoadingAgent = (result) => {
         if (!root) return;
         try {
             const data = await api.storageAnalysis();
+            if (isAgentError(data)) {
+                const store = await inspectBrowserStorage();
+                const quotaPct = store.quotaUsage !== null && store.quotaLimit ? Math.round((store.quotaUsage / store.quotaLimit) * 100) : 0;
+                root.innerHTML = `
+                    ${renderAgentRequiredBanner("Windows Drive & Disk Analysis", "Showing real same-origin browser storage reported by the StorageManager API (IndexedDB, Cache API, localStorage). Windows drive partitions (C:, D:) are not accessible from browser JavaScript.")}
+                    <div class="pcw-scan-result">
+                        <div class="pcw-result-card">
+                            <div class="pcw-result-label">Browser Origin Quota</div>
+                            <div class="pcw-result-value accent">${store.quotaUsage !== null ? formatBytes(store.quotaUsage) : "N/A"}</div>
+                            <div style="font-size:0.8rem;color:#71717A;">${store.quotaLimit ? `${quotaPct}% of ${formatBytes(store.quotaLimit)} estimated limit` : "Browser did not expose quota"}</div>
+                            ${store.quotaLimit ? `<div class="pcw-progress-container" style="margin-top:8px;"><div class="pcw-progress-bar" style="width:${Math.min(100, quotaPct)}%;"></div></div>` : ""}
+                        </div>
+                        <div class="pcw-result-card">
+                            <div class="pcw-result-label">LocalStorage</div>
+                            <div class="pcw-result-value ok">${formatBytes(store.localBytes)}</div>
+                            <div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s) on this origin</div>
+                        </div>
+                        <div class="pcw-result-card">
+                            <div class="pcw-result-label">SessionStorage</div>
+                            <div class="pcw-result-value">${formatBytes(store.sessionBytes)}</div>
+                            <div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s) in this tab</div>
+                        </div>
+                    </div>
+                    <div class="pcw-btn-group" style="margin-top:12px;">
+                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>
+                    </div>`;
+                return;
+            }
             const driveCards = (data.drives || []).map((d) => `
                 <div class="pcw-result-card">
                     <div class="pcw-result-label">Drive ${escapeHtml(d.drive)}</div>
@@ -584,6 +808,22 @@ window.pcwLoadingAgent = (result) => {
         if (!root) return;
         try {
             const data = await api.tempFiles();
+            if (isAgentError(data)) {
+                const store = await inspectBrowserStorage();
+                const rows = store.cleanableKeys.map((item) => `
+                    <tr><td style="word-break:break-all;">${escapeHtml(item.key)}</td><td>${formatBytes(item.bytes)}</td></tr>`).join("");
+                root.innerHTML = `
+                    ${renderAgentRequiredBanner("Windows Temporary Files (%TEMP%)", "Below are real WEBZONEBW-scoped temporary keys stored in this browser's localStorage. Windows temp directories are not scanned in browser-only mode.")}
+                    <div class="pcw-metric-grid">
+                        <div class="pcw-metric"><div class="pcw-metric-label">Cleanable Site Keys</div><div class="pcw-metric-value accent">${store.cleanableKeys.length}</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Estimated Size</div><div class="pcw-metric-value">${formatBytes(store.cleanableBytes)}</div></div>
+                    </div>
+                    ${rows
+                        ? `<div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>LocalStorage Key</th><th>Approx. Size</th></tr></thead><tbody>${rows}</tbody></table></div>
+                           <div class="pcw-btn-group" style="margin-top:16px;"><button class="pcw-btn pcw-btn-primary" onclick="pcwClearBrowserCache()">Clear Selected Site Keys</button></div>`
+                        : `<div class="pcw-mode-notice ok" style="margin-top:12px;">No temporary WEBZONEBW site keys are currently stored in this browser.</div>`}`;
+                return;
+            }
             const items = data.items || [];
             const sum = data.summary || {};
             const rows = items.map((i) => `
@@ -614,6 +854,29 @@ window.pcwLoadingAgent = (result) => {
         if (!root) return;
         try {
             const data = await api.browserCleanup();
+            if (isAgentError(data)) {
+                const store = await inspectBrowserStorage();
+                const cacheRows = store.cacheNames.map((name) => `
+                    <tr><td style="word-break:break-all;">${escapeHtml(name)}</td><td>Cache API (Same Origin)</td></tr>`).join("");
+                root.innerHTML = `
+                    <div class="pcw-mode-notice info">
+                        Browser Cleanup is inspecting <strong>this site's origin storage only</strong>.
+                        Other websites' cookies, browser history, and Chrome/Edge system cache folders cannot be read or erased by web JavaScript — clear those from your browser's Privacy settings.
+                    </div>
+                    <div class="pcw-metric-grid">
+                        <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s)</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s)</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">Cache API Buckets</div><div class="pcw-metric-value">${store.cacheNames.length}</div></div>
+                    </div>
+                    ${cacheRows
+                        ? `<div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Cache Bucket</th><th>Type</th></tr></thead><tbody>${cacheRows}</tbody></table></div>`
+                        : `<div class="pcw-alert pcw-alert-info" style="margin-top:12px;">No same-origin Cache API buckets found.</div>`}
+                    <div class="pcw-btn-group" style="margin-top:16px;">
+                        <button class="pcw-btn pcw-btn-outline" onclick="pcwScanWeb()">Re-scan Site Storage</button>
+                        <button class="pcw-btn pcw-btn-primary" onclick="pcwClearBrowserCache()" ${store.cleanableKeys.length ? "" : "disabled"}>Clear WEBZONEBW Temp Keys (${store.cleanableKeys.length})</button>
+                    </div>`;
+                return;
+            }
             const browsers = data.browsers || [];
             const rows = browsers.map((b) => `
                 <tr><td>${escapeHtml(b.browser)}</td><td>${b.files ?? 0}</td><td>${formatBytes(b.bytes ?? 0)}</td></tr>`).join("");
@@ -629,29 +892,6 @@ window.pcwLoadingAgent = (result) => {
                     : `<div class="pcw-alert pcw-alert-info" style="margin-top:16px;">No browser cache locations found on this PC.</div>`}`;
         } catch (err) {
             root.innerHTML = `<div class="pcw-alert pcw-alert-error">Browser cleanup report unavailable: ${escapeHtml(err.message)}</div>`;
-        }
-    }
-
-    // ---------- Startup Applications (Phase 4) ----------
-    async function initStartupApps() {
-        const root = document.getElementById("pcwStartupRoot");
-        if (!root) return;
-        try {
-            const data = await api.startupApps();
-            const apps = data.startupApps || [];
-            const rows = apps.map((a) => `
-                <tr><td>${escapeHtml(a.name || "\u2014")}</td><td style="max-width:380px;word-break:break-all;">${escapeHtml(a.command || "\u2014")}</td></tr>`).join("");
-            root.innerHTML = `
-                <div class="pcw-mode-notice pcw-mode-notice-info">
-                    ${apps.length} startup entr${apps.length === 1 ? "y" : "ies"} found.
-                    Managing startup entries is read-only here — enable or disable them from
-                    Task Manager (Ctrl+Shift+Esc \u2192 Startup apps) so Windows keeps full control.
-                </div>
-                ${rows
-                    ? `<div class="pcw-table-wrap" style="margin-top:16px;"><table class="pcw-table"><thead><tr><th>Name</th><th>Command / Location</th></tr></thead><tbody>${rows}</tbody></table></div>`
-                    : `<div class="pcw-alert pcw-alert-info" style="margin-top:16px;">No startup applications found.</div>`}`;
-        } catch (err) {
-            root.innerHTML = `<div class="pcw-alert pcw-alert-error">Startup apps unavailable: ${escapeHtml(err.message)}</div>`;
         }
     }
 
@@ -671,6 +911,9 @@ window.pcwLoadingAgent = (result) => {
             </div>`;
     }
     window.pcwCleanupTemp = async function () {
+        if (!window.confirm("Move cleanable temporary files to the Windows Recycle Bin? Locked or protected files are skipped.")) {
+            return;
+        }
         const content = document.getElementById("pcwContent");
         if (!content) return;
         const startTime = Date.now();
@@ -692,7 +935,7 @@ window.pcwLoadingAgent = (result) => {
                 notify("Cleanup is temporarily disabled: " + (data.error || "maintenance"), "warn");
                 return;
             }
-            if (data.ok !== false) {
+            if (data.success !== false) {
                 setProgress(100, `Cleanup complete: ${filesDeleted} files deleted, ${formatBytes(spaceFreed)} freed.`);
                 notify(`Cleanup complete: ${filesDeleted} files deleted, ${formatBytes(spaceFreed)} freed.`, "success");
                 router.go("dashboard");
@@ -725,6 +968,10 @@ window.pcwLoadingAgent = (result) => {
                 <div style="margin-top:8px;">Scanning temp locations and hashing files (this can take a minute)...</div>`;
             try {
                 const data = await api.duplicates({});
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Duplicate Files Scanner", escapeHtml(data.error || ""));
+                    return;
+                }
                 const groups = data.duplicateGroups || [];
                 if (!groups.length) {
                     box.innerHTML = `<div class="pcw-alert pcw-alert-info">No duplicate files found in the scanned locations (${(data.filesScanned || 0).toLocaleString()} files checked).</div>`;
@@ -795,6 +1042,277 @@ window.pcwLoadingAgent = (result) => {
         });
     }
 
+    // ---------- Large Files Finder (Phase B) ----------
+    async function initLargeFiles() {
+        const root = document.getElementById("pcwLargeFilesRoot");
+        if (!root) return;
+        const findBtn = document.getElementById("pcwLargeFindBtn");
+        const box = document.getElementById("pcwLargeResultBox");
+        const sel = document.getElementById("pcwLargeMinMb");
+        if (!findBtn || !box || !sel) return;
+        // Restore the saved minimum size from settings.
+        try {
+            const s = await api.fetch("/settings");
+            if (s?.settings?.largeFileMinMb) sel.value = String(s.settings.largeFileMinMb);
+        } catch (e) {}
+        findBtn.addEventListener("click", async () => {
+            findBtn.disabled = true;
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div><div style="margin-top:8px; color:#71717A;">Scanning... (this can take a while on big drives)</div>`;
+            try {
+                const data = await api.largeFiles({ minMb: parseInt(sel.value, 10) || 100 });
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Large Files Finder", escapeHtml(data.error || ""));
+                    return;
+                }
+                const files = data.files || [];
+                if (!files.length) {
+                    box.innerHTML = `<div class="pcw-alert pcw-alert-info">No files at or above ${sel.value} MB were found in user folders and non-system drives.</div>`;
+                    return;
+                }
+                const rows = files.map((f) => `
+                    <tr><td style="max-width:340px;word-break:break-all;">${escapeHtml(f.path)}</td><td>${formatBytes(f.bytes)}</td><td>${escapeHtml(f.modified || "")}</td></tr>`).join("");
+                box.innerHTML = `
+                    <div class="pcw-mode-notice ok">Found ${files.length} file(s) ≥ ${sel.value} MB — ${formatBytes(data.totalBytes || 0)} total${data.truncated ? " (list truncated)" : ""}. This report is read-only.</div>
+                    <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Path</th><th>Size</th><th>Modified</th></tr></thead><tbody>${rows}</tbody></table></div>
+                    <div class="pcw-mode-notice pcw-mode-notice-info" style="margin-top:12px;">Use the Downloads Cleaner for safe Recycle-Bin removal of download files, or delete files yourself in File Explorer after checking them.</div>`;
+            } catch (err) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-error">Large-file scan failed: ${escapeHtml(err.message)}</div>`;
+            } finally {
+                findBtn.disabled = false;
+            }
+        });
+    }
+
+    // ---------- Downloads Cleaner (Phase B) ----------
+    async function initDownloadsCleaner() {
+        const root = document.getElementById("pcwDownloadsRoot");
+        if (!root) return;
+        const scanBtn = document.getElementById("pcwDlScanBtn");
+        const box = document.getElementById("pcwDlResultBox");
+        if (!scanBtn || !box) return;
+        scanBtn.addEventListener("click", async () => {
+            scanBtn.disabled = true;
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div>`;
+            try {
+                const data = await api.downloads();
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Downloads Cleaner", escapeHtml(data.error || ""));
+                    return;
+                }
+                const files = data.files || [];
+                if (!files.length) {
+                    box.innerHTML = `<div class="pcw-alert pcw-alert-info">Downloads folder is empty.</div>`;
+                    return;
+                }
+                const rows = files.map((f) => `
+                    <tr><td style="max-width:320px;word-break:break-all;">${escapeHtml(f.name)}</td><td>${formatBytes(f.bytes)}</td><td>${escapeHtml(f.modified || "")}</td><td><input type="checkbox" class="pcw-dl-file" data-path="${escapeHtml(f.path)}" checked></td></tr>`).join("");
+                box.innerHTML = `
+                    <div class="pcw-mode-notice ok">${files.length} item(s), ${formatBytes(data.totalBytes || 0)} total. Review the list, untick anything you want to keep.</div>
+                    <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>File</th><th>Size</th><th>Date</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
+                    <div class="pcw-btn-group" style="margin-top:12px;">
+                        <button class="pcw-btn pcw-btn-primary" id="pcwDlCleanBtn">Move Selected to Recycle Bin</button>
+                    </div>`;
+                document.getElementById("pcwDlCleanBtn").addEventListener("click", async () => {
+                    const targets = Array.from(document.querySelectorAll(".pcw-dl-file:checked")).map((cb) => cb.getAttribute("data-path")).filter(Boolean);
+                    if (!targets.length) { notify("Nothing selected.", "warn"); return; }
+                    if (!window.confirm(`Move ${targets.length} file(s) from Downloads to the Recycle Bin? You can restore them from the Recycle Bin afterwards.`)) return;
+                    try {
+                        const res = await api.downloadsClean({ targetPaths: targets, confirm: true });
+                        const errs = (res.errors || []).length;
+                        notify(`Moved ${res.filesDeleted || 0} file(s) to the Recycle Bin (${formatBytes(res.spaceFreedBytes || 0)} freed)${errs ? " — " + errs + " skipped" : ""}.`, errs ? "warn" : "success");
+                        scanBtn.click();
+                    } catch (err) {
+                        notify("Downloads cleanup failed: " + escapeHtml(err.message), "error");
+                    }
+                });
+            } catch (err) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-error">Downloads scan failed: ${escapeHtml(err.message)}</div>`;
+            } finally {
+                scanBtn.disabled = false;
+            }
+        });
+    }
+
+    // ---------- Deep Clean (Phase B) ----------
+    async function initDeepClean() {
+        const root = document.getElementById("pcwDeepCleanRoot");
+        if (!root) return;
+        const scanBtn = document.getElementById("pcwDeepScanBtn");
+        const box = document.getElementById("pcwDeepResultBox");
+        if (!scanBtn || !box) return;
+        scanBtn.addEventListener("click", async () => {
+            scanBtn.disabled = true;
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div>`;
+            try {
+                const data = await api.deepCleanScan();
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Deep Clean", escapeHtml(data.error || ""));
+                    return;
+                }
+                const cats = data.categories || [];
+                if (!(data.totalFiles > 0) && !cats.some((c) => (c.files || 0) + (c.skippedLocked || 0) > 0)) {
+                    box.innerHTML = `<div class="pcw-alert pcw-alert-info">Nothing to deep clean — all locations are already clear.</div>`;
+                    return;
+                }
+                const rows = cats.map((c) => `
+                    <tr><td>${escapeHtml(c.name)}</td><td>${c.files || 0}</td><td>${formatBytes(c.bytes || 0)}</td><td>${c.skippedLocked || 0} locked</td><td><input type="checkbox" class="pcw-deep-cat" value="${escapeHtml(c.id)}" ${(c.files || 0) > 0 ? "checked" : "disabled"}></td></tr>`).join("");
+                box.innerHTML = `
+                    <div class="pcw-mode-notice ok">Deep Clean found ${data.totalFiles || 0} cleanable file(s) — ${formatBytes(data.totalBytes || 0)}. Locked files are always skipped.</div>
+                    <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Category</th><th>Files</th><th>Size</th><th>Skipped</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
+                    <div class="pcw-btn-group" style="margin-top:12px;">
+                        <button class="pcw-btn pcw-btn-primary" id="pcwDeepRunBtn">Clean Selected (Recycle Bin)</button>
+                    </div>`;
+                document.getElementById("pcwDeepRunBtn").addEventListener("click", async () => {
+                    const cats2 = Array.from(document.querySelectorAll(".pcw-deep-cat:checked")).map((cb) => cb.value);
+                    if (!cats2.length) { notify("No categories selected.", "warn"); return; }
+                    if (!window.confirm(`Clean ${cats2.length} category(ies)? Files are moved to the Recycle Bin; locked files are skipped.`)) return;
+                    try {
+                        const res = await api.deepClean({ categories: cats2, confirm: true });
+                        const errs = (res.errors || []).length;
+                        notify(`Deep clean complete: ${res.filesDeleted || 0} file(s), ${formatBytes(res.spaceFreedBytes || 0)} freed, ${res.skippedLocked || 0} locked skipped${errs ? " — " + errs + " errors" : ""}.`, errs ? "warn" : "success");
+                        scanBtn.click();
+                    } catch (err) {
+                        notify("Deep clean failed: " + escapeHtml(err.message), "error");
+                    }
+                });
+            } catch (err) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-error">Deep clean scan failed: ${escapeHtml(err.message)}</div>`;
+            } finally {
+                scanBtn.disabled = false;
+            }
+        });
+    }
+
+    // ---------- Startup enable/disable (Phase B, extends startup-apps page) ----------
+    async function initStartupApps() { pcwRenderStartupApps(); }
+    window.pcwRenderStartupApps = async function () {
+        const root = document.getElementById("pcwStartupRoot");
+        if (!root) return;
+        try {
+            const data = await api.startupApps();
+            if (isAgentError(data)) {
+                root.innerHTML = renderAgentRequiredBanner("Startup Applications Manager", "Browser JavaScript cannot enumerate or modify Windows HKCU Run keys or Startup folder shortcuts.");
+                return;
+            }
+            const apps = data.startupAppsDetailed || data.startupApps || [];
+            const detailed = Array.isArray(apps) && apps.length && apps[0].source !== undefined ? apps : (data.startupAppsDetailed || []);
+            const list = detailed.length ? detailed : apps.map((a) => ({ ...a, source: undefined, enabled: undefined }));
+            const rows = list.map((a, i) => {
+                const canToggle = a.source && (a.source.startsWith("HKCU") || a.source === "StartupFolder") && a.enabled !== undefined;
+                return `<tr><td>${escapeHtml(a.name || "\u2014")}</td><td style="max-width:340px;word-break:break-all;">${escapeHtml(a.command || "\u2014")}</td><td>${a.enabled === undefined ? "\u2014" : (a.enabled ? `<span class="pcw-list-badge">Enabled</span>` : `<span class="pcw-list-badge">Disabled</span>`)}</td><td>${canToggle ? `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwToggleStartup(${i})">${a.enabled ? "Disable" : "Enable"}</button>` : `\u2014`}</td></tr>`;
+            }).join("");
+            window.pcwStartupEntries = list;
+            root.innerHTML = `
+                <div class="pcw-mode-notice pcw-mode-notice-info">
+                    ${list.length} startup entr${list.length === 1 ? "y" : "ies"}. You can disable or re-enable
+                    <strong>your own</strong> startup entries (HKCU Run keys and your Startup folder shortcuts).
+                    Every disable is backed up and restorable. Essential Windows components are never touched.
+                </div>
+                ${rows
+                    ? `<div class="pcw-table-wrap" style="margin-top:16px;"><table class="pcw-table"><thead><tr><th>Name</th><th>Command / Location</th><th>State</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`
+                    : `<div class="pcw-alert pcw-alert-info" style="margin-top:16px;">No startup applications found.</div>`}`;
+        } catch (err) {
+            root.innerHTML = `<div class="pcw-alert pcw-alert-error">Startup apps unavailable: ${escapeHtml(err.message)}</div>`;
+        }
+    };
+    window.pcwToggleStartup = async function (index) {
+        const entry = (window.pcwStartupEntries || [])[index];
+        if (!entry || !entry.source) return;
+        const action = entry.enabled ? "disable" : "enable";
+        if (!window.confirm(`${action === "disable" ? "Disable" : "Re-enable"} startup entry "${entry.name}"?${action === "disable" ? " It is backed up and can be re-enabled here." : ""}`)) return;
+        try {
+            await api.startupToggle({ name: entry.name, action, source: entry.source, confirm: true });
+            notify(`Startup entry "${entry.name}" ${action}d.`, "success");
+            pcwRenderStartupApps();
+        } catch (err) {
+            notify("Startup toggle failed: " + escapeHtml(err.message), "error");
+        }
+    };
+
+    // ---------- Registry Fixer (Phase B) ----------
+    async function initRegistryFixer() {
+        const root = document.getElementById("pcwRegistryRoot");
+        if (!root) return;
+        const scanBtn = document.getElementById("pcwRegScanBtn");
+        const backupsBtn = document.getElementById("pcwRegBackupsBtn");
+        const box = document.getElementById("pcwRegResultBox");
+        if (!scanBtn || !box) return;
+        scanBtn.addEventListener("click", async () => {
+            scanBtn.disabled = true;
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div>`;
+            try {
+                const data = await api.registryScan();
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Registry Fixer", escapeHtml(data.error || ""));
+                    return;
+                }
+                const issues = data.issues || [];
+                if (!issues.length) {
+                    box.innerHTML = `<div class="pcw-alert pcw-alert-info">No verified registry issues found in the supported areas (HKCU Run/RunOnce).</div>`;
+                    return;
+                }
+                const rows = issues.map((i) => `
+                    <tr><td>${escapeHtml(i.description || "")}</td><td style="max-width:280px;word-break:break-all; color:#71717A;">${escapeHtml(i.detail?.target || "")}</td><td><input type="checkbox" class="pcw-reg-issue" value="${escapeHtml(i.issueId)}" checked></td></tr>`).join("");
+                box.innerHTML = `
+                    <div class="pcw-mode-notice ok">Found ${issues.length} verified issue(s). Each fix is backed up before the value is removed, and can be restored from the backups list.</div>
+                    <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Issue</th><th>Missing target</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
+                    <div class="pcw-btn-group" style="margin-top:12px;">
+                        <button class="pcw-btn pcw-btn-primary" id="pcwRegFixBtn">Fix Selected (with backup)</button>
+                    </div>`;
+                document.getElementById("pcwRegFixBtn").addEventListener("click", async () => {
+                    const ids = Array.from(document.querySelectorAll(".pcw-reg-issue:checked")).map((cb) => cb.value);
+                    if (!ids.length) { notify("No issues selected.", "warn"); return; }
+                    if (!window.confirm(`Fix ${ids.length} registry issue(s)? Each affected value is backed up first and can be restored.`)) return;
+                    try {
+                        const res = await api.registryFix({ issues: ids, confirm: true });
+                        const fixed = (res.fixed || []).length;
+                        const errs = (res.errors || []).length;
+                        notify(`Fixed ${fixed} issue(s)${errs ? " — " + errs + " skipped" : ""}. Backups saved.`, errs ? "warn" : "success");
+                        scanBtn.click();
+                    } catch (err) {
+                        notify("Registry fix failed: " + escapeHtml(err.message), "error");
+                    }
+                });
+            } catch (err) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-error">Registry scan failed: ${escapeHtml(err.message)}</div>`;
+            } finally {
+                scanBtn.disabled = false;
+            }
+        });
+        if (backupsBtn) backupsBtn.addEventListener("click", async () => {
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div>`;
+            try {
+                const data = await api.registryBackups();
+                if (isAgentError(data)) {
+                    box.innerHTML = renderAgentRequiredBanner("Registry Backups", escapeHtml(data.error || ""));
+                    return;
+                }
+                const backups = data.backups || [];
+                if (!backups.length) {
+                    box.innerHTML = `<div class="pcw-alert pcw-alert-info">No backups stored yet — they appear here after the first disable/fix.</div>`;
+                    return;
+                }
+                const rows = backups.map((b) => `
+                    <tr><td>${escapeHtml(b.backupId)}</td><td>${escapeHtml(b.kind)}</td><td style="max-width:260px;word-break:break-all;">${escapeHtml(b.subkey || b.filePath || "\u2014")}</td><td>${escapeHtml(b.valueName || "\u2014")}</td><td>${b.restored ? "Restored" : `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRegistryRestore('${escapeHtml(b.backupId)}')">Restore</button>`}</td></tr>`).join("");
+                box.innerHTML = `
+                    <div class="pcw-mode-notice ok">${backups.length} backup(s) stored locally in the agent's SQLite database.</div>
+                    <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Backup</th><th>Kind</th><th>Key / Path</th><th>Value</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            } catch (err) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-error">Could not list backups: ${escapeHtml(err.message)}</div>`;
+            }
+        });
+    }
+    window.pcwRegistryRestore = async function (backupId) {
+        if (!window.confirm("Restore this backup? The registry value / startup shortcut will be put back exactly as it was.")) return;
+        try {
+            await api.registryRestore({ backupId, confirm: true });
+            notify("Backup restored.", "success");
+            document.getElementById("pcwRegBackupsBtn")?.click();
+        } catch (err) {
+            notify("Restore failed: " + escapeHtml(err.message), "error");
+        }
+    };
+
     // ---------- History ----------
     async function initHistory() {
         const root = document.getElementById("pcwHistoryRoot");
@@ -802,7 +1320,28 @@ window.pcwLoadingAgent = (result) => {
         root.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128198;</span><div><h3 class="pcw-card-title">History</h3><p class="pcw-card-subtitle">Loading history...</p></div></div></div>`;
         try {
             const data = await api.history();
-            renderHistory(root, data.scans || [], data.cleanups || []);
+            if (isAgentError(data)) {
+                const webHistory = getBrowserHistory();
+                const rows = webHistory.map((h) => `
+                    <tr>
+                        <td>${escapeHtml(h.id)}</td>
+                        <td>${escapeHtml(h.operationType)}</td>
+                        <td><span class="pcw-list-badge">${escapeHtml(h.status)}</span></td>
+                        <td>${h.itemsAffected ?? 0}</td>
+                        <td>${formatBytes(h.bytesAffected ?? 0)}</td>
+                        <td>${formatDate(h.timestamp)}</td>
+                    </tr>`).join("");
+                root.innerHTML = `
+                    ${renderAgentRequiredBanner("Local Agent Scan & Cleanup History", "Showing real browser-side Web Cleaner activity stored locally on this device.")}
+                    <div class="pcw-card">
+                        <div class="pcw-card-header"><span class="pcw-card-icon">&#128198;</span><div><h3 class="pcw-card-title">Browser Web Cleaner History</h3><p class="pcw-card-subtitle">Same-origin storage inspections and cleanups</p></div></div>
+                        ${rows
+                            ? `<div class="pcw-table-wrap"><table class="pcw-table"><thead><tr><th>ID</th><th>Operation</th><th>Status</th><th>Items</th><th>Size</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></div>`
+                            : `<p style="color:#71717A;">No browser cleanup activity recorded yet.</p>`}
+                    </div>`;
+                return;
+            }
+            renderHistory(root, (data && data.scans) || [], (data && data.cleanups) || []);
         } catch (err) {
             root.innerHTML = `<div class="pcw-alert pcw-alert-error">Failed to load history: ${escapeHtml(err.message)}</div>`;
         }
@@ -855,41 +1394,46 @@ window.pcwLoadingAgent = (result) => {
     async function initSettings() {
         const root = document.getElementById("pcwSettingsRoot");
         if (!root) return;
+        let data = {};
         try {
-            const data = await api.status();
-            root.innerHTML = `
-                <div class="pcw-card">
-                    <div class="pcw-card-header"><span class="pcw-card-icon">🎨</span><div><h3 class="pcw-card-title">Appearance</h3><p class="pcw-card-subtitle">Dark or light workspace theme</p></div></div>
-                    <div class="pcw-btn-group">
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('dark')">🌙 Dark</button>
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('light')">☀️ Light</button>
-                    </div>
-                </div>
-                <div class="pcw-card">
-                    <div class="pcw-card-header"><span class="pcw-card-icon">&#128273;</span><div><h3 class="pcw-card-title">Agent Settings</h3><p class="pcw-card-subtitle">Local companion agent configuration</p></div></div>
-                    <div style="font-size:0.88rem;line-height:1.6;">
-                        <p><strong>Agent URL:</strong> <code>${escapeHtml(data.agentUrl || "Not configured")}</code></p>
-                        <p><strong>Agent Connected:</strong> <span style="color:${data.agentConnected ? "#22C55E" : "#EF4444"}">${data.agentConnected ? "Yes" : "No"}</span></p>
-                        <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
-                        <p><strong>Platform:</strong> ${escapeHtml(data.platform)}</p>
-                        <p><strong>Last Health Check:</strong> ${data.lastHealthCheck || "\u2014"}</p>
-                    </div>
-                    <div style="margin-top:16px;">
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh Status</button>
-                    </div>
-                </div>
-                <div class="pcw-card">
-                    <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pair Mobile Device</h3><p class="pcw-card-subtitle">Native agent for Android/iOS</p></div></div>
-                    <div style="font-size:0.88rem;line-height:1.6;">
-                        <p>Install the WebZoneBW agent app, then pair using the code below.</p>
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()">Create Pairing Code</button>
-                        <div id="pcwPairingBox" style="margin-top:12px;"></div>
-                    </div>
-                </div>
-            `;
+            data = await api.status();
         } catch (err) {
-            root.innerHTML = `<div class="pcw-alert pcw-alert-error">Settings unavailable: ${escapeHtml(err.message)}</div>`;
+            data = { success: false, agentConnected: false, error: err.message };
         }
+        const connected = data.agentConnected === true;
+        const currentTheme = (function () { try { return localStorage.getItem(PCW_THEME_KEY) || "dark"; } catch (e) { return "dark"; } })();
+        root.innerHTML = `
+            <div class="pcw-card" style="margin-bottom:16px;">
+                <div class="pcw-card-header"><span class="pcw-card-icon">🎨</span><div><h3 class="pcw-card-title">Appearance</h3><p class="pcw-card-subtitle">Dark or light workspace theme (current: ${escapeHtml(currentTheme)})</p></div></div>
+                <div class="pcw-btn-group">
+                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('dark')">🌙 Dark</button>
+                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('light')">☀️ Light</button>
+                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('system')">💻 System</button>
+                </div>
+            </div>
+            <div class="pcw-card" style="margin-bottom:16px;">
+                <div class="pcw-card-header"><span class="pcw-card-icon">&#128273;</span><div><h3 class="pcw-card-title">Agent &amp; Access Scope</h3><p class="pcw-card-subtitle">Local companion agent configuration</p></div></div>
+                <div style="font-size:0.88rem;line-height:1.6;">
+                    <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Sandbox Mode (no OS file access)"}</p>
+                    <p><strong>Agent URL:</strong> <code>${escapeHtml(data.agentUrl || "Not connected on this host")}</code></p>
+                    <p><strong>Agent Connected:</strong> <span style="color:${connected ? "#22C55E" : "#F59E0B"}">${connected ? "Yes" : "No"}</span></p>
+                    <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
+                    <p><strong>Platform:</strong> ${escapeHtml(data.platform || navigator.platform || "Unknown")}</p>
+                    <p><strong>Last Health Check:</strong> ${data.lastHealthCheck || "\u2014"}</p>
+                </div>
+                <div style="margin-top:16px;">
+                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh Status</button>
+                </div>
+            </div>
+            <div class="pcw-card">
+                <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pair Mobile Device</h3><p class="pcw-card-subtitle">Native agent for Android/iOS</p></div></div>
+                <div style="font-size:0.88rem;line-height:1.6;">
+                    <p>Requires the PC Cleaner backend pairing service. Available when connected to a compatible host/agent.</p>
+                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${connected ? "" : "disabled"}>Create Pairing Code</button>
+                    <div id="pcwPairingBox" style="margin-top:12px;"></div>
+                </div>
+            </div>
+        `;
     }
     window.pcwRefreshStatus = async function () {
         try {
@@ -904,11 +1448,16 @@ window.pcwLoadingAgent = (result) => {
         try {
             const data = await api.pairingCreate();
             const box = document.getElementById("pcwPairingBox");
+            if (!box) return;
+            if (!data || data.success === false || !data.pairingCode) {
+                box.innerHTML = `<div class="pcw-alert pcw-alert-warn">${escapeHtml(data?.error || "Pairing service is not available on this host.")}</div>`;
+                return;
+            }
             box.innerHTML = `
                 <div class="pcw-card" style="margin-top:0;">
                     <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pairing Code</h3><p class="pcw-card-subtitle">Scan with the WebZoneBW agent app</p></div></div>
                     <div style="font-family:ui-monospace;font-size:2rem;letter-spacing:0.3em;text-align:center;padding:18px;background:rgba(0,140,255,0.06);border:1px dashed #008CFF;border-radius:12px;color:#008CFF;font-weight:700;margin:14px 0;">${escapeHtml(data.pairingCode)}</div>
-                    <p style="font-size:0.85rem;color:#71717A;">Expires at ${new Date(data.expiresAt).toLocaleTimeString()}. Single use.</p>
+                    <p style="font-size:0.85rem;color:#71717A;">Expires at ${data.expiresAt ? new Date(data.expiresAt).toLocaleTimeString() : "shortly"}. Single use.</p>
                 </div>`;
             notify("Pairing code created.", "success");
         } catch (err) {

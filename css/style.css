@@ -2859,6 +2859,61 @@ body.light-mode .legal-table code {
     background: rgba(2, 132, 199, 0.08);
 }
 
+/* Legal review required callout flag */
+.legal-page .legal-review-flag {
+    margin: 40px clamp(16px, 3vw, 32px) 0;
+    padding: 24px clamp(16px, 3vw, 24px);
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    border-left: 4px solid #ef4444;
+    border-radius: 16px;
+    scroll-margin-top: 90px;
+}
+
+.legal-page .legal-review-flag h2 {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    color: #ef4444;
+    line-height: 1.35;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.legal-page .legal-review-flag p {
+    margin: 0 0 12px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+}
+
+.legal-page .legal-review-flag ul {
+    margin: 0;
+    padding-left: 22px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+}
+
+.legal-page .legal-review-flag li {
+    margin-bottom: 8px;
+}
+
+.legal-page .legal-review-flag code {
+    color: var(--brand-cyan);
+    background: rgba(56, 189, 248, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+body.light-mode .legal-page .legal-review-flag {
+    background: rgba(239, 68, 68, 0.06);
+    border-color: rgba(239, 68, 68, 0.2);
+}
+
+body.light-mode .legal-page .legal-review-flag h2 {
+    color: #b91c1c;
+}
+
 /* TOC single-column + tighter padding on small screens */
 @media (max-width: 640px) {
     .legal-toc {

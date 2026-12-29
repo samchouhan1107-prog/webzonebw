@@ -103,6 +103,92 @@ BLOCKED_PREFIXES = [
     r"C:\Windows\WinRE",
 ]
 
+# ---------------------------------------------------------------------------
+# Safety switch for destructive cleanup operations
+# ---------------------------------------------------------------------------
+# Set to False by default. Cleanup execution is DISABLED until recoverable
+# deletion (Recycle Bin) has been implemented AND tested on a Windows host.
+# When False, run_cleanup() returns a maintenance warning and performs NO
+# file deletion. Scanning and preview remain fully available.
+CLEANUP_ENABLED = False
+
+# ---------------------------------------------------------------------------
+# Recycle Bin (recoverable deletion)
+# ---------------------------------------------------------------------------
+
+
+def move_to_recycle_bin(path):
+    """Move a file to the Windows Recycle Bin using SHFileOperationW.
+
+    Uses FOF_ALLOWUNDO so the operation is recoverable. Never permanently
+    deletes files. Returns (success: bool, error: str|None).
+    """
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [
+                ("hwnd", ctypes.wintypes.HWND),
+                ("wFunc", ctypes.wintypes.UINT),
+                ("pFrom", ctypes.wintypes.LPCWSTR),
+                ("pTo", ctypes.wintypes.LPCWSTR),
+                ("fFlags", ctypes.c_int),
+                ("fAnyOperationsAborted", ctypes.wintypes.BOOL),
+                ("hNameMappings", ctypes.wintypes.HANDLE),
+                ("lpszProgressTitle", ctypes.wintypes.LPCWSTR),
+            ]
+
+        FO_MOVE = 0x0001
+        FOF_ALLOWUNDO = 0x0040
+        FOF_NOCONFIRMATION = 0x0010
+        FOF_SILENT = 0x0004
+
+        # pFrom must be double-null terminated, absolute path
+        from_str = os.path.abspath(path) + "\0\0"
+
+        op = SHFILEOPSTRUCTW()
+        op.hwnd = 0
+        op.wFunc = FO_MOVE
+        op.pFrom = from_str
+        op.pTo = None
+        op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT
+        op.fAnyOperationsAborted = False
+        op.hNameMappings = None
+        op.lpszProgressTitle = None
+
+        result = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if result != 0:
+            return False, "SHFileOperationW failed with error code %d" % result
+        if op.fAnyOperationsAborted:
+            return False, "Recycle Bin operation was aborted"
+        return True, None
+    except Exception as e:
+        return False, str(e)
+
+
+RESULT_SUCCESS = "SUCCESS"
+RESULT_PARTIAL = "PARTIAL"
+RESULT_UNSUPPORTED = "UNSUPPORTED"
+RESULT_PERMISSION_DENIED = "PERMISSION_DENIED"
+RESULT_TOOL_MISSING = "TOOL_MISSING"
+RESULT_FAILED = "FAILED"
+
+# ---------------------------------------------------------------------------
+# Standard diagnostic result contract
+# ---------------------------------------------------------------------------
+
+
+def _contract(status, data=None, error=None, tool=_TOOL_NATIVE):
+    """Build a standard diagnostic result dict."""
+    return {
+        "status": status,
+        "data": data if data is not None else {},
+        "error": error,
+        "tool": tool,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
 PERSONAL_FOLDERS = [
     "\\Documents\\",
     "\\Desktop\\",
@@ -112,59 +198,96 @@ PERSONAL_FOLDERS = [
 ]
 
 # ---------------------------------------------------------------------------
+# DPAPI protection for sensitive identity data (Windows only)
+# ---------------------------------------------------------------------------
+def _dpapi_encrypt(data: bytes) -> bytes:
+    """Encrypt bytes using Windows DPAPI (CryptProtectData, current user)."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+        crypt32 = ctypes.windll.crypt32
+        input_blob = _DATA_BLOB()
+        output_blob = _DATA_BLOB()
+        input_data = ctypes.create_string_buffer(data, len(data))
+        input_blob.cbData = len(data)
+        input_blob.pbData = ctypes.cast(input_data, ctypes.POINTER(ctypes.c_byte))
+
+        if crypt32.CryptProtectData(
+            ctypes.byref(input_blob),
+            ctypes.c_wchar_p("WebZoneBW PC Cleaner Identity"),
+            None, None, None, 0, ctypes.byref(output_blob)
+        ):
+            result = ctypes.string_at(output_blob.pbData, output_blob.cbData)
+            crypt32.LocalFree(output_blob.pbData)
+            return result
+    except Exception:
+        pass
+    return data  # fallback: return unencrypted (caller must handle)
+
+
+def _dpapi_decrypt(data: bytes) -> bytes:
+    """Decrypt bytes using Windows DPAPI (CryptUnprotectData, current user)."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+        crypt32 = ctypes.windll.crypt32
+        input_blob = _DATA_BLOB()
+        output_blob = _DATA_BLOB()
+        input_data = ctypes.create_string_buffer(data, len(data))
+        input_blob.cbData = len(data)
+        input_blob.pbData = ctypes.cast(input_data, ctypes.POINTER(ctypes.c_byte))
+
+        if crypt32.CryptUnprotectData(
+            ctypes.byref(input_blob),
+            None, None, None, None, 0, ctypes.byref(output_blob)
+        ):
+            result = ctypes.string_at(output_blob.pbData, output_blob.cbData)
+            crypt32.LocalFree(output_blob.pbData)
+            return result
+    except Exception:
+        pass
+    return data  # fallback: return as-is
+
+# ---------------------------------------------------------------------------
 # Identity / token storage
 # ---------------------------------------------------------------------------
 def _identity_dir():
     return os.path.dirname(AGENT_ID_FILE)
 
 def _secure_write_identity(data):
-    """Write identity file with user-only permissions where possible."""
+    """Write identity file with user-only permissions where possible.
+    Sensitive fields (deviceToken) are DPAPI-encrypted on Windows."""
     d = _identity_dir()
     if d and not os.path.isdir(d):
         os.makedirs(d, exist_ok=True)
+
+    # Encrypt sensitive token before writing
+    write_data = dict(data)
+    token = write_data.get("deviceToken")
+    if token:
+        encrypted = _dpapi_encrypt(token.encode("utf-8"))
+        import base64
+        write_data["deviceToken"] = base64.b64encode(encrypted).decode("ascii")
+        write_data["tokenEncrypted"] = True
+
+    with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
+        json.dump(write_data, f, indent=2)
     # On Windows, set file ACL to current user only (best effort)
     try:
-        import win32security, win32con  # pywin32 if available
-        _harden_identity_file(d)
-    except Exception:
-        pass
-    with open(AGENT_ID_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-def _harden_identity_file(d):
-    """Restrict identity file ACL to the current user (best effort on Windows)."""
-    try:
-        import win32security
-        import win32con
-        # Disable inheritance and grant only current user full control
-        sid = win32security.GetTokenSid(
-            win32security.OpenProcessToken(
-                win32security.GetCurrentProcess(),
-                win32con.TOKEN_QUERY
-            ),
-            win32security.TokenPrimary
-        )
-        desc = win32security.SetSecurityInfo(
-            None, 0, 0, [], [], [],
-            [(win32security.DACL_SECURITY_INFORMATION, sid, win32security.ACCESS_ALLOWED)]
-        )
+        _harden_identity_file_best_effort()
     except Exception:
         pass
 
-def _harden_identity_file_best_effort(d):
-    """Best-effort ACL hardening without pywin32 (ACL not enforced on all FS)."""
-    try:
-        import win32security
-        import win32con
-        current_user = os.environ.get("USERNAME")
-        # Use icacls via subprocess as a portable fallback
-        subprocess.run(
-            ["icacls", AGENT_ID_FILE, "/inheritance:r", "/grant:r",
-             f"{os.environ.get('USERNAME', '*')}:(R,W)", "/C"],
-            check=False, capture_output=True, timeout=5
-        )
-    except Exception:
-        pass
 
 def load_identity():
     """Load device identity from disk. Returns dict or None."""
@@ -173,10 +296,26 @@ def load_identity():
     try:
         with open(AGENT_ID_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict) and data.get("deviceId") and data.get("deviceToken"):
-            return data
-        return None
-    except (OSError, json.JSONDecodeError):
+        if not isinstance(data, dict):
+            return None
+        if not data.get("deviceId"):
+            return None
+        token = data.get("deviceToken")
+        if not token:
+            return None
+        # Decrypt token if it was DPAPI-encrypted
+        if data.get("tokenEncrypted"):
+            try:
+                import base64
+                raw = base64.b64decode(token.encode("ascii"))
+                decrypted = _dpapi_decrypt(raw)
+                data["deviceToken"] = decrypted.decode("utf-8")
+            except Exception:
+                # Cannot decrypt — treat as invalid
+                return None
+        data["tokenEncrypted"] = None
+        return data
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
 
 def save_identity(device_id, device_token, token_expires_at, poll_interval_ms):
@@ -1004,6 +1143,22 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
     if not confirm:
         return {"status": "error", "error": "Confirmation required."}
 
+    # Cleanup execution is disabled until recoverable deletion (Recycle Bin)
+    # has been implemented AND tested on a Windows host. Scanning and preview
+    # remain fully available.
+    if not CLEANUP_ENABLED:
+        return {
+            "status": "maintenance",
+            "error": "Cleanup execution is temporarily disabled. Recoverable deletion "
+                     "(Recycle Bin) is being validated on this host. Scanning and "
+                     "preview remain available.",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "skipped": [],
+            "completedAt": datetime.now(timezone.utc).isoformat(),
+        }
+
     global _ACTIVE_OPERATION
     with _OPERATION_LOCK:
         if _ACTIVE_OPERATION is not None:
@@ -1013,6 +1168,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                 "filesDeleted": 0,
                 "spaceFreedBytes": 0,
                 "errors": [],
+                "skipped": [],
             }
         _ACTIVE_OPERATION = operation_id or operation_type
 
@@ -1024,6 +1180,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                 "filesDeleted": 0,
                 "spaceFreedBytes": 0,
                 "errors": [],
+                "skipped": [],
                 "completedAt": datetime.now(timezone.utc).isoformat(),
             }
 
@@ -1032,12 +1189,14 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
             "filesDeleted": 0,
             "spaceFreedBytes": 0,
             "errors": [],
+            "skipped": [],
             "completedAt": datetime.now(timezone.utc).isoformat()
         }
 
         freed = 0
         deleted = 0
         errors = []
+        skipped = []
 
         def _check_cancelled():
             if operation_id and operation_id in CANCELLED_OPERATIONS:
@@ -1068,15 +1227,19 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                                 errors.append(f"Locked: {entry.path}")
                                 continue
                             fsize = entry.stat(follow_symlinks=False).st_size
-                            os.remove(entry.path)
-                            freed += fsize
-                            deleted += 1
-                        elif entry.is_dir(follow_symlinks=False):
-                            try:
-                                os.rmdir(entry.path)
+                            ok, err = move_to_recycle_bin(entry.path)
+                            if ok:
+                                freed += fsize
                                 deleted += 1
-                            except OSError:
-                                pass
+                            else:
+                                errors.append(f"Recycle Bin failed: {entry.path} — {err}")
+                                skipped.append(f"Skipped: {entry.path} — {err}")
+                            continue
+                        elif entry.is_dir(follow_symlinks=False):
+                            # Directories are not sent to Recycle Bin individually
+                            # to avoid recursive deletion risks. Skip with a note.
+                            skipped.append(f"Skipped directory: {entry.path}")
+                            continue
                     except (OSError, PermissionError) as e:
                         errors.append(str(e))
         elif operation_type == "recycle-bin":
@@ -1132,9 +1295,13 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
                         continue
                     try:
                         fsize = os.path.getsize(fpath)
-                        os.remove(fpath)
-                        freed += fsize
-                        deleted += 1
+                        ok, err = move_to_recycle_bin(fpath)
+                        if ok:
+                            freed += fsize
+                            deleted += 1
+                        else:
+                            errors.append(f"Recycle Bin failed: {fpath} — {err}")
+                            skipped.append(f"Skipped: {fpath} — {err}")
                     except OSError as e:
                         errors.append(str(e))
                 try:
@@ -1148,6 +1315,7 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
         results["spaceFreedBytes"] = freed
         results["filesDeleted"] = deleted
         results["errors"] = errors
+        results["skipped"] = skipped
         if errors:
             results["status"] = "completed-with-errors"
         return results
