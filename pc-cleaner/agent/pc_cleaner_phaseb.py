@@ -6,8 +6,8 @@ Implements the remaining cleanup features on top of the proven Phase 2
 engine, strictly local and offline:
 
   1. Large Files Finder   (read-only, configurable min size)
-  2. Downloads Cleaner    (Recycle Bin deletion, review-before-clean)
-  3. Deep Clean           (explicit allowlist only, Recycle Bin, skip
+  2. Downloads Cleaner    (safe deletion, review-before-clean)
+  3. Deep Clean           (explicit allowlist only, safe deletion, skip
                            active/locked/protected files)
   4. Startup Manager      (enable/disable HKCU Run values + Startup
                            folder shortcuts, with automatic backup and
@@ -17,7 +17,7 @@ engine, strictly local and offline:
                            change; restore; explicit confirmation)
 
 Safety invariants (mirrors the Phase 2 engine):
-  - Deletions go to the Recycle Bin by default. Permanent deletion is
+  - Deletions go to safe temporary storage by default. Permanent deletion is
     NOT offered at all in this module.
   - Every mutating endpoint requires confirm=true AND an explicit
     target list built from a scan — blind cleanup is impossible.
@@ -41,6 +41,7 @@ from pc_cleaner_agent_core import (
     detect_locked_file,
     get_size_bytes,
     count_files,
+    CLEANUP_ENABLED,
 )
 
 VERSION_B = "1.0.0"
@@ -270,7 +271,17 @@ def scan_downloads():
 
 
 def clean_downloads(paths, confirm=False):
-    """Move selected Downloads files to the Recycle Bin (never permanent)."""
+    """Move selected Downloads files to safe temporary storage (never permanent)."""
+    if not CLEANUP_ENABLED:
+        return {
+            "success": False,
+            "status": "maintenance",
+            "error": "Cleanup execution is temporarily disabled in maintenance mode.",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "skipped": [],
+        }
     if not confirm:
         raise ValueError("Confirmation required (confirm=true)")
     if not isinstance(paths, list) or not paths:
@@ -303,7 +314,7 @@ def clean_downloads(paths, confirm=False):
         "filesDeleted": deleted,
         "spaceFreedBytes": freed,
         "errors": errors,
-        "method": "recycle-bin",
+        "method": "temp-files",
     }
 
 
@@ -401,11 +412,21 @@ def deep_clean_scan():
 
 
 def deep_clean_run(category_ids, confirm=False):
-    """Move the files listed by deep_clean_scan to the Recycle Bin.
+    """Move the files listed by deep_clean_scan to safe temporary storage.
 
     Re-derives the file list server-side at execution time (never trusts
     client paths for Deep Clean) and skips locked files.
     """
+    if not CLEANUP_ENABLED:
+        return {
+            "success": False,
+            "status": "maintenance",
+            "error": "Cleanup execution is temporarily disabled in maintenance mode.",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "skipped": [],
+        }
     if not confirm:
         raise ValueError("Confirmation required (confirm=true)")
     if not isinstance(category_ids, list) or not category_ids:
@@ -447,7 +468,7 @@ def deep_clean_run(category_ids, confirm=False):
         "spaceFreedBytes": freed,
         "skippedLocked": skipped,
         "errors": errors,
-        "method": "recycle-bin",
+        "method": "temp-files",
     }
 
 
@@ -557,6 +578,13 @@ def startup_toggle(name, action, source, confirm=False):
     disable (shortcut): the file is moved to WebZoneBWDisabled\\.
     enable  (shortcut): the file is moved back.
     """
+    if not CLEANUP_ENABLED:
+        return {
+            "success": False,
+            "status": "maintenance",
+            "error": "Startup modification is temporarily disabled in maintenance mode.",
+            "action": action,
+        }
     if not confirm:
         raise ValueError("Confirmation required (confirm=true)")
     if action not in ("disable", "enable"):
@@ -699,6 +727,14 @@ def _command_target(value):
 
 def registry_fix(issues, confirm=False):
     """Fix confirmed registry issues. Backs up every value BEFORE deleting."""
+    if not CLEANUP_ENABLED:
+        return {
+            "success": False,
+            "status": "maintenance",
+            "error": "Registry modification is temporarily disabled in maintenance mode.",
+            "fixed": [],
+            "errors": [],
+        }
     if not confirm:
         raise ValueError("Confirmation required (confirm=true)")
     if not isinstance(issues, list) or not issues:
@@ -771,6 +807,13 @@ def registry_backups():
 def registry_restore(backup_id, confirm=False):
     """Restore a backed-up registry value (recreate it) or undo a
     startup-shortcut disable by moving the file back."""
+    if not CLEANUP_ENABLED:
+        return {
+            "success": False,
+            "status": "maintenance",
+            "error": "Registry restore is temporarily disabled in maintenance mode.",
+            "restored": None,
+        }
     if not confirm:
         raise ValueError("Confirmation required (confirm=true)")
     if not backup_id or not isinstance(backup_id, str):

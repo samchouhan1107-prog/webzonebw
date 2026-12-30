@@ -173,15 +173,195 @@
     let idleTimer = null;
     let messageHistory = []; // array of { role: "user"|"bot", text: string }
 
-    function getHistory() {
-        return messageHistory.slice();
+    // ---------- Live Support Config ----------
+    const SUPPORT_API_BASE = "/api/support";
+    const VISITOR_ID_KEY = "webzonebw_visitor_id";
+    const CONVERSATION_ID_KEY = "webzonebw_conversation_id";
+    let visitorId = null;
+    let conversationId = null;
+    let visitorName = null;
+    let visitorEmail = null;
+    let sseRes = null;
+    let sseConnected = false;
+    let aiMode = true; // true = AI responds, false = human admin
+    let adminMode = false; // true = admin viewing inbox
+
+    // ---------- Visitor Identity ----------
+    function getOrCreateVisitorId() {
+        try {
+            const existing = sessionStorage.getItem(VISITOR_ID_KEY);
+            if (existing) return existing;
+            let newId;
+            if (typeof crypto !== "undefined" && crypto.randomUUID) {
+                newId = "v_" + crypto.randomUUID();
+            } else {
+                newId = "v_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+            }
+            sessionStorage.setItem(VISITOR_ID_KEY, newId);
+            return newId;
+        } catch (e) {
+            return "v_" + Date.now().toString(36);
+        }
     }
 
-    function addToHistory(role, text) {
-        messageHistory.push({ role, text });
-        if (messageHistory.length > 20) messageHistory.shift();
+    function getConversationId() {
+        try {
+            return sessionStorage.getItem(CONVERSATION_ID_KEY);
+        } catch (e) { return null; }
     }
-    const IDLE_MS = 999 * 1000; // 999 seconds auto-close
+
+    function setConversationId(id) {
+        try { sessionStorage.setItem(CONVERSATION_ID_KEY, id); } catch (e) {}
+    }
+
+    async function initVisitor() {
+        visitorId = getOrCreateVisitorId();
+        conversationId = getConversationId();
+        try {
+            const res = await fetch(`${SUPPORT_API_BASE}/visitor`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ visitorId, name: visitorName, email: visitorEmail })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (!conversationId && data.conversation) {
+                    conversationId = data.conversation.conversationId;
+                    setConversationId(conversationId);
+                }
+                aiMode = data.conversation ? data.conversation.mode === "ai" : true;
+            }
+        } catch (e) {
+            console.warn("[Support] Visitor init failed:", e.message);
+        }
+    }
+
+    // ---------- SSE Connection (Real-time) ----------
+    function connectSse() {
+        if (!visitorId) return;
+        if (sseRes) {
+            try { sseRes.close(); } catch (e) {}
+            sseRes = null;
+        }
+        const es = new EventSource(`${SUPPORT_API_BASE}/stream?visitorId=${encodeURIComponent(visitorId)}`);
+        sseRes = es;
+        es.onopen = () => { sseConnected = true; };
+        es.onerror = () => {
+            sseConnected = false;
+            try { es.close(); } catch (e) {}
+            setTimeout(connectSse, 5000); // reconnect after 5s
+        };
+        es.addEventListener("connected", (e) => {
+            try { const d = JSON.parse(e.data); sseConnected = true; } catch (err) {}
+        });
+        es.addEventListener("history", (e) => {
+            try {
+                const d = JSON.parse(e.data);
+                if (d.conversationId) setConversationId(d.conversationId);
+                if (d.messages && d.messages.length) renderHistory(d.messages);
+                aiMode = d.mode === "ai";
+            } catch (err) {}
+        });
+        es.addEventListener("new_message", (e) => {
+            try {
+                const d = JSON.parse(e.data);
+                if (d.senderType === "visitor" && d.senderId === visitorId) return; // echo
+                addIncomingMessage(d.content, "bot", d.timestamp);
+                if (d.senderType === "admin") aiMode = false; // human replied
+            } catch (err) {}
+        });
+        es.addEventListener("admin_typing", (e) => {
+            try { const d = JSON.parse(e.data); showTypingIndicator(d.isTyping); } catch (err) {}
+        });
+        es.addEventListener("message_sent", (e) => {
+            // delivery confirmation for our own messages
+        });
+    }
+
+    function closeSse() {
+        if (sseRes) { try { sseRes.close(); } catch (e) {} sseRes = null; }
+        sseConnected = false;
+    }
+
+    // ---------- Message Helpers ----------
+    async function sendVisitorMessage(text) {
+        if (!conversationId) {
+            await initVisitor();
+        }
+        if (!conversationId) return;
+        try {
+            const res = await fetch(`${SUPPORT_API_BASE}/messages`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ conversationId, visitorId, content: text, mode: aiMode ? "ai" : "human" })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                addOutgoingMessage(text, data.timestamp);
+            }
+        } catch (e) {
+            console.warn("[Support] Send failed:", e.message);
+        }
+    }
+
+    function addOutgoingMessage(text, timestamp) {
+        const messages = document.getElementById("webzonebw-chatbox-messages");
+        if (!messages) return;
+        const bubble = document.createElement("div");
+        bubble.className = "webzonebw-chatbox-bubble webzonebw-chatbox-user";
+        bubble.innerHTML = escapeHTML(text) + `<div class="webzonebw-chatbox-meta">${formatTime(timestamp)}</div>`;
+        messages.appendChild(bubble);
+        messages.scrollTop = messages.scrollHeight;
+        addToHistory("user", text);
+    }
+
+    function addIncomingMessage(text, sender, timestamp) {
+        const messages = document.getElementById("webzonebw-chatbox-messages");
+        if (!messages) return;
+        const bubble = document.createElement("div");
+        bubble.className = `webzonebw-chatbox-bubble webzonebw-chatbox-${sender}`;
+        bubble.innerHTML = escapeHTML(text) + `<div class="webzonebw-chatbox-meta">${formatTime(timestamp)}</div>`;
+        messages.appendChild(bubble);
+        messages.scrollTop = messages.scrollHeight;
+        addToHistory(sender === "user" ? "user" : "bot", text);
+    }
+
+    function renderHistory(messages) {
+        const container = document.getElementById("webzonebw-chatbox-messages");
+        if (!container) return;
+        container.innerHTML = "";
+        for (const m of messages) {
+            const bubble = document.createElement("div");
+            bubble.className = `webzonebw-chatbox-bubble webzonebw-chatbox-${m.senderType === "visitor" ? "user" : "bot"}`;
+            bubble.innerHTML = escapeHTML(m.content) + `<div class="webzonebw-chatbox-meta">${formatTime(m.timestamp)}</div>`;
+            container.appendChild(bubble);
+        }
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function formatTime(iso) {
+        if (!iso) return "";
+        try {
+            const d = new Date(iso);
+            return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        } catch (e) { return ""; }
+    }
+
+    function showTypingIndicator(show) {
+        // Visual typing indicator - minimal implementation
+        const existing = document.getElementById("webzonebw-typing-indicator");
+        if (show && !existing) {
+            const el = document.createElement("div");
+            el.id = "webzonebw-typing-indicator";
+            el.className = "webzonebw-chatbox-bubble webzonebw-chatbox-bot";
+            el.innerHTML = `<span>Admin is typing<span class="webzonebw-typing-dots">…</span></span>`;
+            const messages = document.getElementById("webzonebw-chatbox-messages");
+            if (messages) { messages.appendChild(el); messages.scrollTop = messages.scrollHeight; }
+        } else if (!show && existing) {
+            existing.remove();
+        }
+    }
+
 
     // ---------- Helpers ----------
     function escapeHTML(value) {
@@ -508,7 +688,7 @@
         // Greeting
         if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
             return {
-                text: "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?",
+                text: "Hi there! Thanks for reaching out to WebZoneBW support. I can help you with our paid tech services, pricing, or how to request a quote. What would you like to know?",
                 suggestions: ["Paid services", "Pricing", "Request a quote"]
             };
         }
@@ -522,10 +702,10 @@
             };
         }
 
-        // Fallback if AI unavailable
+        // Fallback if AI unavailable — stays alive 24x7 with helpful offline responses
         return {
-            text: "I can help with questions about WebZoneBW Paid Access Services, pricing, and how to request a quote. Ask about a specific service or visit the Paid Services page.",
-            suggestions: ["Paid services", "Pricing", "Request a quote"],
+            text: "I'm still here for you 24/7! While my smart responses are temporarily unavailable, I can still help you with:\n\n• Paid services — request-based technical assistance\n• Pricing — a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nAsk about a specific service or visit the Paid Services page. How can I help?",
+            suggestions: ["Paid services", "Pricing", "Request a quote", "Contact us"],
             link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
         };
     }
@@ -554,11 +734,19 @@
             if (badgeEl) badgeEl.textContent = "";
             // Start inactivity timer: auto-close after IDLE_MS (999s)
             startIdleTimer();
+            // Initialize visitor identity and real-time connection
+            if (!visitorId) {
+                initVisitor().then(() => {
+                    if (isOpen) connectSse();
+                });
+            } else if (!sseConnected) {
+                connectSse();
+            }
             // Welcome message with recommendations on first open
             const messages = document.getElementById("webzonebw-chatbox-messages");
             if (messages && !messages.querySelector(".webzonebw-chatbox-bubble")) {
-                const welcome = "Hello. I'm the WebZoneBW support assistant.\n\nQuick help:\n• Paid services — request-based technical assistance\n• Pricing — quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nType a topic or pick a suggestion below.";
-                addMessage(welcome, "bot", ["Paid services", "Pricing", "Request a quote", "ER Studio Premium"]);
+                const welcome = "Hi there! Thanks for opening WebZoneBW support.\n\nQuick help:\n• Paid services — request-based technical assistance\n• Pricing — a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nType a topic or pick a suggestion below. How can I help you?";
+                addIncomingMessage(welcome, "bot", new Date().toISOString());
             }
             // Don't auto-focus on mobile — popping the keyboard over a
             // full-screen chat before the user taps is jarring. Desktop
@@ -665,16 +853,12 @@
         function sendMessage() {
             const text = input.value.trim();
             if (!text) return;
-            addMessage(text, "user");
+            addOutgoingMessage(text, new Date().toISOString());
             input.value = "";
             clearSuggestions();
             stopIdleTimer(); // user activity resets inactivity timer
-
-            setTimeout(async function () {
-                const response = await buildResponse(text, getHistory());
-                addMessage(response.text, "bot", response.suggestions, response.link, lookupRecommendations(text));
-                startIdleTimer(); // restart timer after bot responds
-            }, 400);
+            sendVisitorMessage(text);
+            startIdleTimer(); // restart timer after sending
         }
 
         /* Live lookup recommendations while typing */

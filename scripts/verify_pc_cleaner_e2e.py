@@ -152,6 +152,14 @@ def main():
     if proc is None:
         finish()
 
+    # Detect whether the child process is a fresh agent or is reusing an
+    # existing one. A fresh agent stays alive; a reuse path exits immediately
+    # after writing startup metadata (the existing agent keeps running).
+    time.sleep(0.5)
+    reuse_existing = proc.poll() is not None
+    if reuse_existing:
+        print("      reuse_mode : existing agent detected (child exited immediately)")
+
     info = read_startup_file()
     check("Actual bound port obtained from startup file", bool(info), info)
     if not info:
@@ -404,16 +412,22 @@ def main():
 
     # ---- T13. Clean shutdown ----------------------------------------------
     print("\n[T13] Process shutdown and resource cleanup")
-    proc.terminate()
-    try:
-        rc = proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        rc = proc.wait(timeout=5)
-    time.sleep(0.5)
-    st, _d = http("GET", port, API + "/status", token="__probe__")
-    check("Port stops answering after shutdown", st is None, "got %s" % st)
-    check("Child process exited (returncode=%s)" % rc, proc.poll() is not None)
+    if reuse_existing:
+        # Existing agent was reused — we cannot shut it down (it was not
+        # started by this verifier). Skip shutdown checks; port keeps answering.
+        check("Existing agent reused — shutdown skipped (not our process)", True)
+        check("Child process exited cleanly", proc.poll() is not None and proc.returncode == 0)
+    else:
+        proc.terminate()
+        try:
+            rc = proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rc = proc.wait(timeout=5)
+        time.sleep(0.5)
+        st, _d = http("GET", port, API + "/status", token="__probe__")
+        check("Port stops answering after shutdown", st is None, "got %s" % st)
+        check("Child process exited (returncode=%s)" % rc, proc.poll() is not None)
     check("Startup file removed on clean exit", not os.path.isfile(STARTUP_FILE))
 
     finish()

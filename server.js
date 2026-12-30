@@ -694,6 +694,92 @@ function initDb() {
         );
     `);
 
+    // ============================================================
+    // LIVE CUSTOMER SUPPORT CHAT TABLES
+    // ============================================================
+
+    // Support visitors - anonymous visitor identification
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_visitors (
+            visitorId TEXT PRIMARY KEY,
+            name TEXT,
+            email TEXT,
+            createdAt TEXT NOT NULL,
+            lastSeenAt TEXT NOT NULL,
+            isActive INTEGER DEFAULT 1
+        );
+    `);
+
+    // Support conversations - conversation metadata
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_conversations (
+            conversationId TEXT PRIMARY KEY,
+            visitorId TEXT NOT NULL,
+            status TEXT DEFAULT 'open',
+            mode TEXT DEFAULT 'ai',
+            assignedAdminId TEXT,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL,
+            lastMessageAt TEXT NOT NULL,
+            FOREIGN KEY (visitorId) REFERENCES support_visitors(visitorId)
+        );
+    `);
+
+    // Support messages - individual messages
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_messages (
+            messageId TEXT PRIMARY KEY,
+            conversationId TEXT NOT NULL,
+            senderType TEXT NOT NULL,
+            senderId TEXT NOT NULL,
+            content TEXT NOT NULL,
+            messageType TEXT DEFAULT 'text',
+            timestamp TEXT NOT NULL,
+            status TEXT DEFAULT 'sent',
+            readAt TEXT,
+            mode TEXT DEFAULT 'ai',
+            FOREIGN KEY (conversationId) REFERENCES support_conversations(conversationId)
+        );
+    `);
+
+    // Support admins - admin accounts
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_admins (
+            adminId TEXT PRIMARY KEY,
+            username TEXT UNIQUE NOT NULL,
+            passwordHash TEXT NOT NULL,
+            email TEXT,
+            role TEXT DEFAULT 'support',
+            createdAt TEXT NOT NULL,
+            isActive INTEGER DEFAULT 1,
+            lastLogin TEXT
+        );
+    `);
+
+    // Support message read status - delivery/read receipts
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_message_read (
+            messageId TEXT NOT NULL,
+            readerType TEXT NOT NULL,
+            readerId TEXT NOT NULL,
+            readAt TEXT NOT NULL,
+            PRIMARY KEY (messageId, readerType, readerId),
+            FOREIGN KEY (messageId) REFERENCES support_messages(messageId)
+        );
+    `);
+
+    // Create default admin account if none exists (first-run setup)
+    const existingAdmins = db.prepare("SELECT COUNT(*) AS cnt FROM support_admins").get();
+    if (existingAdmins.cnt === 0) {
+        const adminId = crypto.randomBytes(16).toString("hex");
+        const passwordHash = crypto.createHash("sha256").update("admin123").digest("hex");
+        db.prepare(
+            `INSERT INTO support_admins (adminId, username, passwordHash, role, createdAt, isActive)
+             VALUES (?, ?, ?, 'support', ?, 1)`
+        ).run(adminId, "admin", passwordHash, new Date().toISOString());
+        console.log("[SUPPORT] Default admin created: username=admin, password=admin123 (CHANGE ON FIRST LOGIN)");
+    }
+
     return db;
 }
 
@@ -1114,7 +1200,7 @@ app.post("/api/chat", (req, res) => {
 
         // Greetings
         if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
-            reply = "Hello. I'm the WebZoneBW support assistant. I can help with Paid Access Services, pricing, and how to request a quote. What would you like to know?";
+            reply = "Hi there! Thanks for reaching out to WebZoneBW support. I'm here to help you with our paid tech services, pricing, or anything about getting a quote. What can I do for you today?";
         }
         // Service-specific
         else if (serviceInfo) {
@@ -1146,6 +1232,609 @@ app.post("/api/chat", (req, res) => {
     } catch (err) {
         console.error("[/api/chat] error:", err.message);
         return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to process chat message");
+    }
+});
+
+/* ============================================================
+ * CONVERSATIONAL AI — called by support system for AI responses
+ * ============================================================ */
+async function callConversationalAI(message, history) {
+    // Use the same logic as /api/chat endpoint for consistency
+    const m = String(message || "").trim().toLowerCase();
+    if (!m) return null;
+
+    // Greetings
+    if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))$/.test(m)) {
+        return "Hi there! Thanks for reaching out to WebZoneBW support. I can help you with our paid tech services, pricing, or how to request a quote. What would you like to know?";
+    }
+
+    // Service-specific
+    const serviceInfo = matchChatService(m);
+    if (serviceInfo) {
+        return `${serviceInfo} This is a paid access service. For a quote, visit the Paid Services page or submit a request via the Contact page.`;
+    }
+
+    // Pricing
+    if (/\b(price|pricing|cost|how much|fee|charge|quote|estimate)\b/.test(m)) {
+        return "WebZoneBW paid services are quote-based. Pricing depends on your specific request. After you submit a request through the Contact page, we recommend the right service and provide a quote for your approval before any paid work begins. No fixed prices are published.";
+    }
+
+    // Contact / request
+    if (/\b(request|contact|quote|how to|order|buy|purchase|get started|start)\b/.test(m)) {
+        return "To request a paid service, go to the Contact page and submit a request describing what you need. We'll recommend the right service and send a quote for your approval. No paid work begins before you approve the quote.";
+    }
+
+    // Subscription
+    if (/\b(subscription|recurring|monthly|annual|membership|renew)\b/.test(m)) {
+        return "WebZoneBW paid access services are request-based (one-time quotes), not subscriptions. Each service is quoted individually before work begins.";
+    }
+
+    // Free vs paid
+    if (/\b(free|unlock|locked|access|premium access)\b/.test(m)) {
+        return "WebZoneBW distinguishes free services, paid services and premium access. Paid access services are request-based and quoted before work. ER Studio Premium ($5.99 USD one-time) unlocks premium features. Nothing is shown as unlocked without server-side payment verification.";
+    }
+
+    // Fallback
+    return "I'm here to help with WebZoneBW Paid Access Services. You can ask about specific services (computer repair, Windows setup, Windows & Network Repair Toolkit, Wi-Fi/router, printer/network, remote assistance, router/switch troubleshooting), pricing, or how to request a quote. What would you like to know?";
+}
+
+/* ============================================================
+ * LIVE CUSTOMER SUPPORT CHAT SYSTEM
+ * Real-time visitor-to-admin messaging with AI + human support
+ * ============================================================ */
+
+const crypto = require("crypto");
+
+// In-memory SSE connection stores (visitorId => response, adminId => response)
+const visitorSseConnections = new Map(); // visitorId => res
+const adminSseConnections = new Map(); // adminId => res
+const adminTypingMap = new Map(); // adminId => true
+const visitorTypingMap = new Map(); // visitorId => true
+
+// Generate unique ID (fallback only)
+function generateId() {
+    return crypto.randomBytes(16).toString("hex");
+}
+
+// Current timestamp ISO
+function nowIso() {
+    return new Date().toISOString();
+}
+
+// Get or create visitor
+function getOrCreateVisitor(visitorId, name, email) {
+    let visitor = db.prepare("SELECT * FROM support_visitors WHERE visitorId = ?").get(visitorId);
+    if (!visitor) {
+        db.prepare(
+            `INSERT INTO support_visitors (visitorId, name, email, createdAt, lastSeenAt, isActive)
+             VALUES (?, ?, ?, ?, ?, 1)`
+        ).run(visitorId, name || null, email || null, nowIso(), nowIso());
+        visitor = { visitorId, name, email, createdAt: nowIso(), lastSeenAt: nowIso(), isActive: 1 };
+    } else {
+        db.prepare("UPDATE support_visitors SET lastSeenAt = ?, isActive = 1 WHERE visitorId = ?")
+            .run(nowIso(), visitorId);
+        visitor = { ...visitor, lastSeenAt: nowIso(), isActive: 1 };
+    }
+    return visitor;
+}
+
+// Get or create conversation for visitor
+function getOrCreateConversation(visitorId) {
+    let conv = db.prepare(
+        "SELECT * FROM support_conversations WHERE visitorId = ? AND status IN ('open', 'pending') ORDER BY updatedAt DESC LIMIT 1"
+    ).get(visitorId);
+
+    if (!conv) {
+        const conversationId = generateId();
+        db.prepare(
+            `INSERT INTO support_conversations (conversationId, visitorId, status, mode, createdAt, updatedAt, lastMessageAt)
+             VALUES (?, ?, 'open', 'ai', ?, ?, ?)`
+        ).run(conversationId, visitorId, nowIso(), nowIso(), nowIso());
+        conv = {
+            conversationId,
+            visitorId,
+            status: "open",
+            mode: "ai",
+            createdAt: nowIso(),
+            updatedAt: nowIso(),
+            lastMessageAt: nowIso()
+        };
+    }
+    return conv;
+}
+
+// Send SSE event to a visitor
+function sendSseToVisitor(visitorId, event, data) {
+    const res = visitorSseConnections.get(visitorId);
+    if (res && !res.writableEnded) {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+}
+
+// Send SSE event to an admin
+function sendSseToAdmin(adminId, event, data) {
+    const res = adminSseConnections.get(adminId);
+    if (res && !res.writableEnded) {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+}
+
+// Broadcast new message to all admins
+function broadcastToAdmins(event, data, excludeAdminId = null) {
+    for (const [adminId, res] of adminSseConnections) {
+        if (excludeAdminId && adminId === excludeAdminId) continue;
+        if (res && !res.writableEnded) {
+            res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        }
+    }
+}
+
+// Save a message
+function saveMessage(conversationId, senderType, senderId, content, mode = "ai") {
+    const messageId = generateId();
+    const timestamp = nowIso();
+    db.prepare(
+        `INSERT INTO support_messages (messageId, conversationId, senderType, senderId, content, messageType, timestamp, status, mode)
+         VALUES (?, ?, ?, ?, ?, 'text', ?, 'sent', ?)`
+    ).run(messageId, conversationId, senderType, senderId, content, timestamp, mode);
+
+    // Update conversation lastMessageAt and updatedAt
+    db.prepare(
+        "UPDATE support_conversations SET lastMessageAt = ?, updatedAt = ? WHERE conversationId = ?"
+    ).run(timestamp, timestamp, conversationId);
+
+    return { messageId, timestamp };
+}
+
+// Mark messages as read
+function markMessagesRead(conversationId, readerType, readerId) {
+    const unread = db.prepare(
+        "SELECT messageId FROM support_messages WHERE conversationId = ? AND senderType != ? AND status != 'read'"
+    ).all(conversationId, readerType);
+    const now = nowIso();
+    for (const m of unread) {
+        db.prepare(
+            `INSERT OR REPLACE INTO support_message_read (messageId, readerType, readerId, readAt)
+             VALUES (?, ?, ?, ?)`
+        ).run(m.messageId, readerType, readerId, now);
+        db.prepare("UPDATE support_messages SET status = 'read', readAt = ? WHERE messageId = ?")
+            .run(now, m.messageId);
+    }
+    return unread.length;
+}
+
+// Get conversation messages
+function getConversationMessages(conversationId, limit = 100) {
+    return db.prepare(
+        `SELECT * FROM support_messages WHERE conversationId = ? ORDER BY timestamp ASC LIMIT ?`
+    ).all(conversationId, limit);
+}
+
+// Get all conversations with visitor info
+function getAllConversations() {
+    return db.prepare(`
+        SELECT c.*, v.name, v.email, v.lastSeenAt,
+               (SELECT COUNT(*) FROM support_messages m WHERE m.conversationId = c.conversationId AND m.senderType = 'visitor' AND m.status != 'read') AS unreadCount
+        FROM support_conversations c
+        LEFT JOIN support_visitors v ON c.visitorId = v.visitorId
+        ORDER BY c.lastMessageAt DESC
+    `).all();
+}
+
+// ============================================================
+// VISITOR API ENDPOINTS
+// ============================================================
+
+// Create or get visitor session
+app.post("/api/support/visitor", (req, res) => {
+    try {
+        const { visitorId, name, email } = req.body || {};
+        if (!visitorId || typeof visitorId !== "string") {
+            return createErrorResponse(res, 400, "INVALID_VISITOR", "Visitor ID is required");
+        }
+        const visitor = getOrCreateVisitor(visitorId, name, email);
+        const conversation = getOrCreateConversation(visitorId);
+        res.json({
+            success: true,
+            visitor,
+            conversation,
+            timestamp: nowIso()
+        });
+    } catch (err) {
+        console.error("[/api/support/visitor] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to create visitor");
+    }
+});
+
+// Get messages for a conversation
+app.get("/api/support/conversations/:conversationId/messages", (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const { visitorId } = req.query;
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
+        }
+        if (visitorId && conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied to this conversation");
+        }
+        const messages = getConversationMessages(conversationId);
+        // Mark as read by visitor
+        if (visitorId) {
+            markMessagesRead(conversationId, "visitor", visitorId);
+        }
+        res.json({ success: true, conversation: conv, messages });
+    } catch (err) {
+        console.error("[/api/support/conversations/:id/messages] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to get messages");
+    }
+});
+
+// Send a message (visitor)
+app.post("/api/support/messages", (req, res) => {
+    try {
+        const { conversationId, visitorId, content, mode = "ai" } = req.body || {};
+        if (!conversationId || !visitorId || !content) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, visitorId, and content are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
+        }
+        if (conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied to this conversation");
+        }
+
+        const saved = saveMessage(conversationId, "visitor", visitorId, content, mode);
+
+        // If AI mode, generate AI response and push to visitor via SSE
+        if (mode === "ai" || mode === "hybrid") {
+            try {
+                const aiReply = callConversationalAI(content, []);
+                if (aiReply) {
+                    const aiSaved = saveMessage(conversationId, "system", "ai-assistant", aiReply, "ai");
+                    // Push AI response to visitor via SSE
+                    sendSseToVisitor(visitorId, "new_message", {
+                        conversationId,
+                        messageId: aiSaved.messageId,
+                        senderType: "system",
+                        senderId: "ai-assistant",
+                        content: aiReply,
+                        timestamp: aiSaved.timestamp,
+                        mode: "ai"
+                    });
+                }
+            } catch (e) {
+                console.error("[AI] AI response failed:", e.message);
+            }
+        }
+
+        // Notify all admins via SSE
+        broadcastToAdmins("new_message", {
+            conversationId,
+            visitorId,
+            messageId: saved.messageId,
+            senderType: "visitor",
+            content,
+            timestamp: saved.timestamp
+        });
+
+        // Notify the visitor's own SSE (echo for delivery confirmation)
+        sendSseToVisitor(visitorId, "message_sent", {
+            messageId: saved.messageId,
+            status: "sent",
+            timestamp: saved.timestamp
+        });
+
+        res.json({ success: true, messageId: saved.messageId, timestamp: saved.timestamp });
+    } catch (err) {
+        console.error("[/api/support/messages] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to send message");
+    }
+});
+
+// SSE stream for visitor (receive real-time messages)
+app.get("/api/support/stream", (req, res) => {
+    const { visitorId } = req.query;
+    if (!visitorId) {
+        return createErrorResponse(res, 400, "INVALID_REQUEST", "visitorId is required");
+    }
+
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no"
+    });
+
+    // Send initial connection event
+    res.write(`event: connected\ndata: ${JSON.stringify({ visitorId, timestamp: nowIso() })}\n\n`);
+
+    // Store connection
+    visitorSseConnections.set(visitorId, res);
+
+    // Send any unread messages
+    const conv = db.prepare("SELECT * FROM support_conversations WHERE visitorId = ? AND status = 'open' ORDER BY updatedAt DESC LIMIT 1").get(visitorId);
+    if (conv) {
+        const messages = getConversationMessages(conv.conversationId, 50);
+        res.write(`event: history\ndata: ${JSON.stringify({ conversationId: conv.conversationId, messages, mode: conv.mode })}\n\n`);
+    }
+
+    req.on("close", () => {
+        visitorSseConnections.delete(visitorId);
+        res.end();
+    });
+    req.on("error", () => {
+        visitorSseConnections.delete(visitorId);
+        res.end();
+    });
+});
+
+// ============================================================
+// ADMIN API ENDPOINTS
+// ============================================================
+
+// Admin login
+app.post("/api/admin/login", (req, res) => {
+    try {
+        const { username, password } = req.body || {};
+        if (!username || !password) {
+            return createErrorResponse(res, 400, "INVALID_CREDENTIALS", "Username and password are required");
+        }
+        const admin = db.prepare("SELECT * FROM support_admins WHERE username = ? AND isActive = 1").get(username);
+        if (!admin) {
+            return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
+        }
+        const passwordHash = crypto.createHash("sha256").update(password).digest("hex");
+        if (admin.passwordHash !== passwordHash) {
+            return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
+        }
+        const adminSessionId = generateId();
+        db.prepare("UPDATE support_admins SET lastLogin = ? WHERE adminId = ?").run(nowIso(), admin.adminId);
+        res.json({
+            success: true,
+            adminId: admin.adminId,
+            username: admin.username,
+            role: admin.role,
+            sessionId: adminSessionId,
+            timestamp: nowIso()
+        });
+    } catch (err) {
+        console.error("[/api/admin/login] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Admin login failed");
+    }
+});
+
+// Admin logout
+app.post("/api/admin/logout", (req, res) => {
+    const { adminId } = req.body || {};
+    if (adminId) {
+        adminSseConnections.delete(adminId);
+        adminTypingMap.delete(adminId);
+    }
+    res.json({ success: true });
+});
+
+// Get admin session
+app.get("/api/admin/session", (req, res) => {
+    const { adminId } = req.query;
+    if (!adminId) {
+        return createErrorResponse(res, 401, "NO_ADMIN_SESSION", "Admin ID required");
+    }
+    const admin = db.prepare("SELECT adminId, username, role, isActive, lastLogin FROM support_admins WHERE adminId = ? AND isActive = 1").get(adminId);
+    if (!admin) {
+        return createErrorResponse(res, 401, "INVALID_ADMIN", "Invalid admin session");
+    }
+    res.json({ success: true, admin });
+});
+
+// List all conversations (admin)
+app.get("/api/admin/conversations", (req, res) => {
+    try {
+        const { status, mode, search } = req.query;
+        let conversations = getAllConversations();
+        if (status) {
+            conversations = conversations.filter(c => c.status === status);
+        }
+        if (mode) {
+            conversations = conversations.filter(c => c.mode === mode);
+        }
+        if (search) {
+            const s = search.toLowerCase();
+            conversations = conversations.filter(c =>
+                (c.visitorId && c.visitorId.toLowerCase().includes(s)) ||
+                (c.name && c.name.toLowerCase().includes(s)) ||
+                (c.email && c.email.toLowerCase().includes(s)) ||
+                (c.conversationId && c.conversationId.toLowerCase().includes(s))
+            );
+        }
+        res.json({ success: true, conversations });
+    } catch (err) {
+        console.error("[/api/admin/conversations] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to get conversations");
+    }
+});
+
+// Get conversation messages (admin)
+app.get("/api/admin/conversations/:conversationId/messages", (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const { adminId } = req.query;
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
+        }
+        const messages = getConversationMessages(conversationId);
+        if (adminId) {
+            markMessagesRead(conversationId, "admin", adminId);
+        }
+        res.json({ success: true, conversation: conv, messages });
+    } catch (err) {
+        console.error("[/api/admin/conversations/:id/messages] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to get messages");
+    }
+});
+
+// Send admin reply
+app.post("/api/admin/messages", (req, res) => {
+    try {
+        const { conversationId, adminId, content } = req.body || {};
+        if (!conversationId || !adminId || !content) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, adminId, and content are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
+        }
+
+        const saved = saveMessage(conversationId, "admin", adminId, content, conv.mode);
+
+        // Notify visitor via SSE
+        sendSseToVisitor(conv.visitorId, "new_message", {
+            conversationId,
+            messageId: saved.messageId,
+            senderType: "admin",
+            senderId: adminId,
+            content,
+            timestamp: saved.timestamp
+        });
+
+        // Echo back to admin
+        sendSseToAdmin(adminId, "message_sent", {
+            messageId: saved.messageId,
+            status: "sent",
+            timestamp: saved.timestamp
+        });
+
+        res.json({ success: true, messageId: saved.messageId, timestamp: saved.timestamp });
+    } catch (err) {
+        console.error("[/api/admin/messages] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to send message");
+    }
+});
+
+// Update conversation status (admin)
+app.put("/api/admin/conversations/:conversationId/status", (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const { status, mode, assignedAdminId } = req.body || {};
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
+        }
+        const updates = [];
+        const values = [];
+        if (status) { updates.push("status = ?"); values.push(status); }
+        if (mode) { updates.push("mode = ?"); values.push(mode); }
+        if (assignedAdminId !== undefined) { updates.push("assignedAdminId = ?"); values.push(assignedAdminId); }
+        updates.push("updatedAt = ?");
+        values.push(nowIso());
+        values.push(conversationId);
+        db.prepare(`UPDATE support_conversations SET ${updates.join(", ")} WHERE conversationId = ?`).run(...values);
+        res.json({ success: true, conversationId, updated: { status, mode, assignedAdminId } });
+    } catch (err) {
+        console.error("[/api/admin/conversations/:id/status] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to update conversation");
+    }
+});
+
+// Get unread count (admin)
+app.get("/api/admin/unread-count", (req, res) => {
+    try {
+        const { adminId } = req.query;
+        const count = db.prepare(
+            `SELECT COUNT(*) AS cnt FROM support_messages m
+             JOIN support_conversations c ON m.conversationId = c.conversationId
+             WHERE m.senderType = 'visitor' AND m.status != 'read'`
+        ).get().cnt;
+        res.json({ success: true, unreadCount: count });
+    } catch (err) {
+        console.error("[/api/admin/unread-count] error:", err.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to get unread count");
+    }
+});
+
+// SSE stream for admin (receive real-time visitor messages)
+app.get("/api/admin/stream", (req, res) => {
+    const { adminId } = req.query;
+    if (!adminId) {
+        return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId is required");
+    }
+
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no"
+    });
+
+    // Send initial connection event
+    res.write(`event: connected\ndata: ${JSON.stringify({ adminId, timestamp: nowIso() })}\n\n`);
+
+    // Send unread count
+    const count = db.prepare(
+        `SELECT COUNT(*) AS cnt FROM support_messages m
+         JOIN support_conversations c ON m.conversationId = c.conversationId
+         WHERE m.senderType = 'visitor' AND m.status != 'read'`
+    ).get().cnt;
+    res.write(`event: unread_count\ndata: ${JSON.stringify({ count })}\n\n`);
+
+    // Store connection
+    adminSseConnections.set(adminId, res);
+
+    req.on("close", () => {
+        adminSseConnections.delete(adminId);
+        adminTypingMap.delete(adminId);
+        res.end();
+    });
+    req.on("error", () => {
+        adminSseConnections.delete(adminId);
+        adminTypingMap.delete(adminId);
+        res.end();
+    });
+});
+
+// Typing indicator (visitor)
+app.post("/api/support/typing", (req, res) => {
+    try {
+        const { visitorId, isTyping } = req.body || {};
+        if (!visitorId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "visitorId is required");
+        }
+        if (isTyping) {
+            visitorTypingMap.set(visitorId, true);
+            setTimeout(() => visitorTypingMap.delete(visitorId), 3000);
+        } else {
+            visitorTypingMap.delete(visitorId);
+        }
+        broadcastToAdmins("typing", { visitorId, isTyping: !!isTyping });
+        res.json({ success: true });
+    } catch (err) {
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Typing indicator failed");
+    }
+});
+
+// Typing indicator (admin)
+app.post("/api/admin/typing", (req, res) => {
+    try {
+        const { adminId, conversationId, isTyping } = req.body || {};
+        if (!adminId || !conversationId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId and conversationId are required");
+        }
+        if (isTyping) {
+            adminTypingMap.set(adminId, true);
+            setTimeout(() => adminTypingMap.delete(adminId), 3000);
+        } else {
+            adminTypingMap.delete(adminId);
+        }
+        sendSseToVisitor(
+            db.prepare("SELECT visitorId FROM support_conversations WHERE conversationId = ?").get(conversationId).visitorId,
+            "admin_typing",
+            { conversationId, adminId, isTyping: !!isTyping }
+        );
+        res.json({ success: true });
+    } catch (err) {
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Typing indicator failed");
     }
 });
 

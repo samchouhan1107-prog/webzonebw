@@ -235,7 +235,7 @@ window.pcwLoadingAgent = (result) => {
     function renderAgentRequiredBanner(featureName, extraNote) {
         return `
             <div class="pcw-mode-notice warn" style="margin-bottom:16px; flex-direction:column; gap:6px;">
-                <div><strong>Browser Sandbox Mode — Local Desktop Agent Not Connected</strong></div>
+                <div><strong>Agent not connected — browser-only preview</strong></div>
                 <div>Browser JavaScript cannot read or delete Windows system files, drives, startup registry keys, or Downloads folders. <strong>${escapeHtml(featureName)}</strong> requires the permissioned local companion agent (<code>pc-cleaner/agent/local_server.py</code>) running on <code>127.0.0.1</code> with your session token.</div>
                 ${extraNote ? `<div style="font-size:0.84rem; opacity:0.9;">${extraNote}</div>` : ""}
             </div>`;

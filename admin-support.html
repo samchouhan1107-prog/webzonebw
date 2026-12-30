@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#030712">
+    <meta name="color-scheme" content="dark light">
+
+    <title>
+        Support Inbox | WebZoneBW Admin
+    </title>
+
+    <meta name="description" content="WebZoneBW admin support inbox — manage live visitor conversations.">
+    <meta name="robots" content="noindex, nofollow">
+
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/logo.png">
+    <link rel="stylesheet" href="css/style.css?v=2.4.0">
+    <link rel="stylesheet" href="css/responsive.css?v=2.3.0">
+</head>
+
+<body class="legacy-sidebar-page">
+
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <aside class="sidebar" id="mainSidebar" aria-label="Admin sidebar">
+        <div class="logo">
+            <a href="index.html" aria-label="WEBZONEBW Home" class="brand-logo-link">
+                <img src="assets/logo.png" alt="WEBZONEBW Logo" class="brand-logo-img">
+                <div class="brand-name-group">
+                    <span class="brand-title">WEBZONEBW</span>
+                    <span class="brand-sub">ADMIN • SUPPORT</span>
+                </div>
+            </a>
+        </div>
+        <nav class="sidebar-nav" aria-label="Admin navigation">
+            <ul>
+                <li><a href="index.html">🏠 Home</a></li>
+                <li><a href="paid-service.html">🛠️ Paid Services</a></li>
+                <li><a href="contact.html">✉️ Contact</a></li>
+                <li><a href="/pc-cleaner/">🧹 PC Cleaner</a></li>
+                <li><a href="admin-support.html" class="active" aria-current="page">💬 Support Inbox</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-theme-toggle-row">
+            <div class="theme-label-group">
+                <span id="themeModeIcon" aria-hidden="true">🌙</span>
+                <span id="themeModeText">Dark Mode</span>
+            </div>
+            <label class="switch-toggle" for="themeToggleSwitch">
+                <input type="checkbox" id="themeToggleSwitch" aria-label="Toggle dark or light theme">
+                <span class="toggle-slider" aria-hidden="true"></span>
+            </label>
+        </div>
+    </aside>
+
+    <main class="container" id="main-content">
+        <div class="admin-container">
+            <header class="admin-header">
+                <h1>Support Inbox</h1>
+                <div class="admin-status">
+                    <span class="status-badge status-online" id="adminStatusBadge">●</span>
+                    <span id="adminStatusText">Connected</span>
+                    <span class="unread-count" id="unreadCountBadge">0</span>
+                </div>
+                <button type="button" class="btn btn-secondary" id="adminLogoutBtn">Logout</button>
+            </header>
+
+            <div class="admin-split">
+                <!-- Left: Conversation List -->
+                <aside class="admin-conversations">
+                    <div class="admin-toolbar">
+                        <input type="search" id="adminSearch" placeholder="Search conversations...">
+                        <div class="admin-filters">
+                            <button type="button" class="filter-btn active" data-filter="open">Open</button>
+                            <button type="button" class="filter-btn" data-filter="pending">Pending</button>
+                            <button type="button" class="filter-btn" data-filter="resolved">Resolved</button>
+                            <button type="button" class="filter-btn" data-filter="all">All</button>
+                        </div>
+                    </div>
+                    <div class="admin-conversation-list" id="adminConversationList">
+                        <!-- Conversations rendered here -->
+                        <div class="admin-empty">
+                            <p>No conversations yet.</p>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Right: Active Conversation -->
+                <section class="admin-chat">
+                    <div class="admin-chat-header" id="adminChatHeader">
+                        <h2 id="adminChatTitle">Select a conversation</h2>
+                        <div class="admin-chat-meta" id="adminChatMeta">
+                            <span class="mode-badge mode-ai" id="adminModeBadge">AI Mode</span>
+                            <span class="visitor-info" id="adminVisitorInfo">No visitor selected</span>
+                        </div>
+                    </div>
+
+                    <div class="admin-messages" id="adminMessages">
+                        <!-- Messages rendered here -->
+                        <div class="admin-empty">
+                            <p>Select a conversation to view messages.</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-input-area">
+                        <div class="admin-mode-bar">
+                            <span class="mode-label">Mode:</span>
+                            <button type="button" class="mode-toggle btn btn-outline" id="adminModeAi">AI</button>
+                            <button type="button" class="mode-toggle btn btn-outline active" id="adminModeHuman">Human</button>
+                        </div>
+                        <textarea id="adminReplyInput" placeholder="Type your reply..."></textarea>
+                        <div class="admin-send-row">
+                            <span class="typing-indicator" id="adminTypingIndicator"></span>
+                            <button type="button" class="btn btn-primary" id="adminSendBtn">Send</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+        <div class="footer-content">
+            <p>© 2026 <strong>Sameer Chouhan</strong> · WEBZONEBW Admin Support</p>
+        </div>
+    </footer>
+
+    <script defer src="js/script.js?v=2.2.0"></script>
+    <script defer>
+        /* ============================================================
+           WEBZONEBW ADMIN SUPPORT INBOX
+           Real-time admin interface for visitor conversations
+           ============================================================ */
+        (function () {
+            "use strict";
+
+            const API_BASE = "/api/admin";
+            let adminId = null;
+            let adminSessionId = null;
+            let currentConversationId = null;
+            let currentVisitorId = null;
+            let currentMode = "ai";
+            let sseRes = null;
+            let conversations = [];
+            let pollTimer = null;
+
+            const els = {
+                loginForm: document.getElementById("adminLoginForm"),
+                inbox: document.getElementById("adminInbox"),
+                conversationList: document.getElementById("adminConversationList"),
+                messages: document.getElementById("adminMessages"),
+                replyInput: document.getElementById("adminReplyInput"),
+                sendBtn: document.getElementById("adminSendBtn"),
+                logoutBtn: document.getElementById("adminLogoutBtn"),
+                search: document.getElementById("adminSearch"),
+                unreadBadge: document.getElementById("unreadCountBadge"),
+                statusText: document.getElementById("adminStatusText"),
+                statusBadge: document.getElementById("adminStatusBadge"),
+                chatTitle: document.getElementById("adminChatTitle"),
+                chatMeta: document.getElementById("adminChatMeta"),
+                visitorInfo: document.getElementById("adminVisitorInfo"),
+                modeBadge: document.getElementById("adminModeBadge"),
+                modeAi: document.getElementById("adminModeAi"),
+                modeHuman: document.getElementById("adminModeHuman"),
+                typingIndicator: document.getElementById("adminTypingIndicator")
+            };
+
+            // --- Auth gate: check if already logged in ---
+            async function checkSession() {
+                try {
+                    const res = await fetch(`${API_BASE}/session?adminId=${encodeURIComponent(sessionStorage.getItem("wzbw_admin_id") || "")}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.success) {
+                            adminId = data.admin.adminId;
+                            adminSessionId = sessionStorage.getItem("wzbw_admin_session");
+                            showInbox();
+                            connectAdminSse();
+                            refreshConversations();
+                            startPolling();
+                            return;
+                        }
+                    }
+                } catch (e) {}
+                showLogin();
+            }
+
+            function showLogin() {
+                // Simple inline login form
+                els.inbox.style.display = "none";
+                const main = document.getElementById("main-content");
+                if (!document.getElementById("adminLoginOverlay")) {
+                    const overlay = document.createElement("div");
+                    overlay.id = "adminLoginOverlay";
+                    overlay.className = "admin-login-overlay";
+                    overlay.innerHTML = `
+                        <div class="admin-login-card">
+                            <h2>Admin Login</h2>
+                            <form id="adminLoginForm">
+                                <div class="form-group">
+                                    <label>Username</label>
+                                    <input type="text" id="adminUsername" required placeholder="admin">
+                                </div>
+                                <div class="form-group">
+                                    <label>Password</label>
+                                    <input type="password" id="adminPassword" required placeholder="admin123">
+                                </div>
+                                <button type="submit" class="btn btn-primary">Login</button>
+                            </form>
+                            <p class="admin-login-hint">Default: admin / admin123 (change on first login)</p>
+                        </div>
+                    `;
+                    main.insertBefore(overlay, main.firstChild);
+                } else {
+                    document.getElementById("adminLoginOverlay").style.display = "flex";
+                }
+                document.getElementById("adminLoginForm").addEventListener("submit", handleLogin);
+            }
+
+            function showInbox() {
+                const overlay = document.getElementById("adminLoginOverlay");
+                if (overlay) overlay.style.display = "none";
+                els.inbox.style.display = "block";
+            }
+
+            async function handleLogin(e) {
+                e.preventDefault();
+                const username = document.getElementById("adminUsername").value.trim();
+                const password = document.getElementById("adminPassword").value;
+                try {
+                    const res = await fetch(`${API_BASE}/login`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ username, password })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        adminId = data.adminId;
+                        adminSessionId = data.sessionId;
+                        sessionStorage.setItem("wzbw_admin_id", adminId);
+                        sessionStorage.setItem("wzbw_admin_session", adminSessionId);
+                        showInbox();
+                        connectAdminSse();
+                        refreshConversations();
+                        startPolling();
+                    } else {
+                        alert(data.message || "Login failed");
+                    }
+                } catch (err) {
+                    alert("Login error: " + err.message);
+                }
+            }
+
+            function connectAdminSse() {
+                if (sseRes) { try { sseRes.close(); } catch (e) {} }
+                const es = new EventSource(`${API_BASE}/stream?adminId=${encodeURIComponent(adminId)}`);
+                sseRes = es;
+                es.onopen = () => {
+                    els.statusText.textContent = "Connected";
+                    els.statusBadge.className = "status-badge status-online";
+                };
+                es.onerror = () => {
+                    els.statusText.textContent = "Reconnecting...";
+                    els.statusBadge.className = "status-badge status-offline";
+                    try { es.close(); } catch (e) {}
+                    setTimeout(connectAdminSse, 5000);
+                };
+                es.addEventListener("connected", () => {});
+                es.addEventListener("new_message", (e) => {
+                    try {
+                        const d = JSON.parse(e.data);
+                        refreshConversations();
+                        if (currentConversationId === d.conversationId) {
+                            loadMessages(currentConversationId);
+                        }
+                        updateUnreadBadge();
+                    } catch (err) {}
+                });
+                es.addEventListener("unread_count", (e) => {
+                    try {
+                        const d = JSON.parse(e.data);
+                        updateUnreadBadge(d.count);
+                    } catch (err) {}
+                });
+                es.addEventListener("message_sent", (e) => {});
+            }
+
+            function startPolling() {
+                if (pollTimer) clearInterval(pollTimer);
+                pollTimer = setInterval(refreshConversations, 15000);
+            }
+
+            async function refreshConversations() {
+                try {
+                    const res = await fetch(`${API_BASE}/conversations`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    conversations = data.conversations || [];
+                    renderConversationList();
+                    updateUnreadBadge();
+                } catch (e) {}
+            }
+
+            function updateUnreadBadge(count) {
+                if (count === undefined) {
+                    const unread = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+                    count = unread;
+                }
+                els.unreadBadge.textContent = count > 0 ? count : "0";
+                els.unreadBadge.style.display = count > 0 ? "inline-block" : "none";
+            }
+
+            function renderConversationList() {
+                const container = els.conversationList;
+                if (!conversations.length) {
+                    container.innerHTML = '<div class="admin-empty"><p>No conversations yet.</p></div>';
+                    return;
+                }
+                container.innerHTML = "";
+                for (const c of conversations) {
+                    const item = document.createElement("div");
+                    item.className = "admin-conversation-item" + (currentConversationId === c.conversationId ? " active" : "");
+                    item.dataset.conversationId = c.conversationId;
+                    const unread = c.unreadCount > 0 ? `<span class="item-unread">${c.unreadCount}</span>` : "";
+                    const modeLabel = c.mode === "ai" ? "AI" : "Human";
+                    item.innerHTML = `
+                        <div class="item-header">
+                            <span class="item-visitor">${escapeHtml(c.name || "Visitor")}</span>
+                            ${unread}
+                        </div>
+                        <div class="item-preview">${escapeHtml(c.lastMessagePreview || "")}</div>
+                        <div class="item-meta">
+                            <span class="item-mode mode-${c.mode}">${modeLabel}</span>
+                            <span class="item-time">${formatTime(c.lastMessageAt || c.updatedAt)}</span>
+                        </div>
+                    `;
+                    item.addEventListener("click", () => openConversation(c));
+                    container.appendChild(item);
+                }
+            }
+
+            async function openConversation(c) {
+                currentConversationId = c.conversationId;
+                currentVisitorId = c.visitorId;
+                currentMode = c.mode || "ai";
+
+                // Mark active in list
+                document.querySelectorAll(".admin-conversation-item").forEach(el => {
+                    el.classList.toggle("active", el.dataset.conversationId === c.conversationId);
+                });
+
+                // Update header
+                els.chatTitle.textContent = c.name || "Visitor";
+                els.visitorInfo.textContent = c.visitorId + (c.email ? " · " + c.email : "");
+                els.modeBadge.textContent = (c.mode || "ai").toUpperCase() + " MODE";
+                els.modeBadge.className = "mode-badge mode-" + (c.mode || "ai");
+                els.modeAi.classList.toggle("active", currentMode === "ai");
+                els.modeHuman.classList.toggle("active", currentMode === "human");
+
+                // Mark as read
+                try {
+                    await fetch(`${API_BASE}/conversations/${encodeURIComponent(currentConversationId)}/messages?adminId=${encodeURIComponent(adminId)}`);
+                } catch (e) {}
+
+                loadMessages(currentConversationId);
+                refreshConversations();
+            }
+
+            async function loadMessages(conversationId) {
+                try {
+                    const res = await fetch(`${API_BASE}/conversations/${encodeURIComponent(conversationId)}/messages?adminId=${encodeURIComponent(adminId)}`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    renderMessages(data.messages || [], data.conversation || {});
+                } catch (e) {}
+            }
+
+            function renderMessages(messages, conv) {
+                const container = els.messages;
+                if (!messages.length) {
+                    container.innerHTML = '<div class="admin-empty"><p>No messages yet.</p></div>';
+                    return;
+                }
+                container.innerHTML = "";
+                for (const m of messages) {
+                    const bubble = document.createElement("div");
+                    bubble.className = "admin-message admin-message-" + m.senderType;
+                    bubble.innerHTML = `
+                        <div class="message-content">${escapeHtml(m.content)}</div>
+                        <div class="message-meta">
+                            <span class="message-sender">${m.senderType === "visitor" ? "Visitor" : m.senderType === "admin" ? "Admin" : "AI"}</span>
+                            <span class="message-time">${formatTime(m.timestamp)}</span>
+                            <span class="message-mode">${m.mode}</span>
+                        </div>
+                    `;
+                    container.appendChild(bubble);
+                }
+                container.scrollTop = container.scrollHeight;
+            }
+
+            els.modeAi.addEventListener("click", () => setMode("ai"));
+            els.modeHuman.addEventListener("click", () => setMode("human"));
+
+            async function setMode(mode) {
+                currentMode = mode;
+                els.modeAi.classList.toggle("active", mode === "ai");
+                els.modeHuman.classList.toggle("active", mode === "human");
+                els.modeBadge.textContent = mode.toUpperCase() + " MODE";
+                els.modeBadge.className = "mode-badge mode-" + mode;
+                try {
+                    await fetch(`${API_BASE}/conversations/${encodeURIComponent(currentConversationId)}/status`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ mode, adminId })
+                    });
+                } catch (e) {}
+            }
+
+            els.sendBtn.addEventListener("click", sendReply);
+            els.replyInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendReply();
+                }
+            });
+
+            async function sendReply() {
+                const text = els.replyInput.value.trim();
+                if (!text || !currentConversationId) return;
+                try {
+                    const res = await fetch(`${API_BASE}/messages`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ conversationId: currentConversationId, adminId, content: text })
+                    });
+                    if (res.ok) {
+                        els.replyInput.value = "";
+                        loadMessages(currentConversationId);
+                        refreshConversations();
+                    }
+                } catch (e) {}
+            }
+
+            // Search filter
+            els.search.addEventListener("input", (e) => {
+                const q = e.target.value.toLowerCase();
+                document.querySelectorAll(".admin-conversation-item").forEach(el => {
+                    const text = el.textContent.toLowerCase();
+                    el.style.display = text.includes(q) ? "block" : "none";
+                });
+            });
+
+            // Filter buttons
+            document.querySelectorAll(".filter-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    const filter = btn.dataset.filter;
+                    document.querySelectorAll(".admin-conversation-item").forEach(el => {
+                        if (filter === "all") { el.style.display = "block"; return; }
+                        const modeEl = el.querySelector(".item-mode");
+                        const statusMatch = filter === "all" || (modeEl && modeEl.textContent.toLowerCase().includes(filter));
+                        el.style.display = statusMatch ? "block" : "none";
+                    });
+                });
+            });
+
+            els.logoutBtn.addEventListener("click", async () => {
+                try {
+                    await fetch(`${API_BASE}/logout`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ adminId })
+                    });
+                } catch (e) {}
+                if (sseRes) { try { sseRes.close(); } catch (e) {} }
+                if (pollTimer) clearInterval(pollTimer);
+                adminId = null;
+                adminSessionId = null;
+                sessionStorage.removeItem("wzbw_admin_id");
+                sessionStorage.removeItem("wzbw_admin_session");
+                showLogin();
+            });
+
+            function formatTime(iso) {
+                if (!iso) return "";
+                try { return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
+            }
+
+            function escapeHtml(text) {
+                return String(text == null ? "" : text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+            }
+
+            // Initialize
+            checkSession();
+        })();
+    </script>
+
+    <style>
+        .admin-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color, #2B3032);
+        }
+        .admin-header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+        .admin-status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.85rem;
+        }
+        .status-badge {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-online { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+        .status-offline { background: #ef4444; }
+        .unread-count {
+            background: var(--brand-cyan, #38bdf8);
+            color: #000;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.8rem;
+        }
+        .admin-split {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+            height: calc(100vh - 160px);
+        }
+        @media (max-width: 900px) {
+            .admin-split { grid-template-columns: 1fr; height: auto; }
+        }
+        .admin-conversations {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-lg, 14px);
+            overflow: hidden;
+            background: var(--bg-body, #050607);
+        }
+        .admin-toolbar {
+            display: flex;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color, #2B3032);
+            background: var(--bg-dark, #090B0D);
+            gap: 8px;
+        }
+        .admin-toolbar input[type="search"] {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-full, 999px);
+            background: var(--bg-body, #050607);
+            color: var(--text-main, #F4F5F6);
+        }
+        .admin-filters {
+            display: flex;
+            gap: 6px;
+        }
+        .filter-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-full, 999px);
+            background: transparent;
+            color: var(--text-main, #F4F5F6);
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .filter-btn.active {
+            background: var(--brand-cyan, #38bdf8);
+            color: #000;
+        }
+        .admin-conversation-list {
+            overflow-y: auto;
+            max-height: calc(100vh - 220px);
+        }
+        .admin-conversation-item {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color, #2B3032);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .admin-conversation-item:hover {
+            background: var(--surface-card-hover, #161B1F);
+        }
+        .admin-conversation-item.active {
+            background: var(--surface-card-hover, #161B1F);
+            border-left: 3px solid var(--brand-cyan, #38bdf8);
+        }
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        .item-visitor {
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .item-unread {
+            background: var(--brand-red, #ef4444);
+            color: #fff;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+        .item-preview {
+            font-size: 0.8rem;
+            color: var(--text-muted, #8A9195);
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .item-meta {
+            display: flex;
+            gap: 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted, #8A9195);
+        }
+        .item-mode {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .item-mode.ai { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+        .item-mode.human { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .admin-empty {
+            padding: 40px;
+            text-align: center;
+            color: var(--text-muted, #8A9195);
+        }
+        .admin-chat {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-lg, 14px);
+            overflow: hidden;
+            background: var(--bg-body, #050607);
+        }
+        .admin-chat-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color, #2B3032);
+            background: var(--bg-dark, #090B0D);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .admin-chat-header h2 {
+            margin: 0;
+            font-size: 1rem;
+        }
+        .admin-chat-meta {
+            display: flex;
+            gap: 10px;
+            font-size: 0.8rem;
+        }
+        .mode-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .mode-badge.mode-ai { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+        .mode-badge.mode-human { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .admin-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .admin-message {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: var(--radius-md, 10px);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+        .admin-message.visitor {
+            align-self: flex-start;
+            background: var(--bg-dark, #090B0D);
+            border: 1px solid var(--border-color, #2B3032);
+            border-bottom-left-radius: 4px;
+        }
+        .admin-message.admin {
+            align-self: flex-end;
+            background: var(--brand-cyan, #38bdf8);
+            color: #000;
+            border-bottom-right-radius: 4px;
+        }
+        .admin-message.ai {
+            align-self: flex-start;
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+            border-bottom-left-radius: 4px;
+        }
+        .message-meta {
+            display: flex;
+            gap: 8px;
+            font-size: 0.7rem;
+            margin-top: 4px;
+            color: var(--text-muted, #8A9195);
+        }
+        .admin-message.admin .message-meta { color: #000; opacity: 0.8; }
+        .admin-input-area {
+            padding: 14px 16px;
+            border-top: 1px solid var(--border-color, #2B3032);
+            background: var(--bg-dark, #090B0D);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .admin-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+        }
+        .mode-label { color: var(--text-muted, #8A9195); }
+        .mode-toggle {
+            padding: 6px 14px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-full, 999px);
+            background: transparent;
+            color: var(--text-main, #F4F5F6);
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .mode-toggle.active {
+            background: var(--brand-cyan, #38bdf8);
+            color: #000;
+        }
+        #adminReplyInput {
+            flex: 1;
+            min-height: 80px;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-md, 10px);
+            background: var(--bg-body, #050607);
+            color: var(--text-main, #F4F5F6);
+            font-family: inherit;
+            font-size: 0.88rem;
+            resize: vertical;
+        }
+        .admin-send-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .typing-indicator {
+            font-size: 0.75rem;
+            color: var(--text-muted, #8A9195);
+            font-style: italic;
+        }
+        .admin-login-overlay {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 60vh;
+        }
+        .admin-login-card {
+            background: var(--bg-dark, #090B0D);
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-lg, 14px);
+            padding: 32px;
+            width: 100%;
+            max-width: 360px;
+        }
+        .admin-login-card h2 { margin-top: 0; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 0.85rem; }
+        .form-group input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-md, 10px);
+            background: var(--bg-body, #050607);
+            color: var(--text-main, #F4F5F6);
+            font-size: 0.88rem;
+        }
+        .admin-login-hint {
+            margin-top: 16px;
+            font-size: 0.75rem;
+            color: var(--text-muted, #8A9195);
+        }
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border-color, #2B3032);
+            border-radius: var(--radius-md, 8px);
+            background: transparent;
+            color: var(--text-main, #F4F5F6);
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: var(--brand-cyan, #38bdf8);
+            color: #000;
+            border-color: var(--brand-cyan, #38bdf8);
+            font-weight: 700;
+        }
+        .btn-outline {
+            background: transparent;
+            border-color: var(--border-color-hover, #3A4042);
+        }
+        .btn-secondary {
+            background: transparent;
+            border-color: var(--border-color-hover, #3A4042);
+        }
+        .btn:hover { opacity: 0.9; }
+        body.light-mode .admin-conversations,
+        body.light-mode .admin-chat,
+        body.light-mode .admin-login-card,
+        body.light-mode #adminReplyInput {
+            background: #fff;
+            color: #111;
+            border-color: #e5e7eb;
+        }
+        body.light-mode .admin-message.visitor {
+            background: #f3f4f6;
+            color: #111;
+            border-color: #e5e7eb;
+        }
+        body.light-mode .admin-message.ai { background: #e5f7ee; color: #15803d; }
+    </style>
+</body>
+
+</html>

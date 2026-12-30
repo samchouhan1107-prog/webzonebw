@@ -283,11 +283,6 @@ body.pcw-body .pcw-sidebar-nav .pcw-nav-item.active {
     background: var(--pcw-success);
     box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
 }
-.pcw-status-pill.is-sandbox {
-    border-color: rgba(245, 158, 11, 0.35);
-    background: var(--pcw-warning-soft);
-    color: var(--pcw-warning);
-}
 .pcw-theme-btn { min-height: 34px; padding: 5px 12px; }
 .pcw-page-title {
     margin: 0; font-size: clamp(1.5rem, 2.5vw, 1.85rem); font-weight: 800;
@@ -781,8 +776,6 @@ body.pcw-body[data-theme="light"] .pcw-hamburger span { background: var(--pcw-te
 /* ---------- Status pill: dynamic color states ---------- */
 .pcw-status-pill.is-online { border-color: var(--pcw-success-border); background: var(--pcw-success-soft); color: var(--pcw-success); }
 .pcw-status-pill.is-online .pcw-status-dot { background: var(--pcw-success); box-shadow: 0 0 8px rgba(34,197,94,0.7); }
-.pcw-status-pill.is-sandbox { border-color: var(--pcw-accent-border); background: var(--pcw-accent-soft); color: var(--pcw-accent); }
-.pcw-status-pill.is-sandbox .pcw-status-dot { background: var(--pcw-accent); box-shadow: 0 0 8px rgba(0,140,255,0.55); }
 .pcw-status-pill.is-error { border-color: var(--pcw-error-border); background: var(--pcw-error-soft); color: var(--pcw-error); }
 .pcw-status-pill.is-error .pcw-status-dot { background: var(--pcw-error); box-shadow: 0 0 8px rgba(239,68,68,0.7); }
 

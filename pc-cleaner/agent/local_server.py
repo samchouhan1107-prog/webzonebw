@@ -631,6 +631,14 @@ def _pc_cleaner_listening_on(port):
         return False
 
 
+def _safe_remove(path):
+    """Best-effort file removal; never raises."""
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def main():
     if os.name != "nt":
         print("[LocalServer] This local-mode server targets Windows.")
@@ -646,6 +654,29 @@ def main():
             webbrowser.open("http://127.0.0.1:8765/")
         except Exception:
             pass
+        # Write startup metadata so external launchers (e.g. E2E verifier)
+        # can discover the actual listening port even when reusing an
+        # existing agent. Deliberately contains NO session token.
+        try:
+            startup_file = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "local_server_startup.json")
+            with open(startup_file, "w", encoding="utf-8") as fh:
+                json.dump({
+                    "pid": 0,
+                    "port": 8765,
+                    "entryUrl": "http://127.0.0.1:8765/",
+                    "startedAt": datetime.now(timezone.utc).isoformat(),
+                }, fh)
+            # Clean up the startup file when this short-lived child exits
+            # (the existing agent keeps running independently).
+            try:
+                import atexit
+                atexit.register(lambda: _safe_remove(startup_file))
+            except ImportError:
+                pass
+        except OSError as e:
+            print("[LocalServer] WARNING: could not write startup file: %s" % e)
         return
 
     # Try fixed port first (predictable URL); fall back to ephemeral port
