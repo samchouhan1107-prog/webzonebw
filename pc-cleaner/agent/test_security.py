@@ -179,8 +179,12 @@ try:
         f.write("test")
 
     # 7. Path traversal blocked
-    check("7 Path traversal blocked (../)",
-          not core.is_path_allowed(os.path.join(tmp_base, "..", "windows")))
+    traversal_path = os.path.join(tmp_base, "..", "windows")
+    check(
+        "7 Path traversal blocked (../)",
+        not core.is_path_allowed(traversal_path),
+        f"tested path={traversal_path}"
+    )
 
     # Path within allowed dir
     check("7 Safe path allowed", core.is_path_allowed(test_file))
@@ -254,12 +258,28 @@ core.CANCELLED_OPERATIONS.discard(op_id)
 # 13. Concurrent cleanup prevention
 # ---------------------------------------------------------------------------
 print("\n=== 13. Concurrent cleanup prevention ===")
-# Acquire the lock manually to simulate an active operation
-core._ACTIVE_OPERATION = "test-op-13"
-r = core.run_cleanup("temp-files", confirm=True, operation_id="op-13-b")
-check("13 Concurrent cleanup prevented",
-      r.get("status") == "error" and "already in progress" in r.get("error", "").lower())
-core._ACTIVE_OPERATION = None
+# Exercise the same atomic claim helper used by run_cleanup.
+# Cleanup remains disabled throughout this test.
+agent_module = core._core
+
+with agent_module._OPERATION_LOCK:
+    previous_active = agent_module._ACTIVE_OPERATION
+    agent_module._ACTIVE_OPERATION = "test-op-13"
+
+try:
+    claimed = agent_module._try_claim_operation(
+        "op-13-b",
+        "temp-files"
+    )
+
+    check(
+        "13 Concurrent cleanup prevented",
+        claimed is False
+        and agent_module._ACTIVE_OPERATION == "test-op-13"
+    )
+finally:
+    with agent_module._OPERATION_LOCK:
+        agent_module._ACTIVE_OPERATION = previous_active
 
 # ---------------------------------------------------------------------------
 # 14. Invalid JSON handling

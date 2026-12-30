@@ -363,6 +363,18 @@ ROTATION_CHECK_INTERVAL_POLLS = 288  # Check rotation every ~1 hour (288 * 15s =
 _OPERATION_LOCK = threading.Lock()
 _ACTIVE_OPERATION = None
 
+
+def _try_claim_operation(operation_id, operation_type):
+    """Atomically claim the cleanup operation slot."""
+    global _ACTIVE_OPERATION
+
+    with _OPERATION_LOCK:
+        if _ACTIVE_OPERATION is not None:
+            return False
+
+        _ACTIVE_OPERATION = operation_id or operation_type
+        return True
+
 # Cancellation set: operation_id => True
 CANCELLED_OPERATIONS = set()
 
@@ -664,44 +676,75 @@ def _get_os_version():
 def is_windows():
     return os.name == "nt" or sys.platform.startswith("win")
 
-def is_path_allowed(path):
-    """Validate that a cleanup path is within allowed temp/cache directories.
-    Resolves symlinks, junctions and reparse points before checking."""
-    if not path:
-        return False
+def _path_is_within(path, directory):
+    """Return True only when path is directory or a descendant of it."""
     try:
-        norm = os.path.normpath(path).lower()
-        real = os.path.realpath(path).lower()
-    except (OSError, ValueError):
+        candidate = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+        root = os.path.normcase(os.path.realpath(os.path.abspath(directory)))
+        return os.path.commonpath([candidate, root]) == root
+    except (OSError, ValueError, TypeError):
         return False
 
-    if ".." in norm.split("\\"):
+
+def is_path_allowed(path):
+    """Allow cleanup only inside approved temp/cache roots.
+
+    Reject raw traversal components and resolve symlinks/junctions before
+    applying path-boundary-aware containment checks.
+    """
+    if not path:
+        return False
+
+    try:
+        raw = os.fspath(path)
+        if not isinstance(raw, str):
+            return False
+
+        # Check before normpath removes traversal components.
+        raw_parts = raw.replace("/", "\\").split("\\")
+        if any(part == ".." for part in raw_parts):
+            return False
+
+        norm = os.path.abspath(os.path.normpath(raw))
+        real = os.path.realpath(norm)
+    except (OSError, ValueError, TypeError):
         return False
 
     for blocked in BLOCKED_PREFIXES:
-        blocked_lower = blocked.lower()
-        if norm.startswith(blocked_lower) or real.startswith(blocked_lower):
+        if _path_is_within(norm, blocked) or _path_is_within(real, blocked):
             return False
+
+    norm_lower = norm.lower()
+    real_lower = real.lower()
 
     for personal in PERSONAL_FOLDERS:
         personal_lower = personal.lower()
-        if personal_lower in norm or personal_lower in real:
+        if personal_lower in norm_lower or personal_lower in real_lower:
             return False
 
+    # Both the supplied path and its resolved destination must remain
+    # inside the same approved root.
     for safe in SAFE_TEMP_DIRS:
-        safe_norm = os.path.normpath(safe).lower()
-        if norm.startswith(safe_norm) or real.startswith(safe_norm):
+        if _path_is_within(norm, safe) and _path_is_within(real, safe):
             return True
+
     return False
+
 
 def is_path_blocked(path):
     if not path:
         return True
-    norm = os.path.normpath(path).lower()
-    for blocked in BLOCKED_PREFIXES:
-        if norm.startswith(blocked.lower()):
-            return True
-    return False
+
+    try:
+        norm = os.path.abspath(os.path.normpath(path))
+        real = os.path.realpath(norm)
+    except (OSError, ValueError, TypeError):
+        return True
+
+    return any(
+        _path_is_within(norm, blocked) or _path_is_within(real, blocked)
+        for blocked in BLOCKED_PREFIXES
+    )
 
 def get_size_bytes(path):
     total = 0
@@ -1544,18 +1587,15 @@ def run_cleanup(operation_type, target_paths=None, confirm=False, operation_id="
             "completedAt": datetime.now(timezone.utc).isoformat(),
         }
 
-    global _ACTIVE_OPERATION
-    with _OPERATION_LOCK:
-        if _ACTIVE_OPERATION is not None:
-            return {
-                "status": "error",
-                "error": "Another cleanup operation is already in progress.",
-                "filesDeleted": 0,
-                "spaceFreedBytes": 0,
-                "errors": [],
-                "skipped": [],
-            }
-        _ACTIVE_OPERATION = operation_id or operation_type
+    if not _try_claim_operation(operation_id, operation_type):
+        return {
+            "status": "error",
+            "error": "Another cleanup operation is already in progress.",
+            "filesDeleted": 0,
+            "spaceFreedBytes": 0,
+            "errors": [],
+            "skipped": [],
+        }
 
     try:
         if operation_id and operation_id in CANCELLED_OPERATIONS:

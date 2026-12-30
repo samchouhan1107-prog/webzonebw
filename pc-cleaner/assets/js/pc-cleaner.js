@@ -381,6 +381,16 @@ window.pcwLoadingAgent = (result) => {
             }
 
             container.innerHTML = `
+                <div class="pcw-section-header">
+                    <div>
+                        <div class="pcw-section-title">Status Overview</div>
+                        <div class="pcw-section-sub">Live readings from ${connected ? "local desktop agent" : "browser sandbox"}</div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh</button>
+                    </div>
+                </div>
+
                 <div class="pcw-metric-grid">
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Environment</div>
@@ -392,11 +402,11 @@ window.pcwLoadingAgent = (result) => {
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Access Scope</div>
-                        <div class="pcw-metric-value" style="font-size:1.05rem;">${connected ? "Native Local" : "Browser Only"}</div>
+                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Native Local" : "Browser Only"}</div>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Status</div>
-                        <div class="pcw-metric-value">${connected ? "Ready" : "Sandbox"}</div>
+                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Ready" : "Sandbox Mode"}</div>
                     </div>
                 </div>
 
@@ -407,16 +417,62 @@ window.pcwLoadingAgent = (result) => {
                     : ""
                 }
 
+                <div class="pcw-section-header">
+                    <div>
+                        <div class="pcw-section-title">Quick Actions</div>
+                        <div class="pcw-section-sub">Start a read-only scan before any cleanup</div>
+                    </div>
+                </div>
+
                 ${connected
                     ? `<div class="pcw-mode-notice ok">Local PC Cleaner agent is connected on <code>127.0.0.1</code>. Run a read-only scan before reviewing any cleanup actions.</div>`
                     : renderAgentRequiredBanner("Windows System Cleanup", "You can still inspect real same-origin browser storage, run the Web Cleaner for WEBZONEBW site keys, view local cleanup history, and switch themes below.")}
 
-                <div class="pcw-btn-group">
+                <div class="pcw-tools-grid" style="margin-top:12px;">
                     ${connected
-                        ? `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanQuick()">Quick Scan</button>
-                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwRouter.go('scan-system')">Full Scan</button>`
-                        : `<button class="pcw-btn pcw-btn-primary pcw-btn-full" onclick="pcwScanWeb()">Inspect Browser Storage</button>
-                           <button class="pcw-btn pcw-btn-outline pcw-btn-full" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>`}
+                        ? `
+                        <div class="pcw-tool-card" onclick="pcwScanQuick()">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128269;</span><span class="pcw-tool-tag ok">Read-Only</span></div>
+                            <h3 class="pcw-tool-name">Quick Scan</h3>
+                            <p class="pcw-tool-desc">Fast scan of temp folders and cleanable locations.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('scan-system')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128421;</span><span class="pcw-tool-tag accent">System</span></div>
+                            <h3 class="pcw-tool-name">Full System Scan</h3>
+                            <p class="pcw-tool-desc">Detailed read-only scan across all locations.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('temporary-files')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128464;</span><span class="pcw-tool-tag accent">Cleanup</span></div>
+                            <h3 class="pcw-tool-name">Temporary Files</h3>
+                            <p class="pcw-tool-desc">Review and clean safe temp directories.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('duplicates')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128197;</span><span class="pcw-tool-tag warn">Storage</span></div>
+                            <h3 class="pcw-tool-name">Duplicate Files</h3>
+                            <p class="pcw-tool-desc">Find identical files and reclaim space.</p>
+                        </div>`
+                        : `
+                        <div class="pcw-tool-card" onclick="pcwScanWeb()">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#127760;</span><span class="pcw-tool-tag accent">Browser</span></div>
+                            <h3 class="pcw-tool-name">Inspect Browser Storage</h3>
+                            <p class="pcw-tool-desc">Review WEBZONEBW site keys and cache buckets.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('browser-cleanup')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#127760;</span><span class="pcw-tool-tag accent">Browser</span></div>
+                            <h3 class="pcw-tool-name">Browser Cleanup</h3>
+                            <p class="pcw-tool-desc">Report on browser cache and storage.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('history')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128198;</span><span class="pcw-tool-tag ok">Logs</span></div>
+                            <h3 class="pcw-tool-name">Cleanup History</h3>
+                            <p class="pcw-tool-desc">View previous scan and cleanup operations.</p>
+                        </div>
+                        <div class="pcw-tool-card" onclick="pcwRouter.go('settings')">
+                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#9881;</span><span class="pcw-tool-tag ok">Settings</span></div>
+                            <h3 class="pcw-tool-name">Settings</h3>
+                            <p class="pcw-tool-desc">Theme, agent status, mobile pairing.</p>
+                        </div>`
+                    }
                 </div>
             `;
             // Signal: dashboard rendered + app ready
@@ -1414,7 +1470,7 @@ window.pcwLoadingAgent = (result) => {
             <div class="pcw-card" style="margin-bottom:16px;">
                 <div class="pcw-card-header"><span class="pcw-card-icon">&#128273;</span><div><h3 class="pcw-card-title">Agent &amp; Access Scope</h3><p class="pcw-card-subtitle">Local companion agent configuration</p></div></div>
                 <div style="font-size:0.88rem;line-height:1.6;">
-                    <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Sandbox Mode (no OS file access)"}</p>
+                    <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Sandbox Mode (no OS file access, preview only)"}</p>
                     <p><strong>Agent URL:</strong> <code>${escapeHtml(data.agentUrl || "Not connected on this host")}</code></p>
                     <p><strong>Agent Connected:</strong> <span style="color:${connected ? "#22C55E" : "#F59E0B"}">${connected ? "Yes" : "No"}</span></p>
                     <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
