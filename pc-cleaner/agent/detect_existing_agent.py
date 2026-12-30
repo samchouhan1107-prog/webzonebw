@@ -9,6 +9,7 @@ HTTP calls natively and PowerShell must not be relied on.
 """
 
 import sys
+import urllib.error
 import urllib.request
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765

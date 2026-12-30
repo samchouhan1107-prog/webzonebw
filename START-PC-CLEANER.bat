@@ -40,19 +40,8 @@ echo  [i] Using Python: %PYEXE%
 
 REM --- 2. Is a PC Cleaner agent ALREADY running on 8765? ----------
 REM Detect + reuse; never silently start a duplicate server.
-if exist local_server_startup.json (
-    for /f "usebackq tokens=2 delims=:," %%A in (`findstr /c:"\"port\"" local_server_startup.json`) do set "LASTPORT=%%~A"
-    set "LASTPORT=!LASTPORT: =!"
-    if defined LASTPORT (
-        echo  [i] Previous session ended on port !LASTPORT! — checking...
-    )
-)
-set "DETECTED="
-if defined LASTPORT if exist local_server_startup.json (
-    for /f "usebackq delims=" %%L in (`type local_server_startup.json 2^>nul`) do set "JLINE=%%L"
-)
-
-REM Use python itself for the detection probe (CMD cannot make HTTP calls)
+REM (Stale startup files from a crashed session are ignored for reuse
+REM decisions - the live HTTP probe below is the source of truth.)
 %PYEXE% detect_existing_agent.py 8765 >nul 2>nul
 if not errorlevel 1 (
     echo  [OK] PC Cleaner is ALREADY running on port 8765. Reusing it.
@@ -68,6 +57,10 @@ echo  [i] Starting PC Cleaner local server...
 start "WZBW-PC-CLEANER" %PYEXE% local_server.py
 
 REM --- 4. Wait for the REAL bound port, then REAL HTTP health -----
+REM Read the port from a FRESH startup file (the previous instance's
+REM file was removed on its clean shutdown; if it still exists here it
+REM belongs to the instance we just started - delete any stale one first).
+del /q local_server_startup.json >nul 2>nul
 set "PORT="
 set /a tries=0
 :waitloop
