@@ -80,9 +80,11 @@ pcwApi.status = async function () {
     return data;
 };
 
-// POST /scan
+// POST /scan — full scans can legitimately take minutes on big temp
+// trees; the default 8 s UI timeout would abort them mid-run and report
+// a false "Scan failed". Give scans a 10-minute budget instead.
 pcwApi.scan = async function (body) {
-    return this.fetch("/scan", { method: "POST", body });
+    return this.fetch("/scan", { method: "POST", body }, 600000);
 };
 
 // POST /cleanup
@@ -120,8 +122,9 @@ pcwApi.healthDiagnostic = async function () {
 };
 
 // POST /duplicates — find duplicate files by content hash
+// (hashing thousands of files also exceeds the default timeout)
 pcwApi.duplicates = async function (body) {
-    return this.fetch("/duplicates", { method: "POST", body: body || {} });
+    return this.fetch("/duplicates", { method: "POST", body: body || {} }, 600000);
 };
 
 // Phase 4 workspace endpoints (all read-only)
@@ -149,28 +152,30 @@ pcwApi.downloads = async function () {
     return this.fetch("/downloads", {}, 15000);
 };
 pcwApi.downloadsClean = async function (body) {
-    return this.fetch("/downloads-clean", { method: "POST", body });
+    // Recycle-Bin moves can outlast 8 s on big selections
+    return this.fetch("/downloads-clean", { method: "POST", body }, 300000);
 };
 pcwApi.deepCleanScan = async function () {
-    return this.fetch("/deep-clean-scan", {}, 20000);
+    return this.fetch("/deep-clean-scan", {}, 120000);
 };
 pcwApi.deepClean = async function (body) {
-    return this.fetch("/deep-clean", { method: "POST", body });
+    return this.fetch("/deep-clean", { method: "POST", body }, 300000);
 };
 pcwApi.startupToggle = async function (body) {
     return this.fetch("/startup-toggle", { method: "POST", body });
 };
 pcwApi.registryScan = async function () {
-    return this.fetch("/registry-scan");
+    return this.fetch("/registry-scan", {}, 60000);
 };
 pcwApi.registryFix = async function (body) {
-    return this.fetch("/registry-fix", { method: "POST", body });
+    return this.fetch("/registry-fix", { method: "POST", body }, 120000);
 };
 pcwApi.registryBackups = async function () {
     return this.fetch("/registry-backups");
 };
 pcwApi.registryRestore = async function (body) {
-    return this.fetch("/registry-restore", { method: "POST", body });
+    // restores can re-read backup rows and re-apply values
+    return this.fetch("/registry-restore", { method: "POST", body }, 120000);
 };
 pcwApi.ramOptimize = async function () {
     return this.fetch("/ram-optimize", { method: "POST", body: {} });

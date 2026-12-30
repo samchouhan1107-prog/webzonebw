@@ -1539,7 +1539,7 @@ app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
         // Capability sets are declared conservatively — never claim unsupported
         // OS-level cleaning on platforms that cannot deliver it.
         const webOnlyCaps = ["web-storage-clear", "service-worker-clear", "site-cache-clear"];
-        const fullCaps = ["scan-temp", "recycle-bin", "duplicates", "startup-apps",
+        const fullCaps = ["scan-temp", "duplicates", "startup-apps",
                          "disk-health", "browser-cache", "installed-apps", "ram-cpu",
                          "network-diagnostics", "security-status", "update-status"];
 

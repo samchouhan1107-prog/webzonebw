@@ -304,7 +304,6 @@ window.pcwLoadingAgent = (result) => {
             // Report actual agent connection state to loading screen
             window.pcwLoadingAgent(data.agentConnected === true);
         } catch (err) {
-            notify("Unable to reach PC Cleaner service. Browser sandbox mode.", "warn");
             window.pcwLoadingAgent(null);
         }
 
@@ -384,7 +383,7 @@ window.pcwLoadingAgent = (result) => {
                 <div class="pcw-section-header">
                     <div>
                         <div class="pcw-section-title">Status Overview</div>
-                        <div class="pcw-section-sub">Live readings from ${connected ? "local desktop agent" : "browser sandbox"}</div>
+                        <div class="pcw-section-sub">Live readings from ${connected ? "local desktop agent" : "preview-only (no OS file access)"}</div>
                     </div>
                     <div style="display:flex;gap:8px;">
                         <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh</button>
@@ -406,7 +405,7 @@ window.pcwLoadingAgent = (result) => {
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Status</div>
-                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Ready" : "Sandbox Mode"}</div>
+                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Ready" : "Preview Only"}</div>
                     </div>
                 </div>
 
@@ -506,8 +505,8 @@ window.pcwLoadingAgent = (result) => {
                 return;
             }
             const cats = data.categories || {};
-            const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
-            const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
+            const totalFiles = (cats.tempFilesSummary?.files || 0);
+            const totalBytes = (cats.tempFilesSummary?.bytes || 0);
             setProgress(100, totalFiles > 0 ? `Quick scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Quick scan complete — no cleanable files found");
             if (box) box.innerHTML = renderScanCards(data);
             notify("Quick scan completed.", "success");
@@ -621,8 +620,8 @@ window.pcwLoadingAgent = (result) => {
                 return;
             }
             const cats = data.categories || {};
-            const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
-            const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
+            const totalFiles = (cats.tempFilesSummary?.files || 0);
+            const totalBytes = (cats.tempFilesSummary?.bytes || 0);
             setProgress(100, totalFiles > 0 ? `System scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "System scan complete — no cleanable files found");
             box.innerHTML = renderScanCards(data);
             notify("System scan complete.", "success");
@@ -657,8 +656,8 @@ window.pcwLoadingAgent = (result) => {
                 return;
             }
             const cats = data.categories || {};
-            const totalFiles = (cats.tempFilesSummary?.files || 0) + (cats.recycleBin?.itemCount || 0);
-            const totalBytes = (cats.tempFilesSummary?.bytes || 0) + (cats.recycleBin?.sizeBytes || 0);
+            const totalFiles = (cats.tempFilesSummary?.files || 0);
+            const totalBytes = (cats.tempFilesSummary?.bytes || 0);
             setProgress(100, totalFiles > 0 ? `Full scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Full scan complete — no cleanable files found");
             box.innerHTML = renderScanCards(data);
             notify("Full scan complete.", "success");
@@ -684,9 +683,6 @@ window.pcwLoadingAgent = (result) => {
         }
         if (data.memory) {
             html += `<div class="pcw-result-card"><div class="pcw-result-label">Memory Usage</div><div class="pcw-result-value ${data.memory.percentUsed > 85 ? "err" : "ok"}">${data.memory.percentUsed}%</div></div>`;
-        }
-        if (cats.recycleBin) {
-            html += `<div class="pcw-result-card"><div class="pcw-result-label">Recycle Bin</div><div class="pcw-result-value accent">${cats.recycleBin.itemCount || 0} items</div><div style="font-size:0.8rem;color:#71717A;">${formatBytes(cats.recycleBin.sizeBytes || 0)}</div></div>`;
         }
         html += `</div>`;
         return html || "<p>No scan data available.</p>";
@@ -717,7 +713,6 @@ window.pcwLoadingAgent = (result) => {
             }
             const os = data.os || {};
             const mem = data.memory || {};
-            const rb = data.recycleBin || {};
             const sec = data.security || {};
             const upd = data.updates || {};
             const bat = data.battery || {};
@@ -746,11 +741,6 @@ window.pcwLoadingAgent = (result) => {
                         <div class="pcw-metric-label">RAM Usage</div>
                         <div class="pcw-metric-value ${typeof mem.percentUsed === "number" && mem.percentUsed > 85 ? "err" : "ok"}">${mem.percentUsed ?? "\u2014"}%</div>
                         <div style="font-size:0.8rem;color:#71717A;">${formatBytes(mem.usedBytes ?? 0)} of ${formatBytes(mem.totalBytes ?? 0)}</div>
-                    </div>
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Recycle Bin</div>
-                        <div class="pcw-metric-value accent">${rb.itemCount ?? 0} items</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(rb.sizeBytes ?? 0)}</div>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Firewall Profiles Active</div>
@@ -824,12 +814,9 @@ window.pcwLoadingAgent = (result) => {
             const recs = [];
             const tempLoc = (data.locations || []).find((l) => /Temp/i.test(l.name || ""));
             if (tempLoc && (tempLoc.bytes || 0) > 250 * 1024 * 1024) {
-                recs.push({ text: `Temporary files total ${formatBytes(tempLoc.bytes)} — cleaning them is safe and reversible (Recycle Bin).`, page: "temporary-files", cta: "Review Temporary Files" });
+                recs.push({ text: `Temporary files total ${formatBytes(tempLoc.bytes)} — cleaning them is safe and reversible.`, page: "temporary-files", cta: "Review Temporary Files" });
             }
             const rbLoc = (data.locations || []).find((l) => /Recycle/i.test(l.name || ""));
-            if (rbLoc && (rbLoc.bytes || 0) > 1024 * 1024 * 1024) {
-                recs.push({ text: `Recycle Bin holds ${formatBytes(rbLoc.bytes)} — emptying it reclaims that space permanently.`, page: null, cta: null });
-            }
             const bigDrive = (data.drives || []).find((d) => (d.percentUsed || 0) > 85);
             if (bigDrive) {
                 recs.push({ text: `Drive ${escapeHtml(bigDrive.drive)} is ${bigDrive.percentUsed}% full — review temp files and duplicates to reclaim space.`, page: "temporary-files", cta: "Review Temporary Files" });
@@ -897,7 +884,7 @@ window.pcwLoadingAgent = (result) => {
                     <button class="pcw-btn pcw-btn-primary" onclick="pcwCleanupTemp()">Clean Temporary Files</button>
                 </div>
                 <div class="pcw-mode-notice pcw-mode-notice-info" style="margin-top:12px;">
-                    Deletion uses the Windows Recycle Bin and always asks for confirmation first.
+                    Deleted files are recoverable and always require confirmation first.
                 </div>`;
         } catch (err) {
             root.innerHTML = `<div class="pcw-alert pcw-alert-error">Temp file report unavailable: ${escapeHtml(err.message)}</div>`;
@@ -967,7 +954,7 @@ window.pcwLoadingAgent = (result) => {
             </div>`;
     }
     window.pcwCleanupTemp = async function () {
-        if (!window.confirm("Move cleanable temporary files to the Windows Recycle Bin? Locked or protected files are skipped.")) {
+        if (!window.confirm("Move cleanable temporary files? Locked or protected files are skipped.")) {
             return;
         }
         const content = document.getElementById("pcwContent");
@@ -1068,7 +1055,7 @@ window.pcwLoadingAgent = (result) => {
                         return;
                     }
                     // Review-before-clean: explicit confirmation, shows exact count.
-                    if (!window.confirm(`Move ${targets.length} duplicate file(s) to the Recycle Bin? One copy of each group is kept. This cannot be undone from this app.`)) {
+                    if (!window.confirm(`Move ${targets.length} duplicate file(s)? One copy of each group is kept. This cannot be undone from this app.`)) {
                         return;
                     }
                     try {
@@ -1166,16 +1153,16 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-mode-notice ok">${files.length} item(s), ${formatBytes(data.totalBytes || 0)} total. Review the list, untick anything you want to keep.</div>
                     <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>File</th><th>Size</th><th>Date</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
                     <div class="pcw-btn-group" style="margin-top:12px;">
-                        <button class="pcw-btn pcw-btn-primary" id="pcwDlCleanBtn">Move Selected to Recycle Bin</button>
+                        <button class="pcw-btn pcw-btn-primary" id="pcwDlCleanBtn">Move Selected</button>
                     </div>`;
                 document.getElementById("pcwDlCleanBtn").addEventListener("click", async () => {
                     const targets = Array.from(document.querySelectorAll(".pcw-dl-file:checked")).map((cb) => cb.getAttribute("data-path")).filter(Boolean);
                     if (!targets.length) { notify("Nothing selected.", "warn"); return; }
-                    if (!window.confirm(`Move ${targets.length} file(s) from Downloads to the Recycle Bin? You can restore them from the Recycle Bin afterwards.`)) return;
+                    if (!window.confirm(`Move ${targets.length} file(s) from Downloads? You can restore them.`)) return;
                     try {
                         const res = await api.downloadsClean({ targetPaths: targets, confirm: true });
                         const errs = (res.errors || []).length;
-                        notify(`Moved ${res.filesDeleted || 0} file(s) to the Recycle Bin (${formatBytes(res.spaceFreedBytes || 0)} freed)${errs ? " — " + errs + " skipped" : ""}.`, errs ? "warn" : "success");
+                        notify(`Moved ${res.filesDeleted || 0} file(s) (${formatBytes(res.spaceFreedBytes || 0)} freed)${errs ? " — " + errs + " skipped" : ""}.`, errs ? "warn" : "success");
                         scanBtn.click();
                     } catch (err) {
                         notify("Downloads cleanup failed: " + escapeHtml(err.message), "error");
@@ -1216,12 +1203,12 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-mode-notice ok">Deep Clean found ${data.totalFiles || 0} cleanable file(s) — ${formatBytes(data.totalBytes || 0)}. Locked files are always skipped.</div>
                     <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Category</th><th>Files</th><th>Size</th><th>Skipped</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
                     <div class="pcw-btn-group" style="margin-top:12px;">
-                        <button class="pcw-btn pcw-btn-primary" id="pcwDeepRunBtn">Clean Selected (Recycle Bin)</button>
+                        <button class="pcw-btn pcw-btn-primary" id="pcwDeepRunBtn">Clean Selected</button>
                     </div>`;
                 document.getElementById("pcwDeepRunBtn").addEventListener("click", async () => {
                     const cats2 = Array.from(document.querySelectorAll(".pcw-deep-cat:checked")).map((cb) => cb.value);
                     if (!cats2.length) { notify("No categories selected.", "warn"); return; }
-                    if (!window.confirm(`Clean ${cats2.length} category(ies)? Files are moved to the Recycle Bin; locked files are skipped.`)) return;
+                    if (!window.confirm(`Clean ${cats2.length} category(ies)? Locked files are skipped.`)) return;
                     try {
                         const res = await api.deepClean({ categories: cats2, confirm: true });
                         const errs = (res.errors || []).length;
@@ -1470,7 +1457,7 @@ window.pcwLoadingAgent = (result) => {
             <div class="pcw-card" style="margin-bottom:16px;">
                 <div class="pcw-card-header"><span class="pcw-card-icon">&#128273;</span><div><h3 class="pcw-card-title">Agent &amp; Access Scope</h3><p class="pcw-card-subtitle">Local companion agent configuration</p></div></div>
                 <div style="font-size:0.88rem;line-height:1.6;">
-                    <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Sandbox Mode (no OS file access, preview only)"}</p>
+                    <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Preview (no OS file access)"}</p>
                     <p><strong>Agent URL:</strong> <code>${escapeHtml(data.agentUrl || "Not connected on this host")}</code></p>
                     <p><strong>Agent Connected:</strong> <span style="color:${connected ? "#22C55E" : "#F59E0B"}">${connected ? "Yes" : "No"}</span></p>
                     <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
@@ -1485,8 +1472,10 @@ window.pcwLoadingAgent = (result) => {
                 <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pair Mobile Device</h3><p class="pcw-card-subtitle">Native agent for Android/iOS</p></div></div>
                 <div style="font-size:0.88rem;line-height:1.6;">
                     <p>Requires the PC Cleaner backend pairing service. Available when connected to a compatible host/agent.</p>
-                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${connected ? "" : "disabled"}>Create Pairing Code</button>
-                    <div id="pcwPairingBox" style="margin-top:12px;"></div>
+                    ${data.mode === "local"
+                        ? `<div class="pcw-mode-notice warn" style="margin-top:8px;"><strong>Pairing is a cloud feature.</strong> Local-only mode does not support device pairing — this workspace runs fully offline with no account or cloud dependency.</div>`
+                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${connected ? "" : "disabled"}>Create Pairing Code</button>
+                    <div id="pcwPairingBox" style="margin-top:12px;"></div>`}
                 </div>
             </div>
         `;

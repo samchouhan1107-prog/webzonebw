@@ -190,7 +190,6 @@ def get_system_overview():
             "percentUsed": round(ram_used / ram_total * 100, 2) if ram_total else 0,
         },
         "disks": get_disk_info(),
-        "recycleBin": get_recycle_bin_info(),
     }
     try:
         overview["security"] = get_security_status()
@@ -215,19 +214,10 @@ def get_storage_analysis():
         ("Windows Temp", os.path.expandvars(r"%SystemRoot%\Temp")),
         ("User Temp", os.path.expandvars(r"%TEMP%")),
         ("Downloads", os.path.expandvars(r"%USERPROFILE%\Downloads")),
-        ("Recycle Bin", None),  # handled separately below
     ]
     for label, path in candidate_paths:
         try:
-            if label == "Recycle Bin":
-                rb = get_recycle_bin_info()
-                locations.append({
-                    "name": label,
-                    "path": "shell:RecycleBin",
-                    "files": rb.get("itemCount", 0),
-                    "bytes": rb.get("sizeBytes", 0),
-                })
-            elif path and os.path.isdir(path):
+            if path and os.path.isdir(path):
                 locations.append({
                     "name": label,
                     "path": path,

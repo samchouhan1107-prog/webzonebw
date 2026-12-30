@@ -610,7 +610,7 @@ def register_with_code(code, platform="windows"):
         "osVersion": _get_os_version(),
         "appVersion": VERSION,
         "capabilities": ["storage-analysis", "scan", "cleanup", "duplicates",
-                        "startup-apps", "disk-health", "recycle-bin", "network-diagnostics",
+                        "startup-apps", "disk-health", "network-diagnostics",
                         "security-status", "update-status"],
         "permissions": {"scan": True, "cleanup": False},
     }
@@ -1459,10 +1459,6 @@ def run_scan(scan_type="quick"):
         "percentUsed": round((ram_used / ram_total * 100), 2) if ram_total > 0 else 0
     }
     results["cpu"] = {"usagePercent": get_cpu_info()}
-
-    # Recycle Bin
-    rb = get_recycle_bin_info()
-    results["categories"]["recycleBin"] = rb
 
     # Full scan additions
     if scan_type == "full":

@@ -35,7 +35,7 @@ set /a tries=0
 :waitloop
 timeout /t 1 /nobreak >nul
 set /a tries+=1
-powershell -NoProfile -Command "try{$c=New-Object Net.Sockets.TcpClient;$c.Connect('127.0.0.1',8765);$c.Close();exit 0}catch{exit 1}" >nul 2>nul
+%PYEXE% -c "import socket;s=socket.socket();s.settimeout(1);r=s.connect_ex(('127.0.0.1',8765));s.close();exit(0 if r==0 else 1)" >nul 2>nul
 if errorlevel 1 (
     if %tries% lss 15 goto waitloop
     echo  [X] Server did not start. Log:
@@ -45,8 +45,27 @@ if errorlevel 1 (
 echo  [OK] Server is listening on 127.0.0.1:8765.
 
 echo  [3/3] Checking /api/pc-cleaner/health-diagnostic (no token = expect 401)...
-powershell -NoProfile -Command ^
- "$r=try{(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/pc-cleaner/health-diagnostic' -TimeoutSec 5)}catch{$_.Exception.Response}; $code=[int]$r.StatusCode; if($code -eq 401){Write-Output 'OK: auth gate active (401 without token)'}elseif($code -eq 200){Write-Output 'FAIL: endpoint open without token'}else{Write-Output \"WARN: status $code\"}"
+%PYEXE% -c "
+import urllib.request, urllib.error
+try:
+    r = urllib.request.urlopen('http://127.0.0.1:8765/api/pc-cleaner/health-diagnostic', timeout=5)
+    print('FAIL: endpoint open without token (HTTP 200)')
+    exit(1)
+except urllib.error.HTTPError as e:
+    if e.code == 401:
+        print('OK: auth gate active (401 without token)')
+    else:
+        print('WARN: status %d' % e.code)
+        exit(1)
+except Exception as e:
+    print('WARN: %s' % e)
+    exit(1)
+" >nul 2>&1
+if errorlevel 1 (
+    echo  [X] Auth gate check did not return 401.
+    pause & exit /b 1
+)
+echo  [OK] Auth gate active (401 without token).
 
 echo.
 echo  Done. If all three lines say OK, run START-PC-CLEANER.bat

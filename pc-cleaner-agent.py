@@ -1031,10 +1031,6 @@ def run_scan(scan_type="quick"):
     }
     results["cpu"] = {"usagePercent": get_cpu_info()}
 
-    # Recycle Bin
-    rb = get_recycle_bin_info()
-    results["categories"]["recycleBin"] = rb
-
     # Full scan additions
     if scan_type == "full":
         apps = get_installed_apps()
