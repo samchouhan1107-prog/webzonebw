@@ -59,10 +59,12 @@ class DeepCleanView:
         self._clear_results()
 
         dlg = ProgressDialog(self.frame.winfo_toplevel(), "Deep clean scan...", palette=self.palette)
+        cancel_event = threading.Event()
+        dlg.set_cancel_handler(cancel_event.set)
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                engine = scanmod.ScanEngine(cancel_event=cancel_event, progress_cb=dlg.set_progress)
                 # Full scan includes temp + browser caches
                 result = engine.scan_full(min_size_mb=100.0)
                 self.frame.after(0, lambda: self._scan_done(result, dlg))
@@ -207,7 +209,8 @@ class DeepCleanView:
         dlg.close()
         msg = (f"Deep clean complete.\n"
                f"Files moved to Recycle Bin: {result.get('filesDeleted', 0)}\n"
-               f"Space freed: {self._fmt_bytes(result.get('spaceFreedBytes', 0))}")
+               f"Bytes moved to Recycle Bin: {self._fmt_bytes(result.get('spaceMovedToRecycleBinBytes', 0))}\n"
+               "Disk space reclaimed: not measured (items remain in Recycle Bin).")
         if result.get("errors"):
             msg += f"\n\n{len(result['errors'])} item(s) could not be cleaned (locked or protected)."
         try:
@@ -216,9 +219,10 @@ class DeepCleanView:
                 operation_type="deep-clean",
                 status=result.get("status", "completed"),
                 files_deleted=result.get("filesDeleted", 0),
-                space_freed_bytes=result.get("spaceFreedBytes", 0),
+                space_freed_bytes=result.get("diskSpaceReclaimedBytes", 0),
                 errors_count=len(result.get("errors", [])),
                 details=result,
+                space_moved_bytes=result.get("spaceMovedToRecycleBinBytes", 0),
             )
         except Exception:
             pass

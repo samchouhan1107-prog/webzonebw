@@ -28,6 +28,9 @@ from ui.ram_cleaner import RamCleanerView
 from ui.installed_apps import InstalledAppsView
 from ui.registry_fixer import RegistryFixerView
 from ui.settings import SettingsView
+from ui.duplicates import DuplicatesView
+from ui.repair_toolkit import RepairToolkitView
+from ui.history import HistoryView
 
 
 class PCCleanerApp:
@@ -97,12 +100,15 @@ class PCCleanerApp:
             ("deep_clean", "♻️", "Deep Clean"),
             ("junk_cleaner", "🗑️", "Junk & Cache"),
             ("large_files", "📁", "Large Files"),
+            ("duplicates", "🧬", "Duplicate Files"),
             ("downloads", "⬇️", "Downloads"),
             ("shortcuts", "🔗", "Bad Shortcuts"),
             ("startup", "🚀", "Startup"),
             ("ram_cleaner", "🧠", "RAM Cleaner"),
             ("installed_apps", "💾", "Installed Apps"),
             ("registry_fixer", "🔧", "Registry Fixer"),
+            ("repair_toolkit", "🩺", "Repair Toolkit"),
+            ("history", "🕘", "History"),
             ("settings", "⚙️", "Settings"),
         ]
         for key, icon, label in nav_defs:
@@ -249,12 +255,15 @@ class PCCleanerApp:
             "deep_clean": "Deep Clean",
             "junk_cleaner": "Junk & Cache Cleaner",
             "large_files": "Large Files Finder",
+            "duplicates": "Duplicate Files",
             "downloads": "Downloads Cleaner",
             "shortcuts": "Bad Shortcuts Remover",
             "startup": "Startup Manager",
             "ram_cleaner": "RAM Cleaner",
             "installed_apps": "Installed Apps Manager",
             "registry_fixer": "Registry Fixer",
+            "repair_toolkit": "Repair Toolkit",
+            "history": "Activity History",
             "settings": "Settings",
         }
         return titles.get(key, key.title())
@@ -266,12 +275,15 @@ class PCCleanerApp:
             "deep_clean": "Deep clean temp files, application logs, caches, error reports and memory dumps.",
             "junk_cleaner": "Categorized junk and cache cleaning with selectable items.",
             "large_files": "Find large files by minimum size. Never auto-deletes.",
+            "duplicates": "Read-only duplicate scan in a folder you choose.",
             "downloads": "Clean your Downloads folder with individual selection.",
             "shortcuts": "Find and remove broken shortcuts.",
             "startup": "Manage startup applications. Enable/disable safely.",
             "ram_cleaner": "Safe memory optimization information.",
             "installed_apps": "List, search and safely uninstall applications.",
             "registry_fixer": "Verified registry issues with backup and restore.",
+            "repair_toolkit": "Allowlisted Windows diagnostics and reviewed repair actions.",
+            "history": "Local scan, cleanup and diagnostic records.",
             "settings": "Theme, DPI and preferences.",
         }
         return subs.get(key, "")
@@ -283,12 +295,15 @@ class PCCleanerApp:
             "deep_clean": DeepCleanView,
             "junk_cleaner": JunkCleanerView,
             "large_files": LargeFilesView,
+            "duplicates": DuplicatesView,
             "downloads": DownloadsView,
             "shortcuts": ShortcutsView,
             "startup": StartupView,
             "ram_cleaner": RamCleanerView,
             "installed_apps": InstalledAppsView,
             "registry_fixer": RegistryFixerView,
+            "repair_toolkit": RepairToolkitView,
+            "history": HistoryView,
             "settings": SettingsView,
         }
         cls = constructors[key]

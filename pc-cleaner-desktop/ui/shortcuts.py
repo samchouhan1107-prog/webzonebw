@@ -73,10 +73,12 @@ class ShortcutsView:
         self.selected = set()
         self.del_btn.configure(state="disabled")
         dlg = ProgressDialog(self.frame.winfo_toplevel(), "Scanning shortcuts...", palette=self.palette)
+        cancel_event = threading.Event()
+        dlg.set_cancel_handler(cancel_event.set)
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                engine = scanmod.ScanEngine(cancel_event=cancel_event, progress_cb=dlg.set_progress)
                 items = engine.scan_broken_shortcuts()
                 self.frame.after(0, lambda: self._done(items, dlg))
             except Exception as e:

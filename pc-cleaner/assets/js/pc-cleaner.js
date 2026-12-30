@@ -312,7 +312,7 @@ window.pcwLoadingAgent = (result) => {
             try {
                 diag = await api.healthDiagnostic();
             } catch (err) {
-                diag = { agent: "error", api: [err.message], cpu: { available: false }, ram: { available: false }, disk: { available: false }, auth: { tokenPresent: false } };
+                diag = { agent: "error", api: [err.message], cpu: { available: false }, ram: { available: false }, disk: { available: false }, auth: { tokenPresent: false }, cleanup: { enabled: false } };
             }
         }
 

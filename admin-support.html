@@ -57,7 +57,7 @@
     </aside>
 
     <main class="container" id="main-content">
-        <div class="admin-container">
+        <div class="admin-container" id="adminInbox" style="display:none;">
             <header class="admin-header">
                 <h1>Support Inbox</h1>
                 <div class="admin-status">
@@ -326,14 +326,18 @@
                     item.dataset.conversationId = c.conversationId;
                     const unread = c.unreadCount > 0 ? `<span class="item-unread">${c.unreadCount}</span>` : "";
                     const modeLabel = c.mode === "ai" ? "AI" : "Human";
+                    const statusLabel = c.status || "open";
+                    const preview = c.lastMessagePreview || (c.conversationId ? c.conversationId.slice(-8) : "");
                     item.innerHTML = `
                         <div class="item-header">
                             <span class="item-visitor">${escapeHtml(c.name || "Visitor")}</span>
                             ${unread}
                         </div>
-                        <div class="item-preview">${escapeHtml(c.lastMessagePreview || "")}</div>
+                        <div class="item-preview">${escapeHtml(preview)}</div>
                         <div class="item-meta">
+                            <span class="item-status" style="display:none">${statusLabel}</span>
                             <span class="item-mode mode-${c.mode}">${modeLabel}</span>
+                            <span class="item-status-badge status-${statusLabel}">${statusLabel}</span>
                             <span class="item-time">${formatTime(c.lastMessageAt || c.updatedAt)}</span>
                         </div>
                     `;
@@ -461,8 +465,8 @@
                     const filter = btn.dataset.filter;
                     document.querySelectorAll(".admin-conversation-item").forEach(el => {
                         if (filter === "all") { el.style.display = "block"; return; }
-                        const modeEl = el.querySelector(".item-mode");
-                        const statusMatch = filter === "all" || (modeEl && modeEl.textContent.toLowerCase().includes(filter));
+                        const statusEl = el.querySelector(".item-status");
+                        const statusMatch = statusEl && statusEl.textContent.toLowerCase() === filter;
                         el.style.display = statusMatch ? "block" : "none";
                     });
                 });
@@ -646,6 +650,16 @@
         }
         .item-mode.ai { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
         .item-mode.human { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .item-status-badge {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+        }
+        .item-status-badge.status-open { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .item-status-badge.status-pending { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+        .item-status-badge.status-resolved { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
         .admin-empty {
             padding: 40px;
             text-align: center;

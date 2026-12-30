@@ -218,6 +218,7 @@ class ProgressDialog:
         self.cancel_event: Optional[threading.Event] = None
         self._queue: "queue.Queue[dict]" = queue.Queue()
         self._closed = False
+        self._bar_indeterminate = False
 
         self.top = tk.Toplevel(parent)
         self.top.title(title)
@@ -249,20 +250,20 @@ class ProgressDialog:
         self.bar = ttk.Progressbar(frame, length=400, mode="determinate", maximum=100)
         self.bar.pack(anchor="w", pady=(10, 2))
         self.pct_lbl = tk.Label(frame, textvariable=self.pct_var, bg=self.palette["surface"],
-                                fg=self.palette["text_muted"], font=("Segoe UI", 9))
+                                fg=self.palette["text"], font=("Segoe UI", 18, "bold"))
         self.pct_lbl.pack(anchor="w")
 
         # Detailed metrics row
         metrics = tk.Frame(frame, bg=self.palette["surface"])
         metrics.pack(fill="x", pady=(10, 0))
 
-        self.files_lbl = tk.Label(metrics, text="Files: 0 / 0", bg=self.palette["surface"],
+        self.files_lbl = tk.Label(metrics, text="Work completed: 0 / 0", bg=self.palette["surface"],
                                   fg=self.palette["text_secondary"], font=("Segoe UI", 9))
         self.files_lbl.pack(anchor="w")
         self.deleted_lbl = tk.Label(metrics, text="Moved to Recycle Bin: 0", bg=self.palette["surface"],
                                     fg=self.palette["text_secondary"], font=("Segoe UI", 9))
         self.deleted_lbl.pack(anchor="w")
-        self.space_lbl = tk.Label(metrics, text="Space freed: 0 B", bg=self.palette["surface"],
+        self.space_lbl = tk.Label(metrics, text="Moved to Recycle Bin: 0 B", bg=self.palette["surface"],
                                   fg=self.palette["text_secondary"], font=("Segoe UI", 9))
         self.space_lbl.pack(anchor="w")
         self.elapsed_lbl = tk.Label(metrics, text="Elapsed: 00:00:00", bg=self.palette["surface"],
@@ -317,8 +318,21 @@ class ProgressDialog:
         try:
             status = info.get("status", "")
             percent = info.get("percent", 0)
-            self.bar["value"] = percent
-            self.pct_var.set(f"{percent}%")
+            indeterminate = info.get("indeterminate", percent is None)
+            if indeterminate:
+                if not self._bar_indeterminate:
+                    self.bar.configure(mode="indeterminate")
+                    self.bar.start(12)
+                    self._bar_indeterminate = True
+                self.pct_var.set("Measuring work…")
+            else:
+                if self._bar_indeterminate:
+                    self.bar.stop()
+                    self.bar.configure(mode="determinate")
+                    self._bar_indeterminate = False
+                percent = max(0, min(100, int(percent or 0)))
+                self.bar["value"] = percent
+                self.pct_var.set(f"{percent}%")
 
             message = info.get("message", "")
             if message:
@@ -326,16 +340,22 @@ class ProgressDialog:
 
             current = info.get("current", 0)
             total = info.get("total", 0)
+            work_label = info.get("work_label", "Work completed")
             if total:
-                self.files_lbl.configure(text=f"Files: {current} / {total}")
+                self.files_lbl.configure(text=f"{work_label}: {current} / {total}")
             else:
-                self.files_lbl.configure(text=f"Files: {current}")
+                self.files_lbl.configure(text=f"{work_label}: {current}")
 
             deleted = info.get("files_deleted", 0)
-            self.deleted_lbl.configure(text=f"Moved to Recycle Bin: {deleted}")
+            moved = info.get("items_moved", deleted)
+            skipped = info.get("items_skipped", 0)
+            self.deleted_lbl.configure(text=f"Moved to Recycle Bin: {moved} · Skipped: {skipped}")
 
-            freed = info.get("space_freed_bytes", 0)
-            self.space_lbl.configure(text=f"Space freed: {_fmt_bytes(freed)}")
+            moved_bytes = info.get("space_moved_to_recycle_bin_bytes", 0)
+            reclaimed = info.get("disk_space_reclaimed_bytes", 0)
+            self.space_lbl.configure(
+                text=f"Moved to Recycle Bin: {_fmt_bytes(moved_bytes)} · Disk reclaimed: {_fmt_bytes(reclaimed)}"
+            )
 
             elapsed = info.get("elapsed_seconds", 0)
             self.elapsed_lbl.configure(text=f"Elapsed: {_fmt_time(elapsed)}")
@@ -399,6 +419,13 @@ class ProgressDialog:
                 self.cancel_cb()
             except Exception:
                 pass
+            try:
+                self.cancel_btn.configure(state="disabled", text="Cancelling…")
+                self.msg_lbl.configure(text="Finishing the current safe step and cancelling…",
+                                       fg=self.palette["warning"])
+                return
+            except tk.TclError:
+                self._closed = True
         try:
             self.top.destroy()
         except tk.TclError:
@@ -407,6 +434,8 @@ class ProgressDialog:
     def close(self):
         self._closed = True
         try:
+            if self._bar_indeterminate:
+                self.bar.stop()
             self.top.destroy()
         except tk.TclError:
             pass

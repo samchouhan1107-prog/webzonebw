@@ -97,10 +97,12 @@ class LargeFilesView:
         self.files = []
         self.del_btn.configure(state="disabled")
         dlg = ProgressDialog(self.frame.winfo_toplevel(), "Finding large files...", palette=self.palette)
+        cancel_event = threading.Event()
+        dlg.set_cancel_handler(cancel_event.set)
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                engine = scanmod.ScanEngine(cancel_event=cancel_event, progress_cb=dlg.set_progress)
                 files = engine.find_large_files(min_size_mb=min_mb, exclude_system=exclude)
                 self.frame.after(0, lambda: self._done(files, dlg))
             except Exception as e:
@@ -209,7 +211,8 @@ class LargeFilesView:
     def _del_done(self, result, dlg):
         dlg.close()
         msg = (f"Deleted {result.get('filesDeleted', 0)} file(s) to Recycle Bin.\n"
-               f"Space freed: {self._fmt_bytes(result.get('spaceFreedBytes', 0))}")
+               f"Bytes moved to Recycle Bin: {self._fmt_bytes(result.get('spaceMovedToRecycleBinBytes', 0))}\n"
+               "Disk space reclaimed: not measured (items remain in Recycle Bin).")
         if result.get("errors"):
             msg += f"\n{len(result['errors'])} item(s) could not be deleted (locked/protected)."
         ResultDialog(self.frame.winfo_toplevel(), "Deletion Complete", msg, palette=self.palette)

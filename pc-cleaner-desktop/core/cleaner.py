@@ -29,7 +29,13 @@ from .scanner import (
     is_path_blocked,
     is_path_allowed,
     is_reparse_or_symlink,
+    is_approved_shortcut_path,
 )
+
+_CLEANUP_LOCK = threading.Lock()
+# Destructive cleanup remains gated off until native Windows behavior is
+# verified on a supported desktop build.
+CLEANUP_ENABLED = False
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +161,8 @@ def _delete_to_recycle_bin(paths: List[str]) -> tuple[int, int, List[str]]:
 
 def delete_to_recycle_bin(paths: List[str],
                           progress_cb: Optional[Callable[[dict], None]] = None,
-                          cancel_event: Optional[threading.Event] = None) -> dict:
+                          cancel_event: Optional[threading.Event] = None,
+                          allowed_path: Optional[Callable[[str], bool]] = None) -> dict:
     """Delete the given paths to the Recycle Bin with real-time progress.
 
     Returns a result dict with status, filesDeleted, spaceFreedBytes, errors.
@@ -166,13 +173,45 @@ def delete_to_recycle_bin(paths: List[str],
         status, current, total, percent, current_file, files_deleted,
         space_freed_bytes, elapsed_seconds, message
     """
-    cancel_event = cancel_event or threading.Event()
     progress_cb = progress_cb or (lambda _info: None)
+    if not CLEANUP_ENABLED:
+        return {
+            "status": "disabled", "filesDeleted": 0,
+            "spaceMovedToRecycleBinBytes": 0, "diskSpaceReclaimedBytes": 0,
+            "spaceFreedBytes": 0, "itemsSelected": len(paths),
+            "itemsMoved": 0, "itemsSkipped": len(paths), "itemsFailed": 0,
+            "errors": ["Cleanup is disabled while native Windows safety verification is pending."],
+            "completedAt": _now_iso(),
+        }
+    if not _CLEANUP_LOCK.acquire(blocking=False):
+        return {
+            "status": "busy", "filesDeleted": 0,
+            "spaceMovedToRecycleBinBytes": 0, "diskSpaceReclaimedBytes": 0,
+            "spaceFreedBytes": 0,
+            "errors": ["Another cleanup operation is already running."],
+            "skipped": list(paths), "completedAt": None,
+        }
+    try:
+        return _delete_to_recycle_bin_impl(paths, progress_cb, cancel_event, allowed_path)
+    finally:
+        _CLEANUP_LOCK.release()
+
+
+def _delete_to_recycle_bin_impl(paths: List[str],
+                                progress_cb: Callable[[dict], None],
+                                cancel_event: Optional[threading.Event],
+                                allowed_path: Optional[Callable[[str], bool]]) -> dict:
+    cancel_event = cancel_event or threading.Event()
+    allowed_path = allowed_path or is_path_allowed
     start_time = time.time()
 
     result = {
         "status": "completed",
         "filesDeleted": 0,
+        "spaceMovedToRecycleBinBytes": 0,
+        "diskSpaceReclaimedBytes": 0,
+        # Kept for older local history readers. This is intentionally zero:
+        # moving files to Recycle Bin does not prove disk space was reclaimed.
         "spaceFreedBytes": 0,
         "errors": [],
         "completedAt": None,
@@ -181,19 +220,36 @@ def delete_to_recycle_bin(paths: List[str],
     deleted_count = 0
     skipped_count = 0
     freed_bytes = 0
-    total_count = 0
+    # Keep the denominator fixed for the entire job. Preparation and the
+    # actual move are both measured so the progress never jumps from 0 to
+    # the first completed batch.
+    total_count = len(paths)
+    prepared_count = 0
+    completed_count = 0
 
     def _report(status: str, current_file: str = "", message: str = "") -> None:
-        processed = deleted_count + skipped_count
-        percent = int((processed / total_count) * 100) if total_count else 0
+        # Each selected item has two measured steps: safety validation, then
+        # a move attempt (or a recorded skip). The percentage is the share of
+        # those completed steps, not an elapsed-time estimate.
+        if total_count:
+            completed_steps = prepared_count + completed_count
+            percent = min(100, int((completed_steps / (2 * total_count)) * 100))
+        else:
+            percent = 100 if status == "done" else 0
         info = {
             "status": status,
-            "current": processed,
+            "current": prepared_count if status == "preparing" else completed_count,
             "total": total_count,
             "percent": percent,
             "current_file": current_file,
             "files_deleted": deleted_count,
-            "space_freed_bytes": freed_bytes,
+            "items_inspected": prepared_count,
+            "items_selected": total_count,
+            "items_skipped": skipped_count,
+            "items_moved": deleted_count,
+            "space_moved_to_recycle_bin_bytes": freed_bytes,
+            "disk_space_reclaimed_bytes": 0,
+            "space_freed_bytes": 0,
             "elapsed_seconds": time.time() - start_time,
             "message": message,
         }
@@ -208,31 +264,44 @@ def delete_to_recycle_bin(paths: List[str],
     safe_paths: List[str] = []
     prep_errors: List[str] = []
 
+    _report("preparing", message=f"Checking 0 of {total_count} selected item(s)...")
     for p in paths:
         if cancel_event.is_set():
             result["status"] = "cancelled"
             _report("cancelled", message="Cancelled during preparation.")
             break
+        prepared_count += 1
         if not p:
+            skipped_count += 1
+            completed_count += 1
+            _report("preparing", message=f"Checked {prepared_count} of {total_count} item(s)...")
             continue
         if is_reparse_or_symlink(p):
             prep_errors.append(f"Symlink/reparse point skipped: {p}")
             skipped_count += 1
+            completed_count += 1
+            _report("preparing", current_file=os.path.basename(p), message=f"Checked {prepared_count} of {total_count} item(s)...")
             continue
-        if is_path_blocked(p):
-            prep_errors.append(f"Protected path skipped: {p}")
+        if not allowed_path(p):
+            prep_errors.append(f"Path is outside approved cleanup locations: {p}")
             skipped_count += 1
+            completed_count += 1
+            _report("preparing", current_file=os.path.basename(p), message=f"Checked {prepared_count} of {total_count} item(s)...")
             continue
         if not os.path.exists(p):
             skipped_count += 1
+            completed_count += 1
+            _report("preparing", current_file=os.path.basename(p), message=f"Checked {prepared_count} of {total_count} item(s)...")
             continue
         if detect_locked_file(p):
             prep_errors.append(f"Locked/in-use file skipped: {p}")
             skipped_count += 1
+            completed_count += 1
+            _report("preparing", current_file=os.path.basename(p), message=f"Checked {prepared_count} of {total_count} item(s)...")
             continue
         safe_paths.append(p)
+        _report("preparing", current_file=os.path.basename(p), message=f"Checked {prepared_count} of {total_count} item(s)...")
 
-    total_count = len(safe_paths)
     result["errors"] = list(prep_errors)
 
     _report("preparing", message=f"Preparing to clean {total_count} item(s)...")
@@ -254,6 +323,20 @@ def delete_to_recycle_bin(paths: List[str],
             break
 
         batch = safe_paths[i:i + batch_size]
+        still_safe = []
+        for path in batch:
+            # Recheck immediately before calling the Windows shell. This
+            # narrows the gap for a path that has changed since preview.
+            if is_reparse_or_symlink(path) or not allowed_path(path):
+                all_errors.append(f"Path changed or left the approved scope; skipped: {path}")
+                skipped_count += 1
+                completed_count += 1
+            else:
+                still_safe.append(path)
+        batch = still_safe
+        if not batch:
+            _report("cleaning", message=f"Checked {completed_count} of {total_count} item(s)...")
+            continue
         batch_num = i // batch_size + 1
         total_batches = (len(safe_paths) + batch_size - 1) // batch_size
         current_file = os.path.basename(batch[0]) if batch else ""
@@ -265,15 +348,24 @@ def delete_to_recycle_bin(paths: List[str],
             d, f, errs = _delete_to_recycle_bin(batch)
             deleted_count += d
             freed_bytes += f
+            completed_count += len(batch)
             all_errors.extend(errs)
 
             _report("cleaning", current_file="",
                     message=f"Moved {d} item(s) to Recycle Bin.")
         except OSError as e:
             all_errors.append(str(e))
+            completed_count += len(batch)
+            _report("cleaning", current_file=current_file,
+                    message=f"Attempted {completed_count} of {total_count} item(s)...")
 
     result["filesDeleted"] = deleted_count
-    result["spaceFreedBytes"] = freed_bytes
+    result["spaceMovedToRecycleBinBytes"] = freed_bytes
+    result["itemsInspected"] = prepared_count
+    result["itemsSelected"] = total_count
+    result["itemsMoved"] = deleted_count
+    result["itemsSkipped"] = skipped_count
+    result["itemsFailed"] = max(0, len(all_errors) - len(prep_errors))
     result["errors"] = all_errors
     if all_errors and result["status"] != "cancelled":
         result["status"] = "completed-with-errors"
@@ -284,7 +376,7 @@ def delete_to_recycle_bin(paths: List[str],
 
     elapsed = time.time() - start_time
     if result["status"] == "completed":
-        _report("done", message=f"Cleanup complete. {deleted_count} file(s) moved to Recycle Bin, {_fmt_bytes(freed_bytes)} freed.")
+        _report("done", message=f"Cleanup complete. {deleted_count} item(s) moved to Recycle Bin; {_fmt_bytes(freed_bytes)} moved. Disk space reclaimed is not measured.")
     elif result["status"] == "completed-with-errors":
         _report("completed-with-errors",
                 message=f"Cleanup completed with errors. {deleted_count} file(s) moved, {len(all_errors)} error(s).")
@@ -310,6 +402,14 @@ def empty_recycle_bin(progress_cb: Optional[Callable[[dict], None]] = None,
     """
     cancel_event = cancel_event or threading.Event()
     progress_cb = progress_cb or (lambda _info: None)
+    if not CLEANUP_ENABLED:
+        return {
+            "status": "disabled", "filesDeleted": 0,
+            "spaceMovedToRecycleBinBytes": 0, "diskSpaceReclaimedBytes": 0,
+            "spaceFreedBytes": 0,
+            "errors": ["Permanent deletion is disabled while native Windows safety verification is pending."],
+            "completedAt": _now_iso(),
+        }
     start_time = time.time()
 
     result = {
@@ -414,14 +514,22 @@ class CleanerEngine:
         return delete_to_recycle_bin(paths, self._progress, self.cancel_event)
 
     def cleanup_downloads(self, items: List[dict]) -> dict:
-        """Delete selected Downloads items to Recycle Bin."""
-        paths = [it["path"] for it in items if it.get("deletable") and it.get("selected", False)]
-        return delete_to_recycle_bin(paths, self._progress, self.cancel_event)
+        """Downloads are view-only; personal files are outside cleanup scope."""
+        paths = [it.get("path", "") for it in items if it.get("selected", False)]
+        return {
+            "status": "rejected", "filesDeleted": 0,
+            "spaceMovedToRecycleBinBytes": 0, "diskSpaceReclaimedBytes": 0,
+            "spaceFreedBytes": 0, "itemsSelected": len(paths),
+            "itemsMoved": 0, "itemsSkipped": len(paths), "itemsFailed": 0,
+            "errors": ["Downloads are scan-only. PC Cleaner will not delete personal Downloads files."],
+            "completedAt": _now_iso(),
+        }
 
     def cleanup_broken_shortcuts(self, items: List[dict]) -> dict:
         """Delete selected broken shortcuts to Recycle Bin."""
         paths = [it["path"] for it in items if it.get("deletable") and it.get("selected", False)]
-        return delete_to_recycle_bin(paths, self._progress, self.cancel_event)
+        return delete_to_recycle_bin(paths, self._progress, self.cancel_event,
+                                     allowed_path=is_approved_shortcut_path)
 
     def cleanup_duplicates(self, paths: List[str]) -> dict:
         """Delete duplicate file paths to Recycle Bin (caller ensures retention)."""

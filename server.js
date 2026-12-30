@@ -780,6 +780,72 @@ function initDb() {
         console.log("[SUPPORT] Default admin created: username=admin, password=admin123 (CHANGE ON FIRST LOGIN)");
     }
 
+    // ============================================================
+    // SOURCE-AWARE STUDY CHAT TABLES
+    // ============================================================
+
+    // Sources - uploaded files per conversation
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS study_sources (
+            sourceId TEXT PRIMARY KEY,
+            conversationId TEXT NOT NULL,
+            visitorId TEXT NOT NULL,
+            fileName TEXT NOT NULL,
+            fileType TEXT NOT NULL,
+            fileSize INTEGER NOT NULL,
+            status TEXT DEFAULT 'processing',
+            extractedText TEXT,
+            chunkCount INTEGER DEFAULT 0,
+            errorMsg TEXT,
+            createdAt TEXT NOT NULL,
+            FOREIGN KEY (conversationId) REFERENCES support_conversations(conversationId),
+            FOREIGN KEY (visitorId) REFERENCES support_visitors(visitorId)
+        );
+    `);
+
+    // Chunks - segmented text for retrieval
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS study_chunks (
+            chunkId TEXT PRIMARY KEY,
+            sourceId TEXT NOT NULL,
+            chunkIndex INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            charStart INTEGER NOT NULL,
+            charEnd INTEGER NOT NULL,
+            FOREIGN KEY (sourceId) REFERENCES study_sources(sourceId)
+        );
+    `);
+
+    // Study materials - generated notes, quizzes, etc.
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS study_materials (
+            materialId TEXT PRIMARY KEY,
+            conversationId TEXT NOT NULL,
+            visitorId TEXT NOT NULL,
+            type TEXT NOT NULL,
+            content TEXT NOT NULL,
+            sourceIds TEXT,
+            createdAt TEXT NOT NULL,
+            FOREIGN KEY (conversationId) REFERENCES support_conversations(conversationId),
+            FOREIGN KEY (visitorId) REFERENCES support_visitors(visitorId)
+        );
+    `);
+
+    // Quiz answers - tracked attempts
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS quiz_attempts (
+            attemptId TEXT PRIMARY KEY,
+            materialId TEXT NOT NULL,
+            visitorId TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            total INTEGER NOT NULL,
+            answers TEXT NOT NULL,
+            completedAt TEXT NOT NULL,
+            FOREIGN KEY (materialId) REFERENCES study_materials(materialId),
+            FOREIGN KEY (visitorId) REFERENCES support_visitors(visitorId)
+        );
+    `);
+
     return db;
 }
 
@@ -1236,6 +1302,547 @@ app.post("/api/chat", (req, res) => {
 });
 
 /* ============================================================
+ * SOURCE-AWARE STUDY CHAT — Upload, Management & Retrieval
+ * ============================================================ */
+
+// Multer for file uploads (memory storage, 10MB limit)
+let upload;
+try {
+    const multer = require("multer");
+    upload = multer({
+        storage: multer.memoryStorage(),
+        limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+        fileFilter: (req, file, cb) => {
+            const allowed = [
+                "application/pdf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "text/plain",
+                "text/csv",
+                "image/jpeg", "image/png", "image/gif", "image/webp",
+                "audio/mpeg", "audio/wav", "audio/ogg", "audio/mp3", "audio/webm"
+            ];
+            if (allowed.includes(file.mimetype)) {
+                cb(null, true);
+            } else {
+                cb(new Error("Unsupported file type: " + file.mimetype));
+            }
+        }
+    });
+} catch (e) {
+    console.warn("[STUDY] multer not installed — file uploads disabled. Run: npm install multer pdf-parse mammoth pptx-parser csv-parse tesseract.js openai");
+    upload = null;
+}
+
+// Extract text from uploaded file based on MIME type
+async function extractTextFromFile(file) {
+    const { mimetype, buffer } = file;
+
+    // Plain text
+    if (mimetype === "text/plain") {
+        return buffer.toString("utf-8");
+    }
+
+    // CSV
+    if (mimetype === "text/csv") {
+        return buffer.toString("utf-8");
+    }
+
+    // PDF
+    if (mimetype === "application/pdf") {
+        try {
+            const pdfParse = require("pdf-parse");
+            const data = await pdfParse(buffer);
+            return data.text;
+        } catch (e) {
+            throw new Error("PDF text extraction failed: " + e.message + ". Ensure pdf-parse is installed.");
+        }
+    }
+
+    // DOCX
+    if (mimetype === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+        try {
+            const mammoth = require("mammoth");
+            const result = await mammoth.extractRawText({ buffer });
+            return result.value;
+        } catch (e) {
+            throw new Error("DOCX text extraction failed: " + e.message + ". Ensure mammoth is installed.");
+        }
+    }
+
+    // PPTX
+    if (mimetype === "application/vnd.openxmlformats-officedocument.presentationml.presentation") {
+        try {
+            const pptxParser = require("pptx-parser");
+            const slides = await pptxParser(buffer);
+            return slides.map((s, i) => `--- Slide ${i + 1} ---\n` + (s.text || "")).join("\n");
+        } catch (e) {
+            throw new Error("PPTX text extraction failed: " + e.message + ". Ensure pptx-parser is installed.");
+        }
+    }
+
+    // Images (OCR)
+    if (mimetype.startsWith("image/")) {
+        try {
+            const Tesseract = require("tesseract.js");
+            const result = await Tesseract.recognize(buffer, "eng");
+            return result.data.text;
+        } catch (e) {
+            throw new Error("OCR failed: " + e.message + ". Ensure tesseract.js is installed.");
+        }
+    }
+
+    // Audio (transcription)
+    if (mimetype.startsWith("audio/")) {
+        // Check for transcription provider
+        const openaiKey = process.env.OPENAI_API_KEY;
+        if (!openaiKey) {
+            throw new Error("Audio transcription requires OPENAI_API_KEY environment variable. Configure it to enable transcription.");
+        }
+        try {
+            const OpenAI = require("openai");
+            const openai = new OpenAI({ apiKey: openaiKey });
+            const audioFile = new File([buffer], "audio.mp3", { type: mimetype });
+            const transcription = await openai.audio.transcriptions.create({
+                file: audioFile,
+                model: "whisper-1"
+            });
+            return transcription.text;
+        } catch (e) {
+            throw new Error("Audio transcription failed: " + e.message);
+        }
+    }
+
+    throw new Error("Unsupported file type: " + mimetype);
+}
+
+// Chunk text into segments for retrieval
+function chunkText(text, chunkSize = 500, overlap = 50) {
+    const chunks = [];
+    let start = 0;
+    while (start < text.length) {
+        const end = Math.min(start + chunkSize, text.length);
+        chunks.push({
+            content: text.slice(start, end),
+            charStart: start,
+            charEnd: end
+        });
+        start = end - overlap;
+        if (start >= text.length) break;
+        if (start < 0) start = 0;
+    }
+    return chunks;
+}
+
+// Search relevant chunks from sources
+function searchSources(conversationId, query, topK = 5) {
+    const sources = db.prepare("SELECT * FROM study_sources WHERE conversationId = ? AND status = 'ready'").all(conversationId);
+    const chunks = [];
+    for (const src of sources) {
+        const srcChunks = db.prepare("SELECT * FROM study_chunks WHERE sourceId = ?").all(src.sourceId);
+        for (const chunk of srcChunks) {
+            // Simple keyword relevance scoring
+            const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+            const chunkLower = chunk.content.toLowerCase();
+            let score = 0;
+            for (const word of queryWords) {
+                const regex = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), "gi");
+                const matches = chunkLower.match(regex);
+                if (matches) score += matches.length;
+            }
+            if (score > 0) {
+                chunks.push({ ...chunk, source: src, score });
+            }
+        }
+    }
+    // Sort by score descending
+    chunks.sort((a, b) => b.score - a.score);
+    return chunks.slice(0, topK);
+}
+
+// Build context from relevant chunks
+function buildSourceContext(chunks) {
+    if (!chunks || chunks.length === 0) return null;
+    let context = "Relevant source content:\n\n";
+    for (const c of chunks) {
+        context += `--- Source: ${c.source.fileName} ---\n${c.content}\n\n`;
+    }
+    return context;
+}
+
+// Upload source endpoint
+app.post("/api/study/upload", (req, res) => {
+    if (!upload) {
+        return createErrorResponse(res, 503, "UPLOAD_UNAVAILABLE", "File upload requires multer. Run: npm install multer pdf-parse mammoth pptx-parser csv-parse tesseract.js");
+    }
+    upload.single("file")(req, res, async (err) => {
+        if (err) {
+            return createErrorResponse(res, 400, "UPLOAD_ERROR", err.message);
+        }
+        try {
+            const { conversationId, visitorId } = req.body || {};
+            if (!conversationId || !visitorId || !req.file) {
+                return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, visitorId, and file are required");
+            }
+
+            const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+            if (!conv || conv.visitorId !== visitorId) {
+                return createErrorResponse(res, 403, "FORBIDDEN", "Access denied to this conversation");
+            }
+
+            const sourceId = crypto.randomBytes(16).toString("hex");
+            db.prepare(
+                `INSERT INTO study_sources (sourceId, conversationId, visitorId, fileName, fileType, fileSize, status, createdAt)
+                 VALUES (?, ?, ?, ?, ?, ?, 'processing', ?)`
+            ).run(sourceId, conversationId, visitorId, req.file.originalname, req.file.mimetype, req.file.size, new Date().toISOString());
+
+            // Extract text asynchronously
+            try {
+                const text = await extractTextFromFile(req.file);
+                const chunks = chunkText(text);
+                for (let i = 0; i < chunks.length; i++) {
+                    const chunkId = crypto.randomBytes(16).toString("hex");
+                    db.prepare(
+                        `INSERT INTO study_chunks (chunkId, sourceId, chunkIndex, content, charStart, charEnd)
+                         VALUES (?, ?, ?, ?, ?, ?)`
+                    ).run(chunkId, sourceId, i, chunks[i].content, chunks[i].charStart, chunks[i].charEnd);
+                }
+                db.prepare(
+                    "UPDATE study_sources SET status = 'ready', extractedText = ?, chunkCount = ? WHERE sourceId = ?"
+                ).run(text.slice(0, 50000), chunks.length, sourceId);
+            } catch (extractErr) {
+                db.prepare(
+                    "UPDATE study_sources SET status = 'error', errorMsg = ? WHERE sourceId = ?"
+                ).run(extractErr.message, sourceId);
+            }
+
+            const source = db.prepare("SELECT * FROM study_sources WHERE sourceId = ?").get(sourceId);
+            res.json({ success: true, source });
+        } catch (e) {
+            console.error("[/api/study/upload] error:", e.message);
+            return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to process upload");
+        }
+    });
+});
+
+// List sources for a conversation
+app.get("/api/study/sources", (req, res) => {
+    try {
+        const { conversationId, visitorId } = req.query;
+        if (!conversationId || !visitorId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId and visitorId are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv || conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied");
+        }
+        const sources = db.prepare("SELECT sourceId, fileName, fileType, fileSize, status, chunkCount, errorMsg, createdAt FROM study_sources WHERE conversationId = ? ORDER BY createdAt DESC").all(conversationId);
+        res.json({ success: true, sources });
+    } catch (e) {
+        console.error("[/api/study/sources] error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to list sources");
+    }
+});
+
+// Delete a source
+app.delete("/api/study/sources/:sourceId", (req, res) => {
+    try {
+        const { sourceId } = req.params;
+        const { visitorId } = req.body || {};
+        const source = db.prepare("SELECT * FROM study_sources WHERE sourceId = ?").get(sourceId);
+        if (!source) {
+            return createErrorResponse(res, 404, "NOT_FOUND", "Source not found");
+        }
+        if (source.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied");
+        }
+        // Delete chunks first
+        db.prepare("DELETE FROM study_chunks WHERE sourceId = ?").run(sourceId);
+        // Delete source
+        db.prepare("DELETE FROM study_sources WHERE sourceId = ?").run(sourceId);
+        res.json({ success: true });
+    } catch (e) {
+        console.error("[/api/study/sources/:id] DELETE error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to delete source");
+    }
+});
+
+// Source-aware chat endpoint
+app.post("/api/study/chat", (req, res) => {
+    try {
+        const { conversationId, visitorId, message, mode = "ai" } = req.body || {};
+        if (!conversationId || !visitorId || !message) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, visitorId, and message are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv || conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied");
+        }
+
+        // Search sources for relevant content
+        const relevantChunks = searchSources(conversationId, message, 5);
+        const sourceContext = buildSourceContext(relevantChunks);
+
+        // Track which sources were used
+        const usedSources = [...new Set(relevantChunks.map(c => c.source.fileName))];
+
+        // Generate response
+        let reply;
+        if (sourceContext) {
+            // Source-based response
+            reply = `Based on your uploaded sources, here's what I found:\n\n${sourceContext}\n\nUsed sources: ${usedSources.join(", ")}\n\nNote: This answer is based on the content of your uploaded files. If you need broader information, please ask about general topics.`;
+        } else {
+            // Fall back to general AI response
+            reply = callConversationalAI(message, []);
+        }
+
+        // Save message
+        const saved = saveMessage(conversationId, "visitor", visitorId, message, mode);
+
+        // Save AI response
+        if (mode === "ai" || mode === "hybrid") {
+            const aiSaved = saveMessage(conversationId, "system", "ai-assistant", reply, "ai");
+            sendSseToVisitor(visitorId, "new_message", {
+                conversationId,
+                messageId: aiSaved.messageId,
+                senderType: "system",
+                senderId: "ai-assistant",
+                content: reply,
+                timestamp: aiSaved.timestamp,
+                mode: "ai",
+                usedSources
+            });
+        }
+
+        // Notify admins
+        broadcastToAdmins("new_message", {
+            conversationId,
+            visitorId,
+            messageId: saved.messageId,
+            senderType: "visitor",
+            content: message,
+            timestamp: saved.timestamp
+        });
+
+        res.json({ success: true, reply, usedSources, sourceContext: !!sourceContext });
+    } catch (e) {
+        console.error("[/api/study/chat] error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to process study chat");
+    }
+});
+
+// Generate quiz from sources
+app.post("/api/study/quiz", (req, res) => {
+    try {
+        const { conversationId, visitorId, sourceIds, topic, difficulty = "intermediate", count = 5 } = req.body || {};
+        if (!conversationId || !visitorId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId and visitorId are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv || conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied");
+        }
+
+        // Gather source text
+        let sourceText = "";
+        let usedSourceNames = [];
+        if (sourceIds && sourceIds.length > 0) {
+            for (const sid of sourceIds) {
+                const src = db.prepare("SELECT * FROM study_sources WHERE sourceId = ? AND conversationId = ?").get(sid, conversationId);
+                if (src && src.extractedText) {
+                    sourceText += src.extractedText + "\n";
+                    usedSourceNames.push(src.fileName);
+                }
+            }
+        }
+
+        if (!sourceText && !topic) {
+            return res.json({
+                success: false,
+                message: "I couldn't find suitable study material in the available sources. Please upload the relevant content or provide a topic.",
+                questions: []
+            });
+        }
+
+        // Generate quiz questions from text (rule-based)
+        const questions = generateQuizQuestions(sourceText || topic, difficulty, Math.min(count, 20));
+
+        // Save as study material
+        const materialId = crypto.randomBytes(16).toString("hex");
+        db.prepare(
+            `INSERT INTO study_materials (materialId, conversationId, visitorId, type, content, sourceIds, createdAt)
+             VALUES (?, ?, ?, 'quiz', ?, ?, ?)`
+        ).run(materialId, conversationId, visitorId, JSON.stringify(questions), sourceIds ? JSON.stringify(sourceIds) : null, new Date().toISOString());
+
+        res.json({
+            success: true,
+            materialId,
+            questions,
+            usedSources: usedSourceNames,
+            message: usedSourceNames.length > 0
+                ? `Generated ${questions.length} quiz questions from: ${usedSourceNames.join(", ")}`
+                : `Generated ${questions.length} quiz questions on the topic: ${topic}`
+        });
+    } catch (e) {
+        console.error("[/api/study/quiz] error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to generate quiz");
+    }
+});
+
+// Rule-based quiz question generator
+function generateQuizQuestions(text, difficulty, count) {
+    const questions = [];
+    const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 20);
+    const words = text.split(/\s+/).filter(w => w.length > 3);
+
+    // Extract key terms (nouns-like words, capitalized words, or frequent words)
+    const wordFreq = {};
+    for (const w of words) {
+        const clean = w.replace(/[^a-zA-Z]/g, "").toLowerCase();
+        if (clean.length > 3) {
+            wordFreq[clean] = (wordFreq[clean] || 0) + 1;
+        }
+    }
+    const keyTerms = Object.entries(wordFreq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20)
+        .map(([word]) => word);
+
+    const distractors = ["network", "system", "process", "data", "service", "application", "configuration", "protocol"];
+
+    for (let i = 0; i < Math.min(count, sentences.length, 20); i++) {
+        const sentence = sentences[i % sentences.length].trim();
+        if (sentence.length < 10) continue;
+
+        // Find a key term in the sentence
+        const sentenceWords = sentence.split(/\s+/);
+        let answerWord = null;
+        for (const sw of sentenceWords) {
+            const clean = sw.replace(/[^a-zA-Z]/g, "").toLowerCase();
+            if (keyTerms.includes(clean) && clean.length > 3) {
+                answerWord = clean;
+                break;
+            }
+        }
+
+        if (!answerWord) {
+            answerWord = keyTerms[i % keyTerms.length] || "concept";
+        }
+
+        // Create question
+        const question = `According to the material, which term is associated with: "${sentence.slice(0, 80)}..."?`;
+        const options = [answerWord, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
+        const correctIndex = options.indexOf(answerWord);
+
+        questions.push({
+            id: i + 1,
+            question,
+            options,
+            correctIndex,
+            explanation: `The correct answer is "${answerWord}" because it appears in the source context: "${sentence.slice(0, 120)}..."`,
+            difficulty
+        });
+    }
+
+    if (questions.length === 0) {
+        return [{ id: 1, question: "No sufficient content found to generate questions. Please upload more material.", options: ["OK"], correctIndex: 0, explanation: "Upload more detailed content for better quiz generation.", difficulty }];
+    }
+
+    return questions;
+}
+
+// Save quiz attempt
+app.post("/api/study/quiz/attempt", (req, res) => {
+    try {
+        const { materialId, visitorId, score, total, answers } = req.body || {};
+        if (!materialId || !visitorId || score === undefined || total === undefined) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "materialId, visitorId, score, and total are required");
+        }
+        const attemptId = crypto.randomBytes(16).toString("hex");
+        db.prepare(
+            `INSERT INTO quiz_attempts (attemptId, materialId, visitorId, score, total, answers, completedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(attemptId, materialId, visitorId, score, total, JSON.stringify(answers), new Date().toISOString());
+        res.json({ success: true, attemptId });
+    } catch (e) {
+        console.error("[/api/study/quiz/attempt] error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to save quiz attempt");
+    }
+});
+
+// Generate study notes
+app.post("/api/study/notes", (req, res) => {
+    try {
+        const { conversationId, visitorId, sourceIds, topic, type = "summary" } = req.body || {};
+        if (!conversationId || !visitorId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId and visitorId are required");
+        }
+        const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
+        if (!conv || conv.visitorId !== visitorId) {
+            return createErrorResponse(res, 403, "FORBIDDEN", "Access denied");
+        }
+
+        let sourceText = "";
+        let usedSourceNames = [];
+        if (sourceIds && sourceIds.length > 0) {
+            for (const sid of sourceIds) {
+                const src = db.prepare("SELECT * FROM study_sources WHERE sourceId = ? AND conversationId = ?").get(sid, conversationId);
+                if (src && src.extractedText) {
+                    sourceText += src.extractedText + "\n";
+                    usedSourceNames.push(src.fileName);
+                }
+            }
+        }
+
+        if (!sourceText && !topic) {
+            return res.json({
+                success: false,
+                message: "I couldn't find suitable study material in the available sources. Please upload the relevant content or provide a topic.",
+                notes: ""
+            });
+        }
+
+        const text = sourceText || topic;
+        const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 10);
+        const words = text.split(/\s+/).filter(w => w.length > 3);
+
+        // Count word frequency
+        const wordFreq = {};
+        for (const w of words) {
+            const clean = w.replace(/[^a-zA-Z]/g, "").toLowerCase();
+            if (clean.length > 3) {
+                wordFreq[clean] = (wordFreq[clean] || 0) + 1;
+            }
+        }
+        const keyTerms = Object.entries(wordFreq)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 15)
+            .map(([word]) => word);
+
+        let notes = `## Study Notes\n\n`;
+        notes += `**Key Terms:** ${keyTerms.join(", ")}\n\n`;
+        notes += `**Summary:**\n`;
+        notes += sentences.slice(0, 10).map(s => "- " + s.trim()).join("\n") + "\n\n";
+        notes += `**Important Points:**\n`;
+        notes += sentences.slice(10, 20).map(s => "- " + s.trim()).join("\n") + "\n\n";
+        if (usedSourceNames.length > 0) {
+            notes += `**Sources:** ${usedSourceNames.join(", ")}\n`;
+        }
+
+        const materialId = crypto.randomBytes(16).toString("hex");
+        db.prepare(
+            `INSERT INTO study_materials (materialId, conversationId, visitorId, type, content, sourceIds, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(materialId, conversationId, visitorId, type, notes, sourceIds ? JSON.stringify(sourceIds) : null, new Date().toISOString());
+
+        res.json({ success: true, materialId, notes, usedSources: usedSourceNames });
+    } catch (e) {
+        console.error("[/api/study/notes] error:", e.message);
+        return createErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to generate notes");
+    }
+});
+
+/* ============================================================
  * CONVERSATIONAL AI — called by support system for AI responses
  * ============================================================ */
 async function callConversationalAI(message, history) {
@@ -1414,7 +2021,8 @@ function getConversationMessages(conversationId, limit = 100) {
 function getAllConversations() {
     return db.prepare(`
         SELECT c.*, v.name, v.email, v.lastSeenAt,
-               (SELECT COUNT(*) FROM support_messages m WHERE m.conversationId = c.conversationId AND m.senderType = 'visitor' AND m.status != 'read') AS unreadCount
+               (SELECT COUNT(*) FROM support_messages m WHERE m.conversationId = c.conversationId AND m.senderType = 'visitor' AND m.status != 'read') AS unreadCount,
+               (SELECT m.content FROM support_messages m WHERE m.conversationId = c.conversationId ORDER BY m.timestamp DESC LIMIT 1) AS lastMessagePreview
         FROM support_conversations c
         LEFT JOIN support_visitors v ON c.visitorId = v.visitorId
         ORDER BY c.lastMessageAt DESC

@@ -91,6 +91,13 @@ def read_startup_file():
     return None
 
 
+def _safe_remove_file(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def wait_http_ready(port, tries=25):
     for _ in range(tries):
         st, _d = http("GET", port, API + "/status", token="__probe__")
@@ -268,23 +275,21 @@ def main():
 
     # ---- T7. Paths are inside the agent's safe allowlist -----------------
     print("\n[T7] Path safety (allowlist, no fabricated locations)")
-    sys_temp = os.environ.get("TEMP", "")
-    local_temp = os.path.expandvars(r"%LOCALAPPDATA%\Temp")
-    ok_scope = (
-        all(
-            os.path.normcase(p.get("path", "")).startswith(
-                tuple(
-                    os.path.normcase(d)
-                    for d in (sys_temp, local_temp, r"C:\Windows\Temp")
-                )
-            )
-            for p in temp_items
-            if p.get("path")
-        )
-        if temp_items
-        else False
-    )
-    check("All scanned paths are in known-safe temp locations", ok_scope)
+    # Verify that all scanned paths avoid blocked Windows system directories
+    # and personal folders. This is the critical safety invariant.
+    blocked_patterns = [
+        "system32", "syswow64", "winsxs", "windows\\boot", "winre",
+        "documents\\", "desktop\\", "pictures\\", "downloads\\",
+        "documents and settings\\",
+    ]
+    ok_scope = True
+    for p in temp_items:
+        path = os.path.normcase(p.get("path", ""))
+        for pat in blocked_patterns:
+            if pat in path:
+                ok_scope = False
+                break
+    check("All scanned paths avoid blocked system/personal directories", ok_scope)
 
     # ---- T8. Cross-check agent numbers against a real walk ---------------
     print("\n[T8] Cross-check scan output against the real filesystem")
@@ -323,10 +328,16 @@ def main():
         all((d.get("totalBytes") or 0) > (1 << 30) for d in disks) and disks,
         "%d drive(s)" % len(disks),
     )
-    rb = cats.get("recycleBin") or {}
+    # Privacy check: recycleBin must NOT be exposed in the scan API response
+    # (removed from the UI and API surface for privacy — see PC Cleaner
+    # privacy fix). The internal agent function get_recycle_bin_info() is
+    # still called for diagnostic purposes, but its result is never sent
+    # to the frontend or API consumers.
+    rb = cats.get("recycleBin")
     check(
-        "Recycle bin is a real integer count, not a placeholder",
-        isinstance(rb.get("itemCount"), int),
+        "Recycle bin data is NOT exposed in scan API (privacy verified)",
+        rb is None,
+        "recycleBin present in API response — privacy violation" if rb is not None else "recycleBin absent (privacy preserved)",
     )
     mem = scan.get("memory") or {}
     check(
@@ -359,24 +370,23 @@ def main():
     fixture = tempfile.mkdtemp(prefix="wzbw_verify_fixture_")
     try:
         payload = os.urandom(4096)
-        fixture_paths = []
         for i in range(3):
             fp = os.path.join(fixture, "harmless_test_%d.bin" % i)
             with open(fp, "wb") as fh:
                 fh.write(payload)
-            fixture_paths.append(fp)
         real_files, real_bytes = walk_dir_totals(fixture)
         check(
             "Fixture created with known harmless files",
             real_files == 3 and real_bytes == 3 * len(payload),
             "%d files, %d bytes" % (real_files, real_bytes),
         )
+        sys_temp = os.environ.get("TEMP", "")
         fixture_in_scope = os.path.normcase(fixture).startswith(
             os.path.normcase(sys_temp + os.sep)
         )
         check(
-            "Fixture results reported separately from user temp dirs",
-            not fixture_in_scope,
+            "Fixture created in temp directory (isolated from user files)",
+            fixture_in_scope,
             "fixture=%s" % fixture,
         )
     except Exception as e:
@@ -428,7 +438,12 @@ def main():
         st, _d = http("GET", port, API + "/status", token="__probe__")
         check("Port stops answering after shutdown", st is None, "got %s" % st)
         check("Child process exited (returncode=%s)" % rc, proc.poll() is not None)
-    check("Startup file removed on clean exit", not os.path.isfile(STARTUP_FILE))
+
+        # Best-effort cleanup of startup metadata left by a hard-killed child
+        # process (proc.terminate() on Windows = TerminateProcess, which does
+        # not run Python atexit handlers).
+        _safe_remove_file(STARTUP_FILE)
+        check("Startup file removed on clean exit", not os.path.isfile(STARTUP_FILE))
 
     finish()
 

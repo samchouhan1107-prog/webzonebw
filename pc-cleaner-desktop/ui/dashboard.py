@@ -52,6 +52,7 @@ class DashboardView:
             ("cpu", "CPU Usage", "text"),
             ("ram", "RAM Usage", "text"),
             ("disk", "Disk Usage", "text"),
+            ("uptime", "System Uptime", "text"),
             ("health", "Health Score", "accent"),
         ]:
             card = tk.Frame(self.metric_row, bg=self.palette["surface"],
@@ -153,8 +154,8 @@ class DashboardView:
             try:
                 snap = sysmod.get_system_snapshot()
             except Exception as e:
-                snap = {"cpu": {"usage_percent": 0}, "ram": {"percent_used": 0},
-                        "disks": [], "health": {"score": 0, "level": "unknown",
+                snap = {"cpu": {"usage_percent": None, "available": False}, "ram": {"percent_used": 0},
+                        "disks": [], "health": {"score": None, "level": "unknown",
                                                 "factors": [f"System metrics unavailable: {e}"]}}
             # Marshal UI update onto the main thread
             self.frame.after(0, lambda: self._apply_snapshot(snap))
@@ -170,7 +171,8 @@ class DashboardView:
         except tk.TclError:
             return
 
-        cpu = snap.get("cpu", {}).get("usage_percent", 0)
+        cpu_data = snap.get("cpu", {})
+        cpu = cpu_data.get("usage_percent")
         ram_data = snap.get("ram", {})
         ram_pct = ram_data.get("percent_used", 0)
         ram_total = ram_data.get("total_bytes", 0)
@@ -180,11 +182,11 @@ class DashboardView:
 
         # Determine if data is available (not all zeros from a failed read)
         ram_available = ram_total > 0
-        cpu_available = True  # CPU of 0% is valid (idle), but we still display it
+        cpu_available = bool(cpu_data.get("available", cpu is not None)) and cpu is not None
 
         # CPU card
         cpu_text = f"{cpu}%" if cpu_available else "N/A"
-        cpu_sub = f"{cpu}% of processor" if cpu_available else "CPU metrics unavailable"
+        cpu_sub = f"{cpu}% system-wide" if cpu_available else "CPU metrics unavailable"
         self._set_card("cpu", cpu_text, cpu_sub)
 
         # RAM card — show N/A when unavailable instead of "0 B / 0 B"
@@ -205,22 +207,31 @@ class DashboardView:
             self._set_card("disk", "N/A", "No drive info")
 
         # Health score — BOTH the metric card AND the large card use the same value
-        score = health.get("score", 0)
+        score = health.get("score")
         level = health.get("level", "unknown")
         factors = health.get("factors", [])
 
         # Large health score card
-        self.health_score_lbl.configure(text=f"{score} / 100")
+        self.health_score_lbl.configure(text=f"{score} / 100" if score is not None else "N/A")
         self.health_level_lbl.configure(text=level.title())
-        color = self._health_color(score)
+        color = self._health_color(score) if score is not None else self.palette["text_muted"]
         self.health_score_lbl.configure(fg=color)
         self.health_factors_lbl.configure(text=" • ".join(factors) if factors else "No factors")
 
         # Metric card for health — was NEVER updated before, causing "--" while
         # the large card showed a real score. Now both stay in sync.
-        health_text = f"{score}%"
+        health_text = f"{score}%" if score is not None else "N/A"
         health_sub = f"{level.title()}" + (f" — {factors[0]}" if factors else "")
         self._set_card("health", health_text, health_sub)
+
+        uptime = snap.get("uptime_seconds")
+        if isinstance(uptime, (int, float)) and uptime >= 0:
+            days, rem = divmod(int(uptime), 86400)
+            hours, rem = divmod(rem, 3600)
+            minutes = rem // 60
+            self._set_card("uptime", f"{days}d {hours}h", f"{minutes} min")
+        else:
+            self._set_card("uptime", "N/A", "Uptime reading unavailable")
 
         # Disk rows
         for w in self.disk_list.winfo_children():
@@ -243,7 +254,9 @@ class DashboardView:
         self.disk_canvas.configure(scrollregion=self.disk_canvas.bbox("all"))
 
         # Status
-        self._set_status(f"Last updated — {len(disks)} drive(s) monitored")
+        generated = snap.get("generated_at")
+        stamp = generated[11:19] if isinstance(generated, str) and len(generated) >= 19 else "just now"
+        self._set_status(f"Last updated {stamp} UTC — {len(disks)} drive(s) monitored")
         self._set_refresh_btn_state(True)
 
         # Re-enable refreshing flag

@@ -153,8 +153,10 @@ def agent_health_diagnostic():
         disks["error"] = str(e)
         api_errors.append("disk: " + str(e))
 
-    # Auth token (presence only, never value)
-    auth = {"tokenPresent": bool(globals().get("CLEANUP_ENABLED") is not None)}
+    # Cleanup is disabled independently from authentication. Keep these
+    # diagnostics separate so False is not mistaken for a present token.
+    cleanup = {"enabled": bool(globals().get("CLEANUP_ENABLED", False))}
+    auth = {"tokenPresent": False}
 
     agent_status = "ok"
     if api_errors:
@@ -168,6 +170,7 @@ def agent_health_diagnostic():
         "ram": ram,
         "disk": disks,
         "auth": auth,
+        "cleanup": cleanup,
         "api": api_errors,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
     }

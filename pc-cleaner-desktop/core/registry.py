@@ -283,7 +283,27 @@ def apply_fix(issue: RegistryIssue, backup: BackupRecord) -> dict:
     from .db import add_registry_backup
     result = {"success": False, "error": None}
 
+    # The current backup format stores a single value, not a complete registry
+    # subtree. Deleting an uninstall key would therefore be impossible to
+    # restore safely. Keep that category read-only until subtree backups exist.
+    if (not issue.safe or issue.category == "unused_uninstall_entries"
+            or issue.category not in ("broken_startup_entries", "invalid_file_associations")
+            or issue.hive not in ROOTS or _protected(issue.hive, issue.key_path)
+            or backup.hive != issue.hive or backup.key_path != issue.key_path
+            or backup.value_name != (issue.value_name or "")):
+        return {"success": False, "error": "Unsupported or incomplete backup for this registry change."}
+
     try:
+        # Persist the restore record before touching the registry. If the
+        # write fails, no registry change is attempted.
+        add_registry_backup(
+            backup.backup_id,
+            backup.hive,
+            backup.key_path,
+            backup.value_name,
+            backup.previous_value,
+            backup.value_type,
+        )
         if issue.category == "unused_uninstall_entries":
             # Delete the orphaned uninstall subkey
             hive = ROOTS[issue.hive]
@@ -303,15 +323,6 @@ def apply_fix(issue: RegistryIssue, backup: BackupRecord) -> dict:
             result["error"] = f"Unsupported fix category: {issue.category}"
             return result
 
-        # Persist backup record locally for restore
-        add_registry_backup(
-            backup.backup_id,
-            backup.hive,
-            backup.key_path,
-            backup.value_name,
-            backup.previous_value,
-            backup.value_type,
-        )
         result["success"] = True
     except (OSError, PermissionError, FileNotFoundError) as e:
         result["error"] = str(e)

@@ -30,15 +30,19 @@ def main():
         print("  pip install -r requirements.txt")
         sys.exit(1)
 
+    output_dir = os.path.join(BASE, "dist", "candidate-1.0.1")
+    work_dir = os.path.join(BASE, "build", "candidate-1.0.1")
+    spec_dir = os.path.join(BASE, "build", "candidate-1.0.1-spec")
     args = [
-        "pyinstaller",
+        sys.executable, "-m", "PyInstaller",
         "--onefile",
         "--windowed",
         "--name", "WEBZONEBW PC Cleaner",
-        "--distpath", os.path.join(BASE, "dist"),
-        "--workpath", os.path.join(BASE, "build"),
-        "--specpath", BASE,
+        "--distpath", output_dir,
+        "--workpath", work_dir,
+        "--specpath", spec_dir,
         "--clean",
+        "--noconfirm",
         "--noconsole",
     ]
     if os.path.exists(ICON):
@@ -49,7 +53,7 @@ def main():
     print(" ".join(args))
     subprocess.check_call(args)
     print("\nBuild complete. Executable at:")
-    print(os.path.join(BASE, "dist", "WEBZONEBW PC Cleaner.exe"))
+    print(os.path.join(output_dir, "WEBZONEBW PC Cleaner.exe"))
 
 
 if __name__ == "__main__":

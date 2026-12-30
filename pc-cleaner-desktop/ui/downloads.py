@@ -13,8 +13,7 @@ from datetime import datetime
 import threading
 
 from core import scanner as scanmod
-from core import cleaner as cleanmod
-from ui.widgets import ConfirmDialog, ResultDialog, ProgressDialog, themed_button
+from ui.widgets import ResultDialog, ProgressDialog, themed_button
 
 
 class DownloadsView:
@@ -32,7 +31,7 @@ class DownloadsView:
         top.pack(fill="x", padx=24, pady=(20, 10))
         tk.Label(top, text="Downloads Cleaner", bg=self.palette["bg"],
                  fg=self.palette["text"], font=("Segoe UI", 18, "bold")).pack(anchor="w")
-        tk.Label(top, text="Scan your Downloads folder. Select individual files to move to the Recycle Bin.",
+        tk.Label(top, text="Inspect Downloads sizes and dates. Personal files are scan-only and will not be deleted.",
                  bg=self.palette["bg"], fg=self.palette["text_muted"],
                  font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 0))
 
@@ -41,7 +40,7 @@ class DownloadsView:
         self.scan_btn = themed_button(ctrl, "Scan Downloads", self._start_scan,
                                       style="accent", palette=self.palette)
         self.scan_btn.pack(side="left")
-        self.del_btn = themed_button(ctrl, "Move Selected to Recycle Bin", self._delete_selected,
+        self.del_btn = themed_button(ctrl, "Downloads are scan-only", self._delete_selected,
                                      style="outline", palette=self.palette)
         self.del_btn.pack(side="left", padx=(10, 0))
         self.del_btn.configure(state="disabled")
@@ -76,10 +75,12 @@ class DownloadsView:
         self.selected = set()
         self.del_btn.configure(state="disabled")
         dlg = ProgressDialog(self.frame.winfo_toplevel(), "Scanning Downloads...", palette=self.palette)
+        cancel_event = threading.Event()
+        dlg.set_cancel_handler(cancel_event.set)
 
         def worker():
             try:
-                engine = scanmod.ScanEngine(progress_cb=lambda m: dlg.set_progress_simple(10, m, ""))
+                engine = scanmod.ScanEngine(cancel_event=cancel_event, progress_cb=dlg.set_progress)
                 files = engine.scan_downloads()
                 self.frame.after(0, lambda: self._done(files, dlg))
             except Exception as e:
@@ -139,7 +140,7 @@ class DownloadsView:
         self.tree.item(item, values=vals, tags=tags)
 
     def _update_del_btn(self):
-        self.del_btn.configure(state="normal" if self.selected else "disabled")
+        self.del_btn.configure(state="disabled")
 
     def _fmt_bytes(self, b):
         try:
@@ -153,59 +154,11 @@ class DownloadsView:
         return f"{b:.2f} PB"
 
     def _delete_selected(self):
-        if not self.selected:
-            return
-        total = sum(f.get("size", 0) for f in self.files if f.get("path") in self.selected)
-        paths = list(self.selected)
-        dlg = ConfirmDialog(
-            self.frame.winfo_toplevel(), "Confirm Deletion",
-            f"Move {len(paths)} selected item(s) ({self._fmt_bytes(total)}) to the Recycle Bin?",
-            detail="\n".join(paths[:10]) + (f"\n... and {len(paths)-10} more" if len(paths) > 10 else ""),
-            confirm_text="Move to Recycle Bin", cancel_text="Cancel",
+        ResultDialog(
+            self.frame.winfo_toplevel(), "Downloads are scan-only",
+            "PC Cleaner reports file names, dates, and sizes here. It will not delete personal Downloads files.",
             palette=self.palette,
         )
-        if not dlg.result:
-            return
-        dlg2 = ProgressDialog(self.frame.winfo_toplevel(), "Moving to Recycle Bin...", palette=self.palette)
-        cancel_event = threading.Event()
-
-        def on_cancel():
-            cancel_event.set()
-
-        dlg2.set_cancel_handler(on_cancel)
-
-        def worker():
-            try:
-                engine = cleanmod.CleanerEngine(
-                    progress_cb=lambda info: dlg2.set_progress(info),
-                    cancel_event=cancel_event,
-                )
-                result = engine.cleanup_downloads(
-                    [{"path": p, "deletable": True, "selected": True} for p in paths]
-                )
-                self.frame.after(0, lambda: self._del_done(result, dlg2))
-            except Exception as e:
-                self.frame.after(0, lambda: self._del_error(str(e), dlg2))
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _del_done(self, result, dlg):
-        dlg.close()
-        # Remove deleted items from tree
-        for p in list(self.selected):
-            if self.tree.exists(p):
-                self.tree.delete(p)
-        self.selected = set()
-        self.del_btn.configure(state="disabled")
-        msg = (f"Moved {result.get('filesDeleted', 0)} item(s) to Recycle Bin.\n"
-               f"Space freed: {self._fmt_bytes(result.get('spaceFreedBytes', 0))}")
-        if result.get("errors"):
-            msg += f"\n{len(result['errors'])} item(s) could not be deleted (locked/protected)."
-        ResultDialog(self.frame.winfo_toplevel(), "Deletion Complete", msg, palette=self.palette)
-
-    def _del_error(self, msg, dlg):
-        dlg.close()
-        ResultDialog(self.frame.winfo_toplevel(), "Deletion Failed", msg, palette=self.palette)
 
     def apply_theme(self, palette):
         self.palette = palette

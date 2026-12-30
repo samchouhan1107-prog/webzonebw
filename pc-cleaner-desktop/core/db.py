@@ -88,6 +88,7 @@ def init_db() -> None:
                 status TEXT NOT NULL,
                 files_deleted INTEGER DEFAULT 0,
                 space_freed_bytes INTEGER DEFAULT 0,
+                space_moved_to_recycle_bin_bytes INTEGER DEFAULT 0,
                 errors_count INTEGER DEFAULT 0,
                 started_at TEXT NOT NULL,
                 completed_at TEXT,
@@ -105,8 +106,27 @@ def init_db() -> None:
                 backed_up_at TEXT NOT NULL,
                 restored_at TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS diagnostic_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                command TEXT,
+                return_code INTEGER,
+                requires_admin INTEGER DEFAULT 0,
+                started_at TEXT NOT NULL,
+                completed_at TEXT NOT NULL,
+                result_json TEXT NOT NULL
+            );
             """
         )
+        # Upgrade databases created by earlier app builds without discarding
+        # local cleanup history.
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(cleanup_history)")}
+        if "space_moved_to_recycle_bin_bytes" not in columns:
+            conn.execute(
+                "ALTER TABLE cleanup_history ADD COLUMN space_moved_to_recycle_bin_bytes INTEGER DEFAULT 0"
+            )
         # Insert default settings (idempotent)
         now = _now_iso()
         for key, default_value in _SETTINGS_DEFAULTS.items():
@@ -219,19 +239,22 @@ def record_cleanup(
     space_freed_bytes: int,
     errors_count: int,
     details: Optional[Dict[str, Any]] = None,
+    space_moved_bytes: int = 0,
 ) -> None:
     conn = _connect()
     try:
         conn.execute(
             "INSERT INTO cleanup_history "
-            "(cleanup_id, operation_type, status, files_deleted, space_freed_bytes, errors_count, started_at, completed_at, details) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "(cleanup_id, operation_type, status, files_deleted, space_freed_bytes, "
+            "space_moved_to_recycle_bin_bytes, errors_count, started_at, completed_at, details) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 cleanup_id,
                 operation_type,
                 status,
                 files_deleted,
                 space_freed_bytes,
+                space_moved_bytes,
                 errors_count,
                 _now_iso(),
                 _now_iso(),
@@ -251,6 +274,42 @@ def get_cleanup_history(limit: int = 50) -> List[Dict[str, Any]]:
             (limit,),
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def record_diagnostic(action_id: str, result: Dict[str, Any]) -> None:
+    conn = _connect()
+    try:
+        now = _now_iso()
+        conn.execute(
+            "INSERT INTO diagnostic_history "
+            "(action_id, status, command, return_code, requires_admin, started_at, completed_at, result_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (action_id, result.get("status", "unknown"), result.get("command", ""),
+             result.get("returnCode"), int(bool(result.get("requiresAdmin"))), now, now,
+             json.dumps(result)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_diagnostic_history(limit: int = 50) -> List[Dict[str, Any]]:
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM diagnostic_history ORDER BY started_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["result"] = json.loads(item.pop("result_json"))
+            except (TypeError, json.JSONDecodeError):
+                item["result"] = {}
+            result.append(item)
+        return result
     finally:
         conn.close()
 

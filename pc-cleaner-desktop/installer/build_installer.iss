@@ -3,7 +3,7 @@
 ; Requires: the built standalone exe from build.py (dist\WEBZONEBW PC Cleaner.exe)
 
 #define MyAppName "WEBZONEBW PC Cleaner"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "WEBZONEBW"
 #define MyAppExeName "WEBZONEBW PC Cleaner.exe"
 #define MyAppURL "https://webzonebw.in"
@@ -16,7 +16,9 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={pf}\{#MyAppName}
+DefaultDirName={localappdata}\Programs\{#MyAppName}
+OutputDir=..\dist\candidate-1.0.1
+OutputBaseFilename=WEBZONEBW PC Cleaner Setup 1.0.1
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile=
@@ -38,7 +40,7 @@ Name: "quicklaunchicon"; Description: "{cm:CreateQuickLaunchIcon}"; GroupDescrip
 
 [Files]
 ; The standalone bundled executable (no Python required on target machine)
-Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\candidate-1.0.1\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 ; Optional icon (if provided)
 ; Source: "resources\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
