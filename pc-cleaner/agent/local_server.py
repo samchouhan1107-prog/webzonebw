@@ -40,6 +40,8 @@ import secrets
 import threading
 import mimetypes
 import urllib.parse
+import urllib.error
+import urllib.request
 
 # Ensure the agent directory is importable (same dir as this file)
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -613,12 +615,41 @@ def serve_local(host="127.0.0.1", port=0):
     return server, url, token
 
 
+def _pc_cleaner_listening_on(port):
+    """True if a WEBZONEBW PC Cleaner agent already answers on this port.
+    Any response (401 unauthenticated or 200) on the API path proves it is
+    our agent, not some unrelated process that happens to own the port."""
+    try:
+        req = urllib.request.Request(
+            "http://127.0.0.1:%d/api/pc-cleaner/status" % port)
+        try:
+            with urllib.request.urlopen(req, timeout=2) as r:
+                return r.status == 200
+        except urllib.error.HTTPError as e:
+            return e.code == 401
+    except Exception:
+        return False
+
+
 def main():
     if os.name != "nt":
         print("[LocalServer] This local-mode server targets Windows.")
         print("[LocalServer] It can still run elsewhere for development.")
+
+    # Never silently start a duplicate server: if a PC Cleaner agent
+    # already owns 8765, reuse it and open the browser on it.
+    if _pc_cleaner_listening_on(8765):
+        print("[LocalServer] PC Cleaner is ALREADY running on port 8765.")
+        print("[LocalServer] Reusing the existing instance (no second server).")
+        try:
+            import webbrowser
+            webbrowser.open("http://127.0.0.1:8765/")
+        except Exception:
+            pass
+        return
+
     # Try fixed port first (predictable URL); fall back to ephemeral port
-    # if 8765 is busy (e.g. a previous instance is still running).
+    # if 8765 is busy (e.g. an unrelated process owns it).
     server = None
     for attempt_port in (8765, 0):
         try:
@@ -629,12 +660,38 @@ def main():
     if server is None:
         print("[LocalServer] ERROR: Could not bind any port (8765 or ephemeral).")
         sys.exit(1)
+
+    actual_port = server.server_address[1]
+
+    # Write the ACTUAL bound port so launchers open the right URL even when
+    # the ephemeral fallback was used. Deliberately contains NO session
+    # token — the browser receives the token via the 302 redirect.
+    try:
+        startup_file = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "local_server_startup.json")
+        with open(startup_file, "w", encoding="utf-8") as fh:
+            json.dump({
+                "pid": os.getpid(),
+                "port": actual_port,
+                "entryUrl": "http://127.0.0.1:%d/" % actual_port,
+                "startedAt": datetime.now(timezone.utc).isoformat(),
+            }, fh)
+    except OSError as e:
+        print("[LocalServer] WARNING: could not write startup file: %s" % e)
+
+    print("[LocalServer] Actual listening port: %d" % actual_port)
     print("[LocalServer] Press Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\n[LocalServer] Shutting down.")
         server.server_close()
+    finally:
+        try:
+            os.remove(startup_file)
+        except (OSError, NameError, UnboundLocalError):
+            pass
 
 
 if __name__ == "__main__":
