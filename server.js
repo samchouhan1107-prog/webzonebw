@@ -498,7 +498,104 @@ app.use((req, res, next) => {
  * SQLITE DATABASE & STORE INITIALIZATION
  * ============================================================ */
 
-const DB_PATH = path.join(__dirname, "data", "webzonebw.db");
+const DB_PATH = process.env.WEBZONEBW_DB_PATH
+    ? path.resolve(process.env.WEBZONEBW_DB_PATH)
+    : path.join(__dirname, "data", "webzonebw.db");
+
+const ADMIN_PASSWORD_MIN_LENGTH = 20;
+const ADMIN_SESSION_TIMEOUT = 8 * 60 * 60 * 1000;
+
+function hashAdminPassword(password) {
+    const salt = crypto.randomBytes(16);
+    const derived = crypto.scryptSync(password, salt, 64, {
+        N: 16384,
+        r: 8,
+        p: 1,
+        maxmem: 64 * 1024 * 1024
+    });
+    return `scrypt-v1$16384$8$1$${salt.toString("hex")}$${derived.toString("hex")}`;
+}
+
+function isScryptAdminHash(value) {
+    return typeof value === "string" && /^scrypt-v1\$16384\$8\$1\$[a-f0-9]{32}\$[a-f0-9]{128}$/i.test(value);
+}
+
+function verifyAdminPassword(password, storedHash) {
+    if (typeof password !== "string" || !isScryptAdminHash(storedHash)) return false;
+    const parts = storedHash.split("$");
+    const salt = Buffer.from(parts[4], "hex");
+    const expected = Buffer.from(parts[5], "hex");
+    const actual = crypto.scryptSync(password, salt, expected.length, {
+        N: 16384,
+        r: 8,
+        p: 1,
+        maxmem: 64 * 1024 * 1024
+    });
+    return crypto.timingSafeEqual(actual, expected);
+}
+
+function validateAdminBootstrap(username, password) {
+    if (typeof username !== "string" || !/^[A-Za-z0-9_.@-]{3,64}$/.test(username)) {
+        throw new Error("WEBZONEBW_ADMIN_USERNAME must be 3-64 characters using letters, numbers, ., _, @, or -.");
+    }
+    if (typeof password !== "string" || password.length < ADMIN_PASSWORD_MIN_LENGTH || password.length > 256) {
+        throw new Error(`WEBZONEBW_ADMIN_PASSWORD must be ${ADMIN_PASSWORD_MIN_LENGTH}-256 characters.`);
+    }
+    if (/[\u0000-\u001f\u007f]/.test(password)) {
+        throw new Error("WEBZONEBW_ADMIN_PASSWORD cannot contain control characters.");
+    }
+}
+
+function provisionInitialAdmin(db) {
+    const username = process.env.WEBZONEBW_ADMIN_USERNAME;
+    const password = process.env.WEBZONEBW_ADMIN_PASSWORD;
+    const hasUsername = typeof username === "string" && username.length > 0;
+    const hasPassword = typeof password === "string" && password.length > 0;
+    if (hasUsername !== hasPassword) {
+        throw new Error("Set both WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD for initial admin setup.");
+    }
+
+    const setupDone = db.prepare("SELECT setupKey FROM support_admin_setup WHERE setupKey = ?").get("primary-admin");
+    if (setupDone) return;
+
+    const admins = db.prepare("SELECT adminId, passwordHash FROM support_admins ORDER BY createdAt").all();
+    if (admins.length > 0 && admins.every((admin) => isScryptAdminHash(admin.passwordHash))) {
+        db.prepare("INSERT OR IGNORE INTO support_admin_setup (setupKey, completedAt) VALUES (?, ?)")
+            .run("primary-admin", new Date().toISOString());
+        return;
+    }
+
+    if (!hasUsername) {
+        if (admins.length === 0) {
+            console.warn("[SUPPORT] Admin setup required. Configure WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD; no default account was created.");
+        } else {
+            console.warn("[SUPPORT] Legacy admin credentials are disabled. Configure WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD to complete one-time secure setup.");
+        }
+        return;
+    }
+
+    validateAdminBootstrap(username, password);
+    if (admins.length > 1) {
+        throw new Error("Initial admin setup found multiple existing accounts; resolve them manually before bootstrap.");
+    }
+
+    const passwordHash = hashAdminPassword(password);
+    const setupTransaction = db.transaction(() => {
+        if (admins.length === 0) {
+            db.prepare(
+                `INSERT INTO support_admins (adminId, username, passwordHash, role, createdAt, isActive)
+                 VALUES (?, ?, ?, 'support', ?, 1)`
+            ).run(crypto.randomBytes(16).toString("hex"), username, passwordHash, new Date().toISOString());
+        } else {
+            db.prepare("UPDATE support_admins SET username = ?, passwordHash = ? WHERE adminId = ?")
+                .run(username, passwordHash, admins[0].adminId);
+        }
+        db.prepare("INSERT INTO support_admin_setup (setupKey, completedAt) VALUES (?, ?)")
+            .run("primary-admin", new Date().toISOString());
+    });
+    setupTransaction();
+    console.log("[SUPPORT] Secure admin bootstrap completed. Credentials were not logged.");
+}
 
 function initDb() {
     // The data/ dir is excluded from the Docker image via .dockerignore,
@@ -756,6 +853,13 @@ function initDb() {
         );
     `);
 
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS support_admin_setup (
+            setupKey TEXT PRIMARY KEY,
+            completedAt TEXT NOT NULL
+        );
+    `);
+
     // Support message read status - delivery/read receipts
     db.exec(`
         CREATE TABLE IF NOT EXISTS support_message_read (
@@ -768,17 +872,7 @@ function initDb() {
         );
     `);
 
-    // Create default admin account if none exists (first-run setup)
-    const existingAdmins = db.prepare("SELECT COUNT(*) AS cnt FROM support_admins").get();
-    if (existingAdmins.cnt === 0) {
-        const adminId = crypto.randomBytes(16).toString("hex");
-        const passwordHash = crypto.createHash("sha256").update("admin123").digest("hex");
-        db.prepare(
-            `INSERT INTO support_admins (adminId, username, passwordHash, role, createdAt, isActive)
-             VALUES (?, ?, ?, 'support', ?, 1)`
-        ).run(adminId, "admin", passwordHash, new Date().toISOString());
-        console.log("[SUPPORT] Default admin created: username=admin, password=admin123 (CHANGE ON FIRST LOGIN)");
-    }
+    provisionInitialAdmin(db);
 
     // ============================================================
     // SOURCE-AWARE STUDY CHAT TABLES
@@ -1010,6 +1104,52 @@ function parseCookies(header) {
         }
         return cookies;
     }, {});
+}
+
+function setAdminSessionCookie(res, sessionToken) {
+    const options = [
+        "Path=/",
+        `Max-Age=${Math.floor(ADMIN_SESSION_TIMEOUT / 1000)}`,
+        "HttpOnly",
+        "SameSite=Strict",
+        IS_PRODUCTION ? "Secure" : ""
+    ].filter(Boolean).join("; ");
+    res.setHeader("Set-Cookie", `webzonebw_admin_session=${encodeURIComponent(sessionToken)}; ${options}`);
+}
+
+function clearAdminSessionCookie(res) {
+    const secure = IS_PRODUCTION ? "; Secure" : "";
+    res.setHeader("Set-Cookie", `webzonebw_admin_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict${secure}`);
+}
+
+function getAuthenticatedAdmin(req) {
+    const token = parseCookies(req.headers.cookie).webzonebw_admin_session;
+    if (!token) return null;
+
+    const session = adminSessions.get(token);
+    if (!session || session.expiresAt <= Date.now()) {
+        if (session) adminSessions.delete(token);
+        return null;
+    }
+
+    const admin = db.prepare(
+        "SELECT adminId, username, role, lastLogin FROM support_admins WHERE adminId = ? AND isActive = 1"
+    ).get(session.adminId);
+    if (!admin) {
+        adminSessions.delete(token);
+        return null;
+    }
+    return { token, admin, expiresAt: session.expiresAt };
+}
+
+function requireAdminSession(req, res, next) {
+    const authenticated = getAuthenticatedAdmin(req);
+    if (!authenticated) {
+        return createErrorResponse(res, 401, "ADMIN_AUTH_REQUIRED", "Valid admin authentication is required.");
+    }
+    req.admin = authenticated.admin;
+    req.adminSessionToken = authenticated.token;
+    return next();
 }
 
 function getSessionCookieOptions() {
@@ -1895,6 +2035,7 @@ const visitorSseConnections = new Map(); // visitorId => res
 const adminSseConnections = new Map(); // adminId => res
 const adminTypingMap = new Map(); // adminId => true
 const visitorTypingMap = new Map(); // visitorId => true
+const adminSessions = new Map(); // session token => { adminId, expiresAt }
 
 // Generate unique ID (fallback only)
 function generateId() {
@@ -2184,54 +2325,98 @@ app.get("/api/support/stream", (req, res) => {
 app.post("/api/admin/login", (req, res) => {
     try {
         const { username, password } = req.body || {};
-        if (!username || !password) {
+        if (typeof username !== "string" || typeof password !== "string" ||
+            !username || !password || username.length > 64 || password.length > 256) {
             return createErrorResponse(res, 400, "INVALID_CREDENTIALS", "Username and password are required");
         }
         const admin = db.prepare("SELECT * FROM support_admins WHERE username = ? AND isActive = 1").get(username);
-        if (!admin) {
+        if (!admin || !verifyAdminPassword(password, admin.passwordHash)) {
             return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
         }
-        const passwordHash = crypto.createHash("sha256").update(password).digest("hex");
-        if (admin.passwordHash !== passwordHash) {
-            return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
+        const previousToken = parseCookies(req.headers.cookie).webzonebw_admin_session;
+        const previousSession = previousToken ? adminSessions.get(previousToken) : null;
+        if (previousToken) adminSessions.delete(previousToken);
+        if (previousSession) {
+            adminSseConnections.delete(previousSession.adminId);
+            adminTypingMap.delete(previousSession.adminId);
         }
-        const adminSessionId = generateId();
+        for (const [token, session] of adminSessions) {
+            if (session.expiresAt <= Date.now()) adminSessions.delete(token);
+        }
+
+        const sessionToken = crypto.randomBytes(32).toString("base64url");
+        const expiresAt = Date.now() + ADMIN_SESSION_TIMEOUT;
+        adminSessions.set(sessionToken, { adminId: admin.adminId, expiresAt });
         db.prepare("UPDATE support_admins SET lastLogin = ? WHERE adminId = ?").run(nowIso(), admin.adminId);
+        setAdminSessionCookie(res, sessionToken);
         res.json({
             success: true,
-            adminId: admin.adminId,
-            username: admin.username,
-            role: admin.role,
-            sessionId: adminSessionId,
-            timestamp: nowIso()
+            admin: {
+                adminId: admin.adminId,
+                username: admin.username,
+                role: admin.role
+            },
+            expiresAt: new Date(expiresAt).toISOString()
         });
     } catch (err) {
-        console.error("[/api/admin/login] error:", err.message);
+        console.error("[/api/admin/login] request failed:", err.message);
         return createErrorResponse(res, 500, "INTERNAL_ERROR", "Admin login failed");
     }
 });
 
 // Admin logout
 app.post("/api/admin/logout", (req, res) => {
-    const { adminId } = req.body || {};
-    if (adminId) {
-        adminSseConnections.delete(adminId);
-        adminTypingMap.delete(adminId);
+    const token = parseCookies(req.headers.cookie).webzonebw_admin_session;
+    const session = token ? adminSessions.get(token) : null;
+    if (token) adminSessions.delete(token);
+    if (session) {
+        adminSseConnections.delete(session.adminId);
+        adminTypingMap.delete(session.adminId);
     }
-    res.json({ success: true });
+    clearAdminSessionCookie(res);
+    res.json({ success: true, message: "Admin session ended" });
+});
+
+// Every admin endpoint after login/logout requires the HttpOnly session cookie.
+app.use("/api/admin", requireAdminSession);
+
+app.post("/api/admin/change-password", (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", "Current and new passwords are required.");
+    }
+    if (currentPassword === newPassword) {
+        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", "Choose a different new password.");
+    }
+
+    const current = db.prepare("SELECT passwordHash FROM support_admins WHERE adminId = ? AND isActive = 1")
+        .get(req.admin.adminId);
+    if (!current || !verifyAdminPassword(currentPassword, current.passwordHash)) {
+        return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Current password is incorrect.");
+    }
+    try {
+        validateAdminBootstrap(req.admin.username, newPassword);
+    } catch (error) {
+        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", error.message);
+    }
+
+    db.prepare("UPDATE support_admins SET passwordHash = ? WHERE adminId = ?")
+        .run(hashAdminPassword(newPassword), req.admin.adminId);
+    for (const [token, session] of adminSessions) {
+        if (session.adminId === req.admin.adminId) adminSessions.delete(token);
+    }
+    const stream = adminSseConnections.get(req.admin.adminId);
+    if (stream) stream.end();
+    adminSseConnections.delete(req.admin.adminId);
+    adminTypingMap.delete(req.admin.adminId);
+    clearAdminSessionCookie(res);
+    res.json({ success: true, message: "Password changed. Sign in again with the new password." });
 });
 
 // Get admin session
 app.get("/api/admin/session", (req, res) => {
-    const { adminId } = req.query;
-    if (!adminId) {
-        return createErrorResponse(res, 401, "NO_ADMIN_SESSION", "Admin ID required");
-    }
-    const admin = db.prepare("SELECT adminId, username, role, isActive, lastLogin FROM support_admins WHERE adminId = ? AND isActive = 1").get(adminId);
-    if (!admin) {
-        return createErrorResponse(res, 401, "INVALID_ADMIN", "Invalid admin session");
-    }
-    res.json({ success: true, admin });
+    const authenticated = getAuthenticatedAdmin(req);
+    res.json({ success: true, admin: authenticated.admin, expiresAt: new Date(authenticated.expiresAt).toISOString() });
 });
 
 // List all conversations (admin)
@@ -2265,15 +2450,13 @@ app.get("/api/admin/conversations", (req, res) => {
 app.get("/api/admin/conversations/:conversationId/messages", (req, res) => {
     try {
         const { conversationId } = req.params;
-        const { adminId } = req.query;
+        const adminId = req.admin.adminId;
         const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
         if (!conv) {
             return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
         }
         const messages = getConversationMessages(conversationId);
-        if (adminId) {
-            markMessagesRead(conversationId, "admin", adminId);
-        }
+        markMessagesRead(conversationId, "admin", adminId);
         res.json({ success: true, conversation: conv, messages });
     } catch (err) {
         console.error("[/api/admin/conversations/:id/messages] error:", err.message);
@@ -2284,9 +2467,10 @@ app.get("/api/admin/conversations/:conversationId/messages", (req, res) => {
 // Send admin reply
 app.post("/api/admin/messages", (req, res) => {
     try {
-        const { conversationId, adminId, content } = req.body || {};
-        if (!conversationId || !adminId || !content) {
-            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, adminId, and content are required");
+        const { conversationId, content } = req.body || {};
+        const adminId = req.admin.adminId;
+        if (!conversationId || typeof content !== "string" || !content.trim()) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId and content are required");
         }
         const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
         if (!conv) {
@@ -2347,7 +2531,6 @@ app.put("/api/admin/conversations/:conversationId/status", (req, res) => {
 // Get unread count (admin)
 app.get("/api/admin/unread-count", (req, res) => {
     try {
-        const { adminId } = req.query;
         const count = db.prepare(
             `SELECT COUNT(*) AS cnt FROM support_messages m
              JOIN support_conversations c ON m.conversationId = c.conversationId
@@ -2362,10 +2545,7 @@ app.get("/api/admin/unread-count", (req, res) => {
 
 // SSE stream for admin (receive real-time visitor messages)
 app.get("/api/admin/stream", (req, res) => {
-    const { adminId } = req.query;
-    if (!adminId) {
-        return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId is required");
-    }
+    const adminId = req.admin.adminId;
 
     res.writeHead(200, {
         "Content-Type": "text/event-stream",
@@ -2423,9 +2603,10 @@ app.post("/api/support/typing", (req, res) => {
 // Typing indicator (admin)
 app.post("/api/admin/typing", (req, res) => {
     try {
-        const { adminId, conversationId, isTyping } = req.body || {};
-        if (!adminId || !conversationId) {
-            return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId and conversationId are required");
+        const { conversationId, isTyping } = req.body || {};
+        const adminId = req.admin.adminId;
+        if (!conversationId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId is required");
         }
         if (isTyping) {
             adminTypingMap.set(adminId, true);
