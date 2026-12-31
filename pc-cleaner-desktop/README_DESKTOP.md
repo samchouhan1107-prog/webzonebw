@@ -9,6 +9,7 @@ Windows desktop utility with local per-user settings and history. Scans report m
 - Read-only large-file, Downloads and duplicate-file scans. Downloads are not cleaned by this build.
 - Read-only aggregate Recycle Bin item-count and size analysis through the Windows Shell API. It does not open or change Recycle Bin items.
 - Per-user startup and installed-app views, RAM guidance, and a registry issue scanner with restore records.
+- Installed-app inventory includes version and publisher details. Uninstall launch parses Windows command lines natively, rejects command interpreters and known silent switches, and still requires explicit confirmation; update detection depends on WinGet and is unavailable on the current machine.
 - Repair Toolkit with fixed Windows diagnostics. It previews each command, does not accept arbitrary commands, and asks before actions that change system state. Administrator-required tools are not auto-elevated.
 - Local SQLite scan, cleanup and diagnostic history.
 

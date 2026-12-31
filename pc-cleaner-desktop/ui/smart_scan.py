@@ -90,7 +90,7 @@ class SmartScanView:
         dlg.close()
         self.scan_btn.configure(state="normal")
         self.scan_result = result
-        self.clean_btn.configure(state="normal")
+        self.clean_btn.configure(state="normal" if cleanmod.CLEANUP_ENABLED else "disabled")
         self._render_results(result)
         try:
             record_scan(
@@ -158,9 +158,11 @@ class SmartScanView:
         cpu = cats.get("cpu", [{}])[0] if cats.get("cpu") else {}
         sys_row = tk.Frame(grid, bg=self.palette["bg"])
         sys_row.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(8, 0))
-        mem_pct = mem.get("percentUsed", 0)
-        cpu_pct = cpu.get("usagePercent", 0)
-        tk.Label(sys_row, text=f"RAM: {mem_pct}% used   |   CPU: {cpu_pct}% used",
+        mem_pct = mem.get("percentUsed")
+        cpu_pct = cpu.get("usagePercent")
+        mem_text = f"{mem_pct}% used" if isinstance(mem_pct, (int, float)) else "unavailable"
+        cpu_text = f"{cpu_pct}% used" if isinstance(cpu_pct, (int, float)) else "unavailable"
+        tk.Label(sys_row, text=f"RAM: {mem_text}   |   CPU: {cpu_text}",
                  bg=self.palette["bg"], fg=self.palette["text_secondary"],
                  font=("Segoe UI", 10)).pack(anchor="w")
 
@@ -175,9 +177,14 @@ class SmartScanView:
                  fg=self.palette["text"], font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=10, pady=8)
         body = tk.Frame(block, bg=self.palette["surface"])
         body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
-        total_bytes = sum(it.get("bytes", 0) for it in items)
-        total_files = sum(it.get("files", 0) for it in items)
-        tk.Label(body, text=f"{total_files} files · {self._fmt_bytes(total_bytes)}",
+        byte_values = [it.get("bytes") for it in items
+                       if isinstance(it.get("bytes"), (int, float)) and it.get("bytes") >= 0]
+        file_values = [it.get("files") for it in items
+                       if isinstance(it.get("files"), int) and it.get("files") >= 0]
+        total_bytes = sum(byte_values) if byte_values else None
+        total_files = sum(file_values) if file_values else None
+        count_text = f"{total_files} files" if total_files is not None else "File count unavailable"
+        tk.Label(body, text=f"{count_text} · {self._fmt_bytes(total_bytes)}",
                  bg=self.palette["surface"], fg=self.palette["text_secondary"],
                  font=("Segoe UI", 9)).pack(anchor="w")
         for it in items[:6]:
@@ -210,15 +217,19 @@ class SmartScanView:
             line.pack(fill="x", pady=1)
             tk.Label(line, text=d.get("drive", ""), bg=self.palette["surface"],
                      fg=self.palette["text"], font=("Segoe UI", 9)).pack(anchor="w")
-            tk.Label(line, text=f"{d.get('percentUsed', 0)}% used · {self._fmt_bytes(d.get('freeBytes', 0))} free",
+            percent = d.get("percentUsed")
+            usage = f"{percent}% used" if isinstance(percent, (int, float)) else "Usage unavailable"
+            tk.Label(line, text=f"{usage} · {self._fmt_bytes(d.get('freeBytes'))} free",
                      bg=self.palette["surface"], fg=self.palette["text_secondary"],
                      font=("Segoe UI", 8)).pack(anchor="e")
 
     def _fmt_bytes(self, b):
         try:
+            if b is None:
+                return "Unavailable"
             b = int(b)
-        except (TypeError, ValueError):
-            return "0 B"
+        except (TypeError, ValueError, OverflowError):
+            return "Unavailable"
         for unit in ["B", "KB", "MB", "GB", "TB"]:
             if b < 1024:
                 return f"{b:.0f} {unit}" if unit == "B" else f"{b:.2f} {unit}"

@@ -105,11 +105,6 @@ body.pcw-body a:hover {
     .pcw-sidebar.pcw-open { transform: translateX(0); }
 }
 
-body.pcw-body .webzone-snow-overlay {
-    z-index: 0 !important;
-    opacity: 0.16;
-}
-
 .pcw-brand {
     display: flex;
     align-items: center;

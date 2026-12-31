@@ -54,6 +54,32 @@ class UiImportScopeTests(unittest.TestCase):
         thread_factory.assert_called_once()
         thread_factory.return_value.start.assert_called_once()
 
+    def test_smart_scan_keeps_cleanup_disabled_after_scan(self):
+        from types import SimpleNamespace
+        from ui import smart_scan
+
+        view = object.__new__(smart_scan.SmartScanView)
+        view.scan_btn = mock.Mock()
+        view.clean_btn = mock.Mock()
+        view._render_results = mock.Mock()
+        result = SimpleNamespace(
+            scan_id="scan-test", scan_type="quick", status="completed",
+            files_found=0, space_recoverable_bytes=0, categories={},
+        )
+        dialog = mock.Mock()
+        with mock.patch.object(smart_scan.cleanmod, "CLEANUP_ENABLED", False), \
+             mock.patch.object(smart_scan, "record_scan"):
+            view._scan_done(result, dialog)
+        view.clean_btn.configure.assert_called_once_with(state="disabled")
+        view._render_results.assert_called_once_with(result)
+
+    def test_smart_scan_unavailable_bytes_are_not_shown_as_zero(self):
+        from ui.smart_scan import SmartScanView
+
+        view = object.__new__(SmartScanView)
+        self.assertEqual(view._fmt_bytes(None), "Unavailable")
+        self.assertEqual(view._fmt_bytes(0), "0 B")
+
 
 class PathSafetyTests(unittest.TestCase):
     def test_path_prefix_is_not_path_containment(self):

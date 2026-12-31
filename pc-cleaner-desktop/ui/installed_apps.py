@@ -198,8 +198,8 @@ class InstalledAppsView:
             # Launch uninstaller (not silent, not hidden).
             # UninstallString from registry is a quoted command line; split it
             # safely for shell=False execution.
-            import shlex
-            cmd_parts = shlex.split(uninstall_cmd, posix=False)
+            from core.uninstaller import prepare_interactive_command
+            cmd_parts = prepare_interactive_command(uninstall_cmd)
             subprocess.Popen(cmd_parts, shell=False)
             ResultDialog(self.frame.winfo_toplevel(), "Uninstaller Launched",
                          f"The Windows uninstaller for {name} has been launched. Complete the uninstallation in the wizard.",

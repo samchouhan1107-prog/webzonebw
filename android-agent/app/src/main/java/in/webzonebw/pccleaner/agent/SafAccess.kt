@@ -1,4 +1,4 @@
-package in.webzonebw.pccleaner.agent
+package `in`.webzonebw.pccleaner.agent
 
 // Part 1
 
@@ -19,7 +19,7 @@ object SafAccess {
     fun rememberUris(context: Context, uris: List<Uri>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val encoder = prefs.edit()
-        val combined = rememberedUris(context).toMutableSet()
+        val combined = rememberedUris(context).map { it.toString() }.toMutableSet()
         combined.addAll(uris.map { it.toString() })
         encoder.putStringSet("uris", combined)
         encoder.apply()

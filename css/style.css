@@ -16,7 +16,7 @@
    ========================================================== */
 
 /* Shared WEBZONEBW snow engine (global falling snow) */
-@import url("snow.css");
+@import url("snow.css?v=1.2.0");
 
 /* ==========================================================
    01 — RESET

@@ -335,7 +335,7 @@ function initSnow() {
 
     var snowScript = document.createElement("script");
     snowScript.id = "webzone-snow-js";
-    snowScript.src = "/js/snow.js";
+    snowScript.src = "/js/snow.js?v=1.2.0";
     // defer omitted: dynamic scripts must load+execute immediately.
     // Setting defer=true on dynamically inserted scripts is unreliable in Edge
     // and causes the snow engine to skip on first load (double-refresh bug).
