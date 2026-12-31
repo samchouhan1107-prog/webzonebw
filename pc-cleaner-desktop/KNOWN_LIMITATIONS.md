@@ -2,6 +2,7 @@
 
 - The installed-app view may launch vendor uninstallers. Completion depends on each vendor's uninstaller and is not verified by this app.
 - Desktop cleanup is disabled by `CLEANUP_ENABLED = False`. Cleanup buttons remain unavailable; do not infer that the current candidate can delete files.
+- Recycle Bin analysis reports aggregate item count and size only. It does not list individual items or modify the Recycle Bin.
 - Cleanup uses reviewed roots, rejects symlink/reparse-point targets, revalidates the path before action, and serializes work only within this process. It does not empty the Recycle Bin. Recycle Bin behavior is Windows/volume dependent; native move/restore behavior has not been verified on supported Windows systems.
 - Downloads and large-file views are read-only. Duplicate scanning hashes same-size files in a user-selected folder and does not remove them; it can take time on large folders.
 - Browser cache locations vary by browser version and profile setup; the scanner only handles its explicit known cache paths.

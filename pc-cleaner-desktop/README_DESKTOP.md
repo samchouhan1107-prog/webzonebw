@@ -1,12 +1,13 @@
 # WEBZONEBW PC Cleaner Desktop
 
-Windows desktop utility with local per-user settings and history. Scans report measured progress; cleanup asks for explicit selection and moves approved temporary/cache files to the Windows Recycle Bin. The app does not request blanket access or run elevated automatically.
+Windows desktop utility with local per-user settings and history. Scans report measured progress and cleanup controls remain disabled until native Windows safety verification passes. The app does not request blanket access or run elevated automatically.
 
 ## Current features
 
 - Dashboard using sampled CPU, memory, uptime and drive metrics. Unavailable readings are shown as unavailable.
 - Smart and deep scans for approved user temporary and browser cache locations, broken shortcuts, startup entries and installed apps.
 - Read-only large-file, Downloads and duplicate-file scans. Downloads are not cleaned by this build.
+- Read-only aggregate Recycle Bin item-count and size analysis through the Windows Shell API. It does not open or change Recycle Bin items.
 - Per-user startup and installed-app views, RAM guidance, and a registry issue scanner with restore records.
 - Repair Toolkit with fixed Windows diagnostics. It previews each command, does not accept arbitrary commands, and asks before actions that change system state. Administrator-required tools are not auto-elevated.
 - Local SQLite scan, cleanup and diagnostic history.

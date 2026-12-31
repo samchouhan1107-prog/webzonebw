@@ -32,6 +32,7 @@ from ui.duplicates import DuplicatesView
 from ui.repair_toolkit import RepairToolkitView
 from ui.history import HistoryView
 from ui.resolution_center import ResolutionCenterView
+from ui.recycle_bin import RecycleBinView
 
 
 class PCCleanerApp:
@@ -99,6 +100,7 @@ class PCCleanerApp:
             ("dashboard", "🏠", "Dashboard"),
             ("smart_scan", "🧹", "Smart Scan"),
             ("deep_clean", "♻️", "Deep Clean"),
+            ("recycle_bin", "🗑️", "Recycle Bin Analysis"),
             ("junk_cleaner", "🗑️", "Junk & Cache"),
             ("large_files", "📁", "Large Files"),
             ("duplicates", "🧬", "Duplicate Files"),
@@ -255,6 +257,7 @@ class PCCleanerApp:
             "dashboard": "PC Health Dashboard",
             "smart_scan": "One-Click Smart Scan",
             "deep_clean": "Deep Clean",
+            "recycle_bin": "Recycle Bin Analysis",
             "junk_cleaner": "Junk & Cache Cleaner",
             "large_files": "Large Files Finder",
             "duplicates": "Duplicate Files",
@@ -276,6 +279,7 @@ class PCCleanerApp:
             "dashboard": "Live timestamped CPU, RAM, drive capacity and uptime measurements.",
             "smart_scan": "Scan temp files, caches, junk, shortcuts and startup. Review before cleaning.",
             "deep_clean": "Deep clean temp files, application logs, caches, error reports and memory dumps.",
+            "recycle_bin": "Read-only aggregate Recycle Bin item count and size.",
             "junk_cleaner": "Categorized junk and cache cleaning with selectable items.",
             "large_files": "Find large files by minimum size. Never auto-deletes.",
             "duplicates": "Read-only duplicate scan in a folder you choose.",
@@ -297,6 +301,7 @@ class PCCleanerApp:
             "dashboard": DashboardView,
             "smart_scan": SmartScanView,
             "deep_clean": DeepCleanView,
+            "recycle_bin": RecycleBinView,
             "junk_cleaner": JunkCleanerView,
             "large_files": LargeFilesView,
             "duplicates": DuplicatesView,
