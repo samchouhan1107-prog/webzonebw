@@ -76,7 +76,7 @@ pcwRouter.init = function (opts = {}) {
         });
     }
 
-    // Mobile toggle
+    // Mobile toggle & close
     if (this.toggleBtn && this.sidebar && this.backdrop) {
         this.toggleBtn.addEventListener("click", (e) => {
             e.preventDefault(); e.stopPropagation();
@@ -84,8 +84,28 @@ pcwRouter.init = function (opts = {}) {
         });
         this.backdrop.addEventListener("click", () => this.closeSidebar());
     }
+    const closeBtn = document.getElementById("pcwSidebarClose");
+    if (closeBtn) {
+        closeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            this.closeSidebar(true);
+        });
+    }
+    const mobileDevicesBtn = document.getElementById("pcwMobileDevicesBtn");
+    if (mobileDevicesBtn) {
+        mobileDevicesBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            this.go("platform-center");
+            this.closeSidebar();
+        });
+    }
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && this.sidebar && this.sidebar.classList.contains("pcw-open")) {
+            this.closeSidebar(true);
+        }
+    });
+    window.addEventListener("resize", () => {
+        if (window.innerWidth > 768 && this.sidebar && this.sidebar.classList.contains("pcw-open")) {
             this.closeSidebar();
         }
     });
@@ -97,6 +117,7 @@ pcwRouter.init = function (opts = {}) {
 
 pcwRouter.handleRoute = function () {
     const page = this.resolveRoute();
+    this.closeSidebar();
     const hasRenderedContent = this.root && this.root.children.length > 0;
     if (page === this.current && hasRenderedContent) return;
     this.go(page, { silent: true });
@@ -151,11 +172,12 @@ pcwRouter.go = function (page, opts = {}) {
 
 pcwRouter.loadPage = function (page) {
     if (!this.root) return;
+    const safePage = escapeHtml(page);
     this.root.innerHTML = `
         <div class="pcw-card pcw-loading">
             <div class="pcw-card-header">
-                <span class="pcw-card-icon">&#128203;</span>
-                <div><h3 class="pcw-card-title">Loading</h3><p class="pcw-card-subtitle">Preparing ${page}...</p></div>
+                <span class="pcw-card-icon" aria-hidden="true">&#128203;</span>
+                <div><h3 class="pcw-card-title">Loading</h3><p class="pcw-card-subtitle">Preparing ${safePage}...</p></div>
             </div>
         </div>`;
 
@@ -178,11 +200,14 @@ pcwRouter.loadPage = function (page) {
             this.root.innerHTML = `
                 <div class="pcw-card">
                     <div class="pcw-card-header">
-                        <span class="pcw-card-icon">&#128269;</span>
-                        <div><h3 class="pcw-card-title">Page Unavailable</h3><p class="pcw-card-subtitle">Unable to load the ${page} view.</p></div>
+                        <span class="pcw-card-icon" aria-hidden="true">&#128269;</span>
+                        <div><h3 class="pcw-card-title">Page Unavailable</h3><p class="pcw-card-subtitle">Unable to load the ${safePage} view.</p></div>
                     </div>
                     <div class="pcw-alert pcw-alert-error" style="margin-top:16px;">${escapeHtml(err.message)}</div>
-                    <button class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('dashboard')">Return to Dashboard</button>
+                    <div class="pcw-btn-group" style="margin-top:12px;">
+                        <button type="button" class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('dashboard')">Open Overview</button>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.loadPage('${safePage}')">Retry</button>
+                    </div>
                 </div>`;
         });
 };
@@ -198,10 +223,15 @@ pcwRouter.openSidebar = function () {
     if (this.toggleBtn) this.toggleBtn.setAttribute("aria-expanded", "true");
     document.body.style.overflow = "hidden";
 };
-pcwRouter.closeSidebar = function () {
+pcwRouter.closeSidebar = function (restoreFocus) {
     if (this.sidebar) this.sidebar.classList.remove("pcw-open");
     if (this.backdrop) this.backdrop.classList.remove("pcw-active");
-    if (this.toggleBtn) this.toggleBtn.setAttribute("aria-expanded", "false");
+    if (this.toggleBtn) {
+        this.toggleBtn.setAttribute("aria-expanded", "false");
+        if (restoreFocus && window.innerWidth <= 768) {
+            try { this.toggleBtn.focus(); } catch (e) {}
+        }
+    }
     document.body.style.overflow = "";
 };
 

@@ -3724,6 +3724,46 @@ app.get(["/soundbox", "/soundbox.html", "/music"], (req, res, next) => {
     });
 });
 
+// Serve PC Cleaner workspace shell for allowlisted clean URLs (e.g. /pc-cleaner/platform-center)
+// Private prefixes (/pc-cleaner/agent/...) and disallowed extensions (.py, .zip, etc.)
+// are already rejected with 404 by the security guard middleware above.
+const PC_CLEANER_SPA_PAGES = new Set([
+    "dashboard",
+    "platform-center",
+    "system-overview",
+    "storage-analyzer",
+    "temporary-files",
+    "browser-cleanup",
+    "scan-system",
+    "cleanup",
+    "duplicates",
+    "startup-apps",
+    "large-files",
+    "downloads-cleaner",
+    "deep-clean",
+    "registry-fixer",
+    "history",
+    "settings"
+]);
+
+app.get(["/pc-cleaner/:page", "/pc-cleaner/:page/"], (req, res, next) => {
+    const slug = String(req.params.page || "").toLowerCase();
+    if (!PC_CLEANER_SPA_PAGES.has(slug)) {
+        return next();
+    }
+    const workspacePage = path.join(__dirname, "pc-cleaner", "index.html");
+    if (!fs.existsSync(workspacePage)) {
+        return next();
+    }
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.sendFile(workspacePage, {
+        maxAge: 0,
+        headers: { "Cache-Control": "no-cache, max-age=0, must-revalidate" }
+    }, (error) => {
+        if (error) next(error);
+    });
+});
+
 // Canonical route redirects prevent duplicate extensionless/alias URLs.
 app.use((req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") {

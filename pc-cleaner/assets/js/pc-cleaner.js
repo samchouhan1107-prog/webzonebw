@@ -54,12 +54,15 @@ const pcwLoading = {
     async hide() {
         if (this.promise) await this.promise;
         if (this.overlay) {
+            this.overlay.classList.add("is-hiding");
             this.overlay.style.opacity = "0";
+            this.overlay.style.pointerEvents = "none";
+            this.overlay.setAttribute("aria-busy", "false");
             setTimeout(() => {
                 if (this.overlay && this.overlay.parentNode) {
                     this.overlay.parentNode.removeChild(this.overlay);
                 }
-            }, 350);
+            }, 300);
         }
     },
 
@@ -77,13 +80,13 @@ pcwLoading.init();
 pcwLoading.update(0, "Initializing PC Cleaner");
 pcwLoading.startTime = Date.now();
 
-// Safety timeout: never stay on loading screen longer than 10 seconds
+// Safety timeout: never block the page on slow mobile networks longer than 4 seconds
 setTimeout(() => {
     if (!pcwLoading.resolved) {
         console.warn("[PC Cleaner] Loading timeout — forcing completion.");
         pcwLoading.complete();
     }
-}, 10000);
+}, 4000);
 
 // Register a real step as each module becomes available
 window.pcwLoadingStep = (label) => {
@@ -237,10 +240,14 @@ window.pcwLoadingAgent = (result) => {
 
     function renderAgentRequiredBanner(featureName, extraNote) {
         return `
-            <div class="pcw-mode-notice warn" style="margin-bottom:16px; flex-direction:column; gap:6px;">
+            <div class="pcw-mode-notice warn" style="margin-bottom:16px; flex-direction:column; gap:8px;">
                 <div><strong>Agent not connected — browser-only preview</strong></div>
                 <div>Browser JavaScript cannot read or delete Windows system files, drives, startup registry keys, or Downloads folders. <strong>${escapeHtml(featureName)}</strong> requires the permissioned local companion agent (<code>pc-cleaner/agent/local_server.py</code>) running on <code>127.0.0.1</code> with your session token.</div>
-                ${extraNote ? `<div style="font-size:0.84rem; opacity:0.9;">${extraNote}</div>` : ""}
+                ${extraNote ? `<div class="pcw-status-note">${extraNote}</div>` : ""}
+                <div class="pcw-agent-banner-actions">
+                    <button type="button" class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('platform-center')">Install &amp; Devices</button>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>
+                </div>
             </div>`;
     }
 
@@ -1110,7 +1117,7 @@ window.pcwLoadingAgent = (result) => {
         const content = document.getElementById("pcwContent");
         if (!content) return;
         const startTime = Date.now();
-        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwQuickScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwQuickScanProgressPct">0%</div><div id="pcwScanStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div><div id="pcwScanElapsed" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div><div id="pcwQuickScanResultBox" style="margin-top:16px;"></div><div class="pcw-btn-group" style="margin-top:16px;"><button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('dashboard')">Back to Dashboard</button><button class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('temporary-files')">Review Temporary Files</button></div></div>`;
+        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128269;</span><div><h3 class="pcw-card-title">Quick Scan</h3><p class="pcw-card-subtitle">Scanning system...</p></div></div><div class="pcw-progress-container"><div class="pcw-progress-bar" id="pcwQuickScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwQuickScanProgressPct">0%</div><div id="pcwScanStatus" class="pcw-muted-note" style="margin-top:8px;">Initializing scan...</div><div id="pcwScanElapsed" class="pcw-muted-note" style="margin-top:4px;">Elapsed: 00:00:00</div><div id="pcwQuickScanResultBox" style="margin-top:16px;"></div><div class="pcw-btn-group" style="margin-top:16px;"><button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('dashboard')">Back to Overview</button><button type="button" class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwRouter.go('temporary-files')">Review Temporary Files</button></div></div>`;
         const bar = document.getElementById("pcwQuickScanProgressBar"); const pct = document.getElementById("pcwQuickScanProgressPct"); const status = document.getElementById("pcwScanStatus"); const elapsed = document.getElementById("pcwScanElapsed"); const box = document.getElementById("pcwQuickScanResultBox");
         const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
         const setElapsed = () => { const s = Math.floor((Date.now() - startTime) / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
@@ -1164,10 +1171,10 @@ window.pcwLoadingAgent = (result) => {
                     box.innerHTML = `
                         <div class="pcw-mode-notice ok" style="margin-top:12px;">Read-only browser storage scan complete (same origin only — Windows system files were not scanned).</div>
                         <div class="pcw-metric-grid" style="margin-top:12px;">
-                            <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s)</div></div>
-                            <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s)</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div class="pcw-muted-note">${store.localCount} key(s)</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div class="pcw-muted-note">${store.sessionCount} key(s)</div></div>
                             <div class="pcw-metric"><div class="pcw-metric-label">Cache API Buckets</div><div class="pcw-metric-value">${store.cacheNames.length}</div></div>
-                            <div class="pcw-metric"><div class="pcw-metric-label">Cleanable Site Keys</div><div class="pcw-metric-value ${store.cleanableKeys.length ? "warn" : "ok"}">${store.cleanableKeys.length}</div><div style="font-size:0.8rem;color:#71717A;">${formatBytes(store.cleanableBytes)}</div></div>
+                            <div class="pcw-metric"><div class="pcw-metric-label">Cleanable Site Keys</div><div class="pcw-metric-value ${store.cleanableKeys.length ? "warn" : "ok"}">${store.cleanableKeys.length}</div><div class="pcw-muted-note">${formatBytes(store.cleanableBytes)}</div></div>
                         </div>`;
                 }
             }
@@ -1225,7 +1232,7 @@ window.pcwLoadingAgent = (result) => {
         const box = document.getElementById("pcwScanResultBox");
         if (!box) return;
         const startTime = Date.now();
-        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">${escapeHtml(initMessage)}</div><div id="pcwScanElapsedText" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div>`;
+        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" class="pcw-muted-note" style="margin-top:8px;">${escapeHtml(initMessage)}</div><div id="pcwScanElapsedText" class="pcw-muted-note" style="margin-top:4px;">Elapsed: 00:00:00</div>`;
         const bar = document.getElementById("pcwScanProgressBar");
         const pct = document.getElementById("pcwScanProgressPct");
         const status = document.getElementById("pcwScanStatusText");
@@ -1285,11 +1292,11 @@ window.pcwLoadingAgent = (result) => {
         const cats = data.categories || {};
         let html = `<div class="pcw-scan-result">`;
         if (cats.tempFiles) {
-            html += `<div class="pcw-result-card"><div class="pcw-result-label">Temporary Files</div><div class="pcw-result-value accent">${cats.tempFilesSummary?.files || 0} files</div><div style="font-size:0.8rem;color:#71717A;">${formatBytes(cats.tempFilesSummary?.bytes || 0)}</div></div>`;
+            html += `<div class="pcw-result-card"><div class="pcw-result-label">Temporary Files</div><div class="pcw-result-value accent">${cats.tempFilesSummary?.files || 0} files</div><div class="pcw-muted-note">${formatBytes(cats.tempFilesSummary?.bytes || 0)}</div></div>`;
         }
         if (data.disks) {
             data.disks.forEach((d) => {
-                html += `<div class="pcw-result-card"><div class="pcw-result-label">Drive ${d.drive}</div><div class="pcw-result-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed}% used</div><div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes)} free of ${formatBytes(d.totalBytes)}</div></div>`;
+                html += `<div class="pcw-result-card"><div class="pcw-result-label">Drive ${escapeHtml(String(d.drive || ""))}</div><div class="pcw-result-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed}% used</div><div class="pcw-muted-note">${formatBytes(d.freeBytes)} free of ${formatBytes(d.totalBytes)}</div></div>`;
             });
         }
         if (data.memory) {
@@ -1331,7 +1338,7 @@ window.pcwLoadingAgent = (result) => {
                 <div class="pcw-metric">
                     <div class="pcw-metric-label">Drive ${escapeHtml(d.drive)}</div>
                     <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
-                    <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes ?? 0)} free of ${formatBytes(d.totalBytes ?? 0)}</div>
+                    <div class="pcw-muted-note">${formatBytes(d.freeBytes ?? 0)} free of ${formatBytes(d.totalBytes ?? 0)}</div>
                 </div>`).join("");
             root.innerHTML = `
                 <div class="pcw-metric-grid">
@@ -1342,7 +1349,7 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Operating System</div>
                         <div class="pcw-metric-value" style="font-size:0.95rem;">${escapeHtml(os.caption || os.name || "\u2014")}</div>
-                        ${os.version ? `<div style="font-size:0.8rem;color:#71717A;">Build ${escapeHtml(String(os.version))}</div>` : ""}
+                        ${os.version ? `<div class="pcw-muted-note">Build ${escapeHtml(String(os.version))}</div>` : ""}
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">CPU Usage</div>
@@ -1351,7 +1358,7 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">RAM Usage</div>
                         <div class="pcw-metric-value ${typeof mem.percentUsed === "number" && mem.percentUsed > 85 ? "err" : "ok"}">${mem.percentUsed ?? "\u2014"}%</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(mem.usedBytes ?? 0)} of ${formatBytes(mem.totalBytes ?? 0)}</div>
+                        <div class="pcw-muted-note">${formatBytes(mem.usedBytes ?? 0)} of ${formatBytes(mem.totalBytes ?? 0)}</div>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Firewall Profiles Active</div>
@@ -1369,7 +1376,7 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Battery</div>
                         <div class="pcw-metric-value ok">${bat.percent}%</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${bat.plugged ? "Plugged in" : "On battery"}</div>
+                        <div class="pcw-muted-note">${bat.plugged ? "Plugged in" : "On battery"}</div>
                     </div>` : ""}
                     ${diskRows}
                 </div>`;
@@ -1393,22 +1400,22 @@ window.pcwLoadingAgent = (result) => {
                         <div class="pcw-result-card">
                             <div class="pcw-result-label">Browser Origin Quota</div>
                             <div class="pcw-result-value accent">${store.quotaUsage !== null ? formatBytes(store.quotaUsage) : "N/A"}</div>
-                            <div style="font-size:0.8rem;color:#71717A;">${store.quotaLimit ? `${quotaPct}% of ${formatBytes(store.quotaLimit)} estimated limit` : "Browser did not expose quota"}</div>
+                            <div class="pcw-muted-note">${store.quotaLimit ? `${quotaPct}% of ${formatBytes(store.quotaLimit)} estimated limit` : "Browser did not expose quota"}</div>
                             ${store.quotaLimit ? `<div class="pcw-progress-container" style="margin-top:8px;"><div class="pcw-progress-bar" style="width:${Math.min(100, quotaPct)}%;"></div></div>` : ""}
                         </div>
                         <div class="pcw-result-card">
                             <div class="pcw-result-label">LocalStorage</div>
                             <div class="pcw-result-value ok">${formatBytes(store.localBytes)}</div>
-                            <div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s) on this origin</div>
+                            <div class="pcw-muted-note">${store.localCount} key(s) on this origin</div>
                         </div>
                         <div class="pcw-result-card">
                             <div class="pcw-result-label">SessionStorage</div>
                             <div class="pcw-result-value">${formatBytes(store.sessionBytes)}</div>
-                            <div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s) in this tab</div>
+                            <div class="pcw-muted-note">${store.sessionCount} key(s) in this tab</div>
                         </div>
                     </div>
                     <div class="pcw-btn-group" style="margin-top:12px;">
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>
                     </div>`;
                 return;
             }
@@ -1416,7 +1423,7 @@ window.pcwLoadingAgent = (result) => {
                 <div class="pcw-result-card">
                     <div class="pcw-result-label">Drive ${escapeHtml(d.drive)}</div>
                     <div class="pcw-result-value ${d.percentUsed > 85 ? "err" : d.percentUsed > 75 ? "warn" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
-                    <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.usedBytes ?? 0)} used · ${formatBytes(d.freeBytes ?? 0)} free of ${formatBytes(d.totalBytes ?? 0)}</div>
+                    <div class="pcw-muted-note">${formatBytes(d.usedBytes ?? 0)} used · ${formatBytes(d.freeBytes ?? 0)} free of ${formatBytes(d.totalBytes ?? 0)}</div>
                     <div class="pcw-progress-container" style="margin-top:8px;"><div class="pcw-progress-bar" style="width:${Math.min(100, d.percentUsed || 0)}%;"></div></div>
                 </div>`).join("");
             const locRows = (data.locations || []).map((l) => `
@@ -1449,7 +1456,7 @@ window.pcwLoadingAgent = (result) => {
                     <div class="pcw-card-header"><span class="pcw-card-icon">&#128202;</span><div><h3 class="pcw-card-title">Largest Cleanable Locations</h3><p class="pcw-card-subtitle">Common space consumers on this PC</p></div></div>
                     ${locRows
                         ? `<div class="pcw-table-wrap"><table class="pcw-table"><thead><tr><th>Location</th><th>Size</th><th>Files</th></tr></thead><tbody>${locRows}</tbody></table></div>`
-                        : `<p style="color:#71717A;">No location data available.</p>`}
+                        : `<p class="pcw-muted-note">No location data available.</p>`}
                 </div>`;
         } catch (err) {
             root.innerHTML = `<div class="pcw-alert pcw-alert-error">Storage analysis unavailable: ${escapeHtml(err.message)}</div>`;
@@ -1518,8 +1525,8 @@ window.pcwLoadingAgent = (result) => {
                         Other websites' cookies, browser history, and Chrome/Edge system cache folders cannot be read or erased by web JavaScript — clear those from your browser's Privacy settings.
                     </div>
                     <div class="pcw-metric-grid">
-                        <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s)</div></div>
-                        <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div style="font-size:0.8rem;color:#71717A;">${store.sessionCount} key(s)</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">LocalStorage</div><div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div><div class="pcw-muted-note">${store.localCount} key(s)</div></div>
+                        <div class="pcw-metric"><div class="pcw-metric-label">SessionStorage</div><div class="pcw-metric-value">${formatBytes(store.sessionBytes)}</div><div class="pcw-muted-note">${store.sessionCount} key(s)</div></div>
                         <div class="pcw-metric"><div class="pcw-metric-label">Cache API Buckets</div><div class="pcw-metric-value">${store.cacheNames.length}</div></div>
                     </div>
                     ${cacheRows
@@ -1571,7 +1578,7 @@ window.pcwLoadingAgent = (result) => {
         const content = document.getElementById("pcwContent");
         if (!content) return;
         const startTime = Date.now();
-        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128465;</span><div><h3 class="pcw-card-title">Cleanup</h3><p class="pcw-card-subtitle">Cleaning temporary files...</p></div></div><div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwCleanupProgressBar"></div></div><div class="pcw-progress-pct" id="pcwCleanupProgressPct">0%</div><div id="pcwCleanupStatus" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing cleanup...</div><div id="pcwCleanupElapsed" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div></div>`;
+        content.innerHTML = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128465;</span><div><h3 class="pcw-card-title">Cleanup</h3><p class="pcw-card-subtitle">Cleaning temporary files...</p></div></div><div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwCleanupProgressBar"></div></div><div class="pcw-progress-pct" id="pcwCleanupProgressPct">0%</div><div id="pcwCleanupStatus" class="pcw-muted-note" style="margin-top:8px;">Initializing cleanup...</div><div id="pcwCleanupElapsed" class="pcw-muted-note" style="margin-top:4px;">Elapsed: 00:00:00</div></div>`;
         const bar = document.getElementById("pcwCleanupProgressBar"); const pct = document.getElementById("pcwCleanupProgressPct"); const status = document.getElementById("pcwCleanupStatus"); const elapsed = document.getElementById("pcwCleanupElapsed");
         const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
         const setElapsed = () => { const s = Math.floor((Date.now() - startTime) / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
@@ -1640,7 +1647,7 @@ window.pcwLoadingAgent = (result) => {
                                 <p class="pcw-card-subtitle">Each ${formatBytes(g.fileSize || 0)} · wasting ${formatBytes((g.totalSize || 0) - (g.fileSize || 0))}</p>
                             </div>
                         </div>
-                        <div style="font-size:0.82rem; color:#71717A; word-break:break-all; line-height:1.6;">
+                        <div class="pcw-dup-list">
                             ${g.filePaths.map((p, pi) => `
                                 <label style="display:flex; gap:8px; align-items:flex-start; margin:4px 0;">
                                     <input type="checkbox" class="pcw-dup-file" data-path="${escapeHtml(p)}"
@@ -1711,7 +1718,7 @@ window.pcwLoadingAgent = (result) => {
         } catch (e) {}
         findBtn.addEventListener("click", async () => {
             findBtn.disabled = true;
-            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div><div style="margin-top:8px; color:#71717A;">Scanning... (this can take a while on big drives)</div>`;
+            box.innerHTML = `<div class="pcw-progress-container"><div class="pcw-progress-bar indeterminate"></div></div><div class="pcw-inline-muted">Scanning... (this can take a while on big drives)</div>`;
             try {
                 const data = await api.largeFiles({ minMb: parseInt(sel.value, 10) || 100 });
                 if (isAgentError(data)) {
@@ -1906,7 +1913,7 @@ window.pcwLoadingAgent = (result) => {
                     return;
                 }
                 const rows = issues.map((i) => `
-                    <tr><td>${escapeHtml(i.description || "")}</td><td style="max-width:280px;word-break:break-all; color:#71717A;">${escapeHtml(i.detail?.target || "")}</td><td><input type="checkbox" class="pcw-reg-issue" value="${escapeHtml(i.issueId)}" checked></td></tr>`).join("");
+                    <tr><td>${escapeHtml(i.description || "")}</td><td class="pcw-path-cell">${escapeHtml(i.detail?.target || "")}</td><td><input type="checkbox" class="pcw-reg-issue" value="${escapeHtml(i.issueId)}" checked></td></tr>`).join("");
                 box.innerHTML = `
                     <div class="pcw-mode-notice ok">Found ${issues.length} verified issue(s). Each fix is backed up before the value is removed, and can be restored from the backups list.</div>
                     <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Issue</th><th>Missing target</th><th>Select</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1991,7 +1998,7 @@ window.pcwLoadingAgent = (result) => {
                         <div class="pcw-card-header"><span class="pcw-card-icon">&#128198;</span><div><h3 class="pcw-card-title">Browser Web Cleaner History</h3><p class="pcw-card-subtitle">Same-origin storage inspections and cleanups</p></div></div>
                         ${rows
                             ? `<div class="pcw-table-wrap"><table class="pcw-table"><thead><tr><th>ID</th><th>Operation</th><th>Status</th><th>Items</th><th>Size</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></div>`
-                            : `<p style="color:#71717A;">No browser cleanup activity recorded yet.</p>`}
+                            : `<p class="pcw-muted-note">No browser cleanup activity recorded yet.</p>`}
                     </div>`;
                 return;
             }
@@ -2004,7 +2011,7 @@ window.pcwLoadingAgent = (result) => {
         const table = (headers, rows) => `
             <div class="pcw-table-wrap"><table class="pcw-table"><thead><tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.join("")}</tr>`).join("")}</tbody></table></div>`;
         let html = `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128198;</span><div><h3 class="pcw-card-title">Scan History</h3><p class="pcw-card-subtitle">Previous scan operations</p></div></div>`;
-        if (!scans.length) html += `<p style="color:#71717A;">No scans yet.</p>`;
+        if (!scans.length) html += `<p class="pcw-muted-note">No scans yet.</p>`;
         else {
             html += table(
                 ["Scan ID","Type","Platform","Status","Files","Space","Date"],
@@ -2013,7 +2020,7 @@ window.pcwLoadingAgent = (result) => {
         }
         html += `</div>`;
         html += `<div class="pcw-card"><div class="pcw-card-header"><span class="pcw-card-icon">&#128465;</span><div><h3 class="pcw-card-title">Cleanup History</h3><p class="pcw-card-subtitle">Previous cleanup operations</p></div></div>`;
-        if (!cleanups.length) html += `<p style="color:#71717A;">No cleanups yet.</p>`;
+        if (!cleanups.length) html += `<p class="pcw-muted-note">No cleanups yet.</p>`;
         else {
             html += table(
                 ["Cleanup ID","Operation","Status","Deleted","Freed","Date"],
@@ -2133,13 +2140,28 @@ window.pcwLoadingAgent = (result) => {
         }
         const connected = data.agentConnected === true;
         const currentTheme = (function () { try { return localStorage.getItem(PCW_THEME_KEY) || "dark"; } catch (e) { return "dark"; } })();
+        const liveBaseUrl = `${window.location.origin}/pc-cleaner/`;
+        const liveCurrentUrl = `${window.location.origin}/pc-cleaner/platform-center`;
         root.innerHTML = `
             <div class="pcw-card" style="margin-bottom:16px;">
                 <div class="pcw-card-header"><span class="pcw-card-icon">🎨</span><div><h3 class="pcw-card-title">Appearance</h3><p class="pcw-card-subtitle">Dark or light workspace theme (current: ${escapeHtml(currentTheme)})</p></div></div>
                 <div class="pcw-btn-group">
-                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('dark')">🌙 Dark</button>
-                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('light')">☀️ Light</button>
-                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('system')">💻 System</button>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('dark')">🌙 Dark</button>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('light')">☀️ Light</button>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwSetTheme('system')">💻 System</button>
+                </div>
+            </div>
+            <div class="pcw-card" style="margin-bottom:16px;">
+                <div class="pcw-card-header"><span class="pcw-card-icon">&#128279;</span><div><h3 class="pcw-card-title">Live URL &amp; Quick Share</h3><p class="pcw-card-subtitle">Direct links that work cleanly on mobile and desktop</p></div></div>
+                <div style="display:grid;gap:10px;">
+                    <div class="pcw-live-url-row">
+                        <code class="pcw-live-url-code" id="pcwLiveWorkspaceUrl">${escapeHtml(liveBaseUrl)}</code>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" id="pcwCopyLiveWorkspaceBtn">Copy URL</button>
+                    </div>
+                    <div class="pcw-live-url-row">
+                        <code class="pcw-live-url-code" id="pcwLiveDevicesUrl">${escapeHtml(liveCurrentUrl)}</code>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" id="pcwCopyLiveDevicesBtn">Copy Devices Link</button>
+                    </div>
                 </div>
             </div>
             <div class="pcw-card" style="margin-bottom:16px;">
@@ -2147,13 +2169,13 @@ window.pcwLoadingAgent = (result) => {
                 <div style="font-size:0.88rem;line-height:1.6;">
                     <p><strong>Mode:</strong> ${connected ? "Native Local Desktop Agent" : "Browser Preview (no OS file access)"}</p>
                     <p><strong>Agent URL:</strong> <code>${escapeHtml(data.agentUrl || "Not connected on this host")}</code></p>
-                    <p><strong>Agent Connected:</strong> <span style="color:${connected ? "#22C55E" : "#F59E0B"}">${connected ? "Yes" : "No"}</span></p>
+                    <p><strong>Agent Connected:</strong> <span style="color:${connected ? "var(--pcw-success)" : "var(--pcw-warning)"}">${connected ? "Yes" : "No"}</span></p>
                     <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
                     <p><strong>Platform:</strong> ${escapeHtml(data.platform || navigator.platform || "Unknown")}</p>
                     <p><strong>Last Health Check:</strong> ${data.lastHealthCheck ? escapeHtml(String(data.lastHealthCheck)) : "\u2014"}</p>
                 </div>
                 <div style="margin-top:16px;">
-                    <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh Status</button>
+                    <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh Status</button>
                 </div>
             </div>
             <div class="pcw-card">
@@ -2162,11 +2184,15 @@ window.pcwLoadingAgent = (result) => {
                     <p>Requires an active signed-in session and a configured HTTPS server origin.</p>
                     ${data.mode === "local"
                         ? `<div class="pcw-mode-notice warn" style="margin-top:8px;"><strong>Pairing is a cloud feature.</strong> Local-only mode does not support device pairing — this workspace runs fully offline with no account or cloud dependency.</div>`
-                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${data.success === true && data.authenticated !== false ? "" : "disabled"}>Create Pairing Code</button>
+                        : `<button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${data.success === true && data.authenticated !== false ? "" : "disabled"}>Create Pairing Code</button>
                     <div id="pcwPairingBox" style="margin-top:12px;"></div>`}
                 </div>
             </div>
         `;
+        const copyBaseBtn = document.getElementById("pcwCopyLiveWorkspaceBtn");
+        if (copyBaseBtn) copyBaseBtn.addEventListener("click", () => copyTextWithFeedback(liveBaseUrl, copyBaseBtn));
+        const copyDevBtn = document.getElementById("pcwCopyLiveDevicesBtn");
+        if (copyDevBtn) copyDevBtn.addEventListener("click", () => copyTextWithFeedback(liveCurrentUrl, copyDevBtn));
     }
     window.pcwRefreshStatus = async function () {
         try {
@@ -2189,8 +2215,8 @@ window.pcwLoadingAgent = (result) => {
             box.innerHTML = `
                 <div class="pcw-card" style="margin-top:0;">
                     <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pairing Code</h3><p class="pcw-card-subtitle">Scan with the WebZoneBW agent app</p></div></div>
-                    <div style="font-family:ui-monospace;font-size:2rem;letter-spacing:0.3em;text-align:center;padding:18px;background:rgba(0,140,255,0.06);border:1px dashed #008CFF;border-radius:12px;color:#008CFF;font-weight:700;margin:14px 0;">${escapeHtml(data.pairingCode)}</div>
-                    <p style="font-size:0.85rem;color:#71717A;">Expires at ${data.expiresAt ? new Date(data.expiresAt).toLocaleTimeString() : "shortly"}. Single use.</p>
+                    <div class="pcw-pairing-code">${escapeHtml(data.pairingCode)}</div>
+                    <p class="pcw-muted-note">Expires at ${data.expiresAt ? new Date(data.expiresAt).toLocaleTimeString() : "shortly"}. Single use.</p>
                 </div>`;
             notify("Pairing code created.", "success");
         } catch (err) {
