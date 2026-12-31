@@ -1,61 +1,269 @@
 /* ============================================================
    WEBZONEBW PC CLEANER WORKSPACE — RESPONSIVE
-   Dedicated module: /pc-cleaner/css/pc-cleaner-responsive.css
+   Dedicated module: /pc-cleaner/assets/css/pc-cleaner-responsive.css
    Scope: body.pcw-body only
    ============================================================ */
 
-/* Base mobile optimizations */
-@media (max-width: 768px) {
-    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-    body.pcw-body { -webkit-font-smoothing: antialiased; text-size-adjust: 100%; }
-    button, .pcw-btn, a { min-height: 44px; min-width: 44px; touch-action: manipulation; }
-    
-    .pcw-sidebar {
-        width: min(85vw, 280px);
-        transform: translateX(-100%);
+/* Tablet landscape / small desktop */
+@media (max-width: 1120px) {
+    .pcw-overview-hero {
+        grid-template-columns: 1fr;
+        gap: 20px;
     }
-    .pcw-sidebar.pcw-open { transform: translateX(0); }
-    .pcw-main { margin-left: 0; width: 100%; padding: 16px 14px 32px; }
-    .pcw-mobile-nav { display: flex; }
-    .pcw-backdrop { z-index: 1250; background: rgba(0,0,0,0.75); }
-    
-    .pcw-grid { grid-template-columns: 1fr; gap: 16px; }
-    .pcw-metric-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .pcw-scan-result { grid-template-columns: 1fr; gap: 12px; }
-    .pcw-btn-group { flex-direction: column; gap: 8px; }
-    .pcw-btn-group .pcw-btn { width: 100%; justify-content: center; }
-    
-    .pcw-header { margin-bottom: 20px; padding-bottom: 14px; }
-    .pcw-page-title { font-size: 20px; }
-    
-    .pcw-card { padding: 16px; border-radius: 12px; }
-    .pcw-metric { padding: 14px; border-radius: 10px; }
-    
-    .pcw-logo { padding: 14px 16px; gap: 10px; }
-    .pcw-brand-img { width: 36px; height: 36px; }
-    .pcw-brand-title { font-size: 14px; }
-    .pcw-brand-sub { font-size: 9px; }
-    
-    .pcw-sidebar-nav .pcw-nav-item { padding: 10px 14px; font-size: 14px; }
-    
-    .pcw-table-wrap { font-size: 0.82rem; }
-    .pcw-table th, .pcw-table td { padding: 8px 10px; font-size: 0.82rem; }
-    
-    .pcw-notifications { top: 12px; right: 12px; }
-    .pcw-notification { font-size: 0.85rem; padding: 10px 14px; }
+    .pcw-platform-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pcw-steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
+/* Mobile & small tablets */
+@media (max-width: 768px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+    }
+    body.pcw-body {
+        -webkit-font-smoothing: antialiased;
+        text-size-adjust: 100%;
+    }
+
+    /* Scope >= 44px touch targets to real interactive controls (never deform inline links) */
+    button,
+    .pcw-btn,
+    .pcw-nav-item,
+    .pcw-hamburger,
+    .pcw-home-btn,
+    .pcw-tab-btn,
+    .pcw-copy-btn,
+    .pcw-faq-item summary,
+    .pcw-platform-actions a.pcw-btn {
+        min-height: 44px;
+        touch-action: manipulation;
+    }
+    .pcw-hamburger {
+        min-width: 44px;
+    }
+
+    .pcw-sidebar {
+        width: min(85vw, 290px);
+        transform: translateX(-100%);
+    }
+    .pcw-sidebar.pcw-open {
+        transform: translateX(0);
+    }
+
+    .pcw-main {
+        margin-left: 0;
+        width: 100%;
+        min-height: 0;
+        flex: 1;
+        overflow-y: visible;
+        padding: 16px 14px 40px;
+    }
+    .pcw-mobile-nav {
+        display: flex;
+    }
+    .pcw-backdrop {
+        z-index: 1250;
+        background: rgba(0, 0, 0, 0.75);
+    }
+
+    .pcw-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+    }
+    .pcw-header-left {
+        flex: none;
+        width: 100%;
+    }
+    .pcw-header-right {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .pcw-theme-btn {
+        min-height: 44px;
+        padding: 0 14px;
+    }
+    .pcw-page-title {
+        font-size: 1.3rem;
+    }
+    .pcw-page-subtitle {
+        font-size: 0.85rem;
+    }
+
+    .pcw-overview-stack {
+        gap: 22px;
+    }
+    .pcw-overview-hero {
+        padding: 20px 18px;
+        gap: 16px;
+        border-radius: 14px;
+    }
+    .pcw-hero-title {
+        font-size: 1.4rem;
+    }
+    .pcw-hero-lead {
+        font-size: 0.9rem;
+    }
+    .pcw-hero-device-panel {
+        padding: 14px 16px;
+    }
+
+    .pcw-platform-grid,
+    .pcw-safety-grid,
+    .pcw-steps-grid,
+    .pcw-grid,
+    .pcw-tools-grid,
+    .pcw-scan-result {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    .pcw-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .pcw-btn-group {
+        flex-direction: column;
+        width: 100%;
+        gap: 8px;
+    }
+    .pcw-btn-group .pcw-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .pcw-card {
+        padding: 16px;
+        border-radius: 14px;
+    }
+    .pcw-platform-card {
+        padding: 16px;
+        border-radius: 14px;
+    }
+    .pcw-tool-card {
+        padding: 16px;
+        border-radius: 14px;
+    }
+    .pcw-metric {
+        padding: 14px;
+        border-radius: 12px;
+    }
+    .pcw-metric-value {
+        font-size: 1.35rem;
+    }
+
+    .pcw-guide-panel {
+        padding: 16px;
+    }
+    .pcw-segmented-tabs {
+        padding: 8px 10px;
+    }
+    .pcw-tab-btn {
+        padding: 8px 12px;
+        font-size: 0.82rem;
+    }
+
+    .pcw-logo {
+        padding: 14px 16px;
+        gap: 10px;
+    }
+    .pcw-brand-img {
+        width: 36px;
+        height: 36px;
+    }
+    .pcw-brand-title {
+        font-size: 14px;
+    }
+    .pcw-brand-sub {
+        font-size: 9px;
+    }
+    .pcw-sidebar-nav .pcw-nav-item {
+        padding: 10px 14px;
+        font-size: 14px;
+    }
+
+    .pcw-matrix-hint {
+        display: block;
+    }
+    .pcw-table-wrap {
+        font-size: 0.82rem;
+    }
+    .pcw-table th,
+    .pcw-table td {
+        padding: 8px 10px;
+        font-size: 0.82rem;
+    }
+
+    .pcw-faq-item summary {
+        padding: 14px 16px;
+        font-size: 0.89rem;
+    }
+    .pcw-faq-body {
+        padding: 0 16px 16px;
+        font-size: 0.84rem;
+    }
+
+    /* Keep notifications below the mobile top bar */
+    .pcw-notifications {
+        top: 68px;
+        right: 12px;
+        left: 12px;
+        max-width: none;
+    }
+    .pcw-notification {
+        font-size: 0.84rem;
+        padding: 10px 14px;
+    }
+}
+
+/* Narrow phones (375px - 480px) */
 @media (max-width: 480px) {
-    .pcw-metric-grid { grid-template-columns: 1fr 1fr; }
-    .pcw-scan-result { grid-template-columns: 1fr; }
-    .pcw-btn-group { flex-direction: column; }
-    .pcw-main { padding: 12px 10px 28px; }
-    .pcw-header { margin-bottom: 16px; }
-    .pcw-page-title { font-size: 18px; }
-    .pcw-page-subtitle { font-size: 0.85rem; }
-    .pcw-card { padding: 14px; }
+    .pcw-main {
+        padding: 14px 12px 36px;
+    }
+    .pcw-metric-grid {
+        grid-template-columns: 1fr;
+    }
+    .pcw-hero-title {
+        font-size: 1.3rem;
+    }
+    .pcw-section-heading {
+        font-size: 1.08rem;
+    }
+    .pcw-card,
+    .pcw-platform-card,
+    .pcw-safety-item,
+    .pcw-step-item {
+        padding: 15px;
+    }
+    .pcw-header-right {
+        flex-wrap: wrap;
+    }
+    .pcw-mobile-brand {
+        font-size: 15px;
+    }
+}
+
+/* Respect safe area bottom on notched phones */
+@supports (padding: env(safe-area-inset-bottom)) {
+    @media (max-width: 768px) {
+        .pcw-main {
+            padding-bottom: calc(40px + env(safe-area-inset-bottom));
+        }
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }

@@ -14,8 +14,8 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v17`;
-const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v17`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v18`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 50;
 const MAX_SHELL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -106,6 +106,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  /* Bypass Range requests and streaming media so browsers handle 206 Partial Content natively. */
+  if (
+    request.headers.has("range") ||
+    url.pathname.startsWith("/assets/audio/") ||
+    /\.(mp3|m4a|aac|wav|ogg|flac|mp4|webm)$/i.test(url.pathname)
+  ) {
+    return;
+  }
+
   /* Navigation requests: NetworkFirst with NavigationPreload, cache fallback. */
   if (request.mode === "navigate") {
     event.respondWith(
@@ -154,7 +163,7 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request, { ignoreSearch: true });
         try {
           const networkResponse = await fetch(request);
-          if (networkResponse.ok) {
+          if (networkResponse.status === 200) {
             await cache.put(request, networkResponse.clone());
           }
           return networkResponse;

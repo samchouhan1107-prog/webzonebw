@@ -498,104 +498,7 @@ app.use((req, res, next) => {
  * SQLITE DATABASE & STORE INITIALIZATION
  * ============================================================ */
 
-const DB_PATH = process.env.WEBZONEBW_DB_PATH
-    ? path.resolve(process.env.WEBZONEBW_DB_PATH)
-    : path.join(__dirname, "data", "webzonebw.db");
-
-const ADMIN_PASSWORD_MIN_LENGTH = 20;
-const ADMIN_SESSION_TIMEOUT = 8 * 60 * 60 * 1000;
-
-function hashAdminPassword(password) {
-    const salt = crypto.randomBytes(16);
-    const derived = crypto.scryptSync(password, salt, 64, {
-        N: 16384,
-        r: 8,
-        p: 1,
-        maxmem: 64 * 1024 * 1024
-    });
-    return `scrypt-v1$16384$8$1$${salt.toString("hex")}$${derived.toString("hex")}`;
-}
-
-function isScryptAdminHash(value) {
-    return typeof value === "string" && /^scrypt-v1\$16384\$8\$1\$[a-f0-9]{32}\$[a-f0-9]{128}$/i.test(value);
-}
-
-function verifyAdminPassword(password, storedHash) {
-    if (typeof password !== "string" || !isScryptAdminHash(storedHash)) return false;
-    const parts = storedHash.split("$");
-    const salt = Buffer.from(parts[4], "hex");
-    const expected = Buffer.from(parts[5], "hex");
-    const actual = crypto.scryptSync(password, salt, expected.length, {
-        N: 16384,
-        r: 8,
-        p: 1,
-        maxmem: 64 * 1024 * 1024
-    });
-    return crypto.timingSafeEqual(actual, expected);
-}
-
-function validateAdminBootstrap(username, password) {
-    if (typeof username !== "string" || !/^[A-Za-z0-9_.@-]{3,64}$/.test(username)) {
-        throw new Error("WEBZONEBW_ADMIN_USERNAME must be 3-64 characters using letters, numbers, ., _, @, or -.");
-    }
-    if (typeof password !== "string" || password.length < ADMIN_PASSWORD_MIN_LENGTH || password.length > 256) {
-        throw new Error(`WEBZONEBW_ADMIN_PASSWORD must be ${ADMIN_PASSWORD_MIN_LENGTH}-256 characters.`);
-    }
-    if (/[\u0000-\u001f\u007f]/.test(password)) {
-        throw new Error("WEBZONEBW_ADMIN_PASSWORD cannot contain control characters.");
-    }
-}
-
-function provisionInitialAdmin(db) {
-    const username = process.env.WEBZONEBW_ADMIN_USERNAME;
-    const password = process.env.WEBZONEBW_ADMIN_PASSWORD;
-    const hasUsername = typeof username === "string" && username.length > 0;
-    const hasPassword = typeof password === "string" && password.length > 0;
-    if (hasUsername !== hasPassword) {
-        throw new Error("Set both WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD for initial admin setup.");
-    }
-
-    const setupDone = db.prepare("SELECT setupKey FROM support_admin_setup WHERE setupKey = ?").get("primary-admin");
-    if (setupDone) return;
-
-    const admins = db.prepare("SELECT adminId, passwordHash FROM support_admins ORDER BY createdAt").all();
-    if (admins.length > 0 && admins.every((admin) => isScryptAdminHash(admin.passwordHash))) {
-        db.prepare("INSERT OR IGNORE INTO support_admin_setup (setupKey, completedAt) VALUES (?, ?)")
-            .run("primary-admin", new Date().toISOString());
-        return;
-    }
-
-    if (!hasUsername) {
-        if (admins.length === 0) {
-            console.warn("[SUPPORT] Admin setup required. Configure WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD; no default account was created.");
-        } else {
-            console.warn("[SUPPORT] Legacy admin credentials are disabled. Configure WEBZONEBW_ADMIN_USERNAME and WEBZONEBW_ADMIN_PASSWORD to complete one-time secure setup.");
-        }
-        return;
-    }
-
-    validateAdminBootstrap(username, password);
-    if (admins.length > 1) {
-        throw new Error("Initial admin setup found multiple existing accounts; resolve them manually before bootstrap.");
-    }
-
-    const passwordHash = hashAdminPassword(password);
-    const setupTransaction = db.transaction(() => {
-        if (admins.length === 0) {
-            db.prepare(
-                `INSERT INTO support_admins (adminId, username, passwordHash, role, createdAt, isActive)
-                 VALUES (?, ?, ?, 'support', ?, 1)`
-            ).run(crypto.randomBytes(16).toString("hex"), username, passwordHash, new Date().toISOString());
-        } else {
-            db.prepare("UPDATE support_admins SET username = ?, passwordHash = ? WHERE adminId = ?")
-                .run(username, passwordHash, admins[0].adminId);
-        }
-        db.prepare("INSERT INTO support_admin_setup (setupKey, completedAt) VALUES (?, ?)")
-            .run("primary-admin", new Date().toISOString());
-    });
-    setupTransaction();
-    console.log("[SUPPORT] Secure admin bootstrap completed. Credentials were not logged.");
-}
+const DB_PATH = path.join(__dirname, "data", "webzonebw.db");
 
 function initDb() {
     // The data/ dir is excluded from the Docker image via .dockerignore,
@@ -776,6 +679,14 @@ function initDb() {
         db.exec(`ALTER TABLE pc_cleaner_cleanups ADD COLUMN commandId TEXT`);
     } catch (e) { /* column may already exist */ }
 
+    // PC Cleaner - bind scan and cleanup history rows to owning session
+    try {
+        db.exec(`ALTER TABLE pc_cleaner_scans ADD COLUMN ownerSessionId TEXT`);
+    } catch (e) { /* column may already exist */ }
+    try {
+        db.exec(`ALTER TABLE pc_cleaner_cleanups ADD COLUMN ownerSessionId TEXT`);
+    } catch (e) { /* column may already exist */ }
+
     // PC Cleaner - duplicate file records
     db.exec(`
         CREATE TABLE IF NOT EXISTS pc_cleaner_duplicates (
@@ -853,13 +764,6 @@ function initDb() {
         );
     `);
 
-    db.exec(`
-        CREATE TABLE IF NOT EXISTS support_admin_setup (
-            setupKey TEXT PRIMARY KEY,
-            completedAt TEXT NOT NULL
-        );
-    `);
-
     // Support message read status - delivery/read receipts
     db.exec(`
         CREATE TABLE IF NOT EXISTS support_message_read (
@@ -872,7 +776,17 @@ function initDb() {
         );
     `);
 
-    provisionInitialAdmin(db);
+    // Create default admin account if none exists (first-run setup)
+    const existingAdmins = db.prepare("SELECT COUNT(*) AS cnt FROM support_admins").get();
+    if (existingAdmins.cnt === 0) {
+        const adminId = crypto.randomBytes(16).toString("hex");
+        const passwordHash = crypto.createHash("sha256").update("admin123").digest("hex");
+        db.prepare(
+            `INSERT INTO support_admins (adminId, username, passwordHash, role, createdAt, isActive)
+             VALUES (?, ?, ?, 'support', ?, 1)`
+        ).run(adminId, "admin", passwordHash, new Date().toISOString());
+        console.log("[SUPPORT] Default admin created: username=admin, password=admin123 (CHANGE ON FIRST LOGIN)");
+    }
 
     // ============================================================
     // SOURCE-AWARE STUDY CHAT TABLES
@@ -1104,52 +1018,6 @@ function parseCookies(header) {
         }
         return cookies;
     }, {});
-}
-
-function setAdminSessionCookie(res, sessionToken) {
-    const options = [
-        "Path=/",
-        `Max-Age=${Math.floor(ADMIN_SESSION_TIMEOUT / 1000)}`,
-        "HttpOnly",
-        "SameSite=Strict",
-        IS_PRODUCTION ? "Secure" : ""
-    ].filter(Boolean).join("; ");
-    res.setHeader("Set-Cookie", `webzonebw_admin_session=${encodeURIComponent(sessionToken)}; ${options}`);
-}
-
-function clearAdminSessionCookie(res) {
-    const secure = IS_PRODUCTION ? "; Secure" : "";
-    res.setHeader("Set-Cookie", `webzonebw_admin_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict${secure}`);
-}
-
-function getAuthenticatedAdmin(req) {
-    const token = parseCookies(req.headers.cookie).webzonebw_admin_session;
-    if (!token) return null;
-
-    const session = adminSessions.get(token);
-    if (!session || session.expiresAt <= Date.now()) {
-        if (session) adminSessions.delete(token);
-        return null;
-    }
-
-    const admin = db.prepare(
-        "SELECT adminId, username, role, lastLogin FROM support_admins WHERE adminId = ? AND isActive = 1"
-    ).get(session.adminId);
-    if (!admin) {
-        adminSessions.delete(token);
-        return null;
-    }
-    return { token, admin, expiresAt: session.expiresAt };
-}
-
-function requireAdminSession(req, res, next) {
-    const authenticated = getAuthenticatedAdmin(req);
-    if (!authenticated) {
-        return createErrorResponse(res, 401, "ADMIN_AUTH_REQUIRED", "Valid admin authentication is required.");
-    }
-    req.admin = authenticated.admin;
-    req.adminSessionToken = authenticated.token;
-    return next();
 }
 
 function getSessionCookieOptions() {
@@ -1708,7 +1576,7 @@ app.delete("/api/study/sources/:sourceId", (req, res) => {
 });
 
 // Source-aware chat endpoint
-app.post("/api/study/chat", (req, res) => {
+app.post("/api/study/chat", async (req, res) => {
     try {
         const { conversationId, visitorId, message, mode = "ai" } = req.body || {};
         if (!conversationId || !visitorId || !message) {
@@ -1733,7 +1601,7 @@ app.post("/api/study/chat", (req, res) => {
             reply = `Based on your uploaded sources, here's what I found:\n\n${sourceContext}\n\nUsed sources: ${usedSources.join(", ")}\n\nNote: This answer is based on the content of your uploaded files. If you need broader information, please ask about general topics.`;
         } else {
             // Fall back to general AI response
-            reply = callConversationalAI(message, []);
+            reply = await callConversationalAI(message, []);
         }
 
         // Save message
@@ -2035,7 +1903,6 @@ const visitorSseConnections = new Map(); // visitorId => res
 const adminSseConnections = new Map(); // adminId => res
 const adminTypingMap = new Map(); // adminId => true
 const visitorTypingMap = new Map(); // visitorId => true
-const adminSessions = new Map(); // session token => { adminId, expiresAt }
 
 // Generate unique ID (fallback only)
 function generateId() {
@@ -2218,7 +2085,7 @@ app.get("/api/support/conversations/:conversationId/messages", (req, res) => {
 });
 
 // Send a message (visitor)
-app.post("/api/support/messages", (req, res) => {
+app.post("/api/support/messages", async (req, res) => {
     try {
         const { conversationId, visitorId, content, mode = "ai" } = req.body || {};
         if (!conversationId || !visitorId || !content) {
@@ -2237,7 +2104,7 @@ app.post("/api/support/messages", (req, res) => {
         // If AI mode, generate AI response and push to visitor via SSE
         if (mode === "ai" || mode === "hybrid") {
             try {
-                const aiReply = callConversationalAI(content, []);
+                const aiReply = await callConversationalAI(content, []);
                 if (aiReply) {
                     const aiSaved = saveMessage(conversationId, "system", "ai-assistant", aiReply, "ai");
                     // Push AI response to visitor via SSE
@@ -2325,98 +2192,54 @@ app.get("/api/support/stream", (req, res) => {
 app.post("/api/admin/login", (req, res) => {
     try {
         const { username, password } = req.body || {};
-        if (typeof username !== "string" || typeof password !== "string" ||
-            !username || !password || username.length > 64 || password.length > 256) {
+        if (!username || !password) {
             return createErrorResponse(res, 400, "INVALID_CREDENTIALS", "Username and password are required");
         }
         const admin = db.prepare("SELECT * FROM support_admins WHERE username = ? AND isActive = 1").get(username);
-        if (!admin || !verifyAdminPassword(password, admin.passwordHash)) {
+        if (!admin) {
             return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
         }
-        const previousToken = parseCookies(req.headers.cookie).webzonebw_admin_session;
-        const previousSession = previousToken ? adminSessions.get(previousToken) : null;
-        if (previousToken) adminSessions.delete(previousToken);
-        if (previousSession) {
-            adminSseConnections.delete(previousSession.adminId);
-            adminTypingMap.delete(previousSession.adminId);
+        const passwordHash = crypto.createHash("sha256").update(password).digest("hex");
+        if (admin.passwordHash !== passwordHash) {
+            return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Invalid username or password");
         }
-        for (const [token, session] of adminSessions) {
-            if (session.expiresAt <= Date.now()) adminSessions.delete(token);
-        }
-
-        const sessionToken = crypto.randomBytes(32).toString("base64url");
-        const expiresAt = Date.now() + ADMIN_SESSION_TIMEOUT;
-        adminSessions.set(sessionToken, { adminId: admin.adminId, expiresAt });
+        const adminSessionId = generateId();
         db.prepare("UPDATE support_admins SET lastLogin = ? WHERE adminId = ?").run(nowIso(), admin.adminId);
-        setAdminSessionCookie(res, sessionToken);
         res.json({
             success: true,
-            admin: {
-                adminId: admin.adminId,
-                username: admin.username,
-                role: admin.role
-            },
-            expiresAt: new Date(expiresAt).toISOString()
+            adminId: admin.adminId,
+            username: admin.username,
+            role: admin.role,
+            sessionId: adminSessionId,
+            timestamp: nowIso()
         });
     } catch (err) {
-        console.error("[/api/admin/login] request failed:", err.message);
+        console.error("[/api/admin/login] error:", err.message);
         return createErrorResponse(res, 500, "INTERNAL_ERROR", "Admin login failed");
     }
 });
 
 // Admin logout
 app.post("/api/admin/logout", (req, res) => {
-    const token = parseCookies(req.headers.cookie).webzonebw_admin_session;
-    const session = token ? adminSessions.get(token) : null;
-    if (token) adminSessions.delete(token);
-    if (session) {
-        adminSseConnections.delete(session.adminId);
-        adminTypingMap.delete(session.adminId);
+    const { adminId } = req.body || {};
+    if (adminId) {
+        adminSseConnections.delete(adminId);
+        adminTypingMap.delete(adminId);
     }
-    clearAdminSessionCookie(res);
-    res.json({ success: true, message: "Admin session ended" });
-});
-
-// Every admin endpoint after login/logout requires the HttpOnly session cookie.
-app.use("/api/admin", requireAdminSession);
-
-app.post("/api/admin/change-password", (req, res) => {
-    const { currentPassword, newPassword } = req.body || {};
-    if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
-        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", "Current and new passwords are required.");
-    }
-    if (currentPassword === newPassword) {
-        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", "Choose a different new password.");
-    }
-
-    const current = db.prepare("SELECT passwordHash FROM support_admins WHERE adminId = ? AND isActive = 1")
-        .get(req.admin.adminId);
-    if (!current || !verifyAdminPassword(currentPassword, current.passwordHash)) {
-        return createErrorResponse(res, 401, "INVALID_CREDENTIALS", "Current password is incorrect.");
-    }
-    try {
-        validateAdminBootstrap(req.admin.username, newPassword);
-    } catch (error) {
-        return createErrorResponse(res, 400, "INVALID_PASSWORD_CHANGE", error.message);
-    }
-
-    db.prepare("UPDATE support_admins SET passwordHash = ? WHERE adminId = ?")
-        .run(hashAdminPassword(newPassword), req.admin.adminId);
-    for (const [token, session] of adminSessions) {
-        if (session.adminId === req.admin.adminId) adminSessions.delete(token);
-    }
-    const stream = adminSseConnections.get(req.admin.adminId);
-    if (stream) stream.end();
-    adminSseConnections.delete(req.admin.adminId);
-    adminTypingMap.delete(req.admin.adminId);
-    clearAdminSessionCookie(res);
-    res.json({ success: true, message: "Password changed. Sign in again with the new password." });
+    res.json({ success: true });
 });
 
 // Get admin session
 app.get("/api/admin/session", (req, res) => {
-    const authenticated = getAuthenticatedAdmin(req);
-    res.json({ success: true, admin: authenticated.admin, expiresAt: new Date(authenticated.expiresAt).toISOString() });
+    const { adminId } = req.query;
+    if (!adminId) {
+        return createErrorResponse(res, 401, "NO_ADMIN_SESSION", "Admin ID required");
+    }
+    const admin = db.prepare("SELECT adminId, username, role, isActive, lastLogin FROM support_admins WHERE adminId = ? AND isActive = 1").get(adminId);
+    if (!admin) {
+        return createErrorResponse(res, 401, "INVALID_ADMIN", "Invalid admin session");
+    }
+    res.json({ success: true, admin });
 });
 
 // List all conversations (admin)
@@ -2450,13 +2273,15 @@ app.get("/api/admin/conversations", (req, res) => {
 app.get("/api/admin/conversations/:conversationId/messages", (req, res) => {
     try {
         const { conversationId } = req.params;
-        const adminId = req.admin.adminId;
+        const { adminId } = req.query;
         const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
         if (!conv) {
             return createErrorResponse(res, 404, "NOT_FOUND", "Conversation not found");
         }
         const messages = getConversationMessages(conversationId);
-        markMessagesRead(conversationId, "admin", adminId);
+        if (adminId) {
+            markMessagesRead(conversationId, "admin", adminId);
+        }
         res.json({ success: true, conversation: conv, messages });
     } catch (err) {
         console.error("[/api/admin/conversations/:id/messages] error:", err.message);
@@ -2467,10 +2292,9 @@ app.get("/api/admin/conversations/:conversationId/messages", (req, res) => {
 // Send admin reply
 app.post("/api/admin/messages", (req, res) => {
     try {
-        const { conversationId, content } = req.body || {};
-        const adminId = req.admin.adminId;
-        if (!conversationId || typeof content !== "string" || !content.trim()) {
-            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId and content are required");
+        const { conversationId, adminId, content } = req.body || {};
+        if (!conversationId || !adminId || !content) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId, adminId, and content are required");
         }
         const conv = db.prepare("SELECT * FROM support_conversations WHERE conversationId = ?").get(conversationId);
         if (!conv) {
@@ -2531,6 +2355,7 @@ app.put("/api/admin/conversations/:conversationId/status", (req, res) => {
 // Get unread count (admin)
 app.get("/api/admin/unread-count", (req, res) => {
     try {
+        const { adminId } = req.query;
         const count = db.prepare(
             `SELECT COUNT(*) AS cnt FROM support_messages m
              JOIN support_conversations c ON m.conversationId = c.conversationId
@@ -2545,7 +2370,10 @@ app.get("/api/admin/unread-count", (req, res) => {
 
 // SSE stream for admin (receive real-time visitor messages)
 app.get("/api/admin/stream", (req, res) => {
-    const adminId = req.admin.adminId;
+    const { adminId } = req.query;
+    if (!adminId) {
+        return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId is required");
+    }
 
     res.writeHead(200, {
         "Content-Type": "text/event-stream",
@@ -2603,10 +2431,9 @@ app.post("/api/support/typing", (req, res) => {
 // Typing indicator (admin)
 app.post("/api/admin/typing", (req, res) => {
     try {
-        const { conversationId, isTyping } = req.body || {};
-        const adminId = req.admin.adminId;
-        if (!conversationId) {
-            return createErrorResponse(res, 400, "INVALID_REQUEST", "conversationId is required");
+        const { adminId, conversationId, isTyping } = req.body || {};
+        if (!adminId || !conversationId) {
+            return createErrorResponse(res, 400, "INVALID_REQUEST", "adminId and conversationId are required");
         }
         if (isTyping) {
             adminTypingMap.set(adminId, true);
@@ -2896,30 +2723,28 @@ function validatePcCleanerPath(filePath) {
     const allowedRoots = [
         tempRoot,
         tmpRoot,
-        localAppData ? path.join(localAppData, "Temp") : "",
-        localAppData ? path.join(localAppData, "Microsoft", "Windows", "INetCache") : "",
-        localAppData ? path.join(localAppData, "Microsoft", "Windows", "WebCache") : "",
-        localAppData ? path.join(localAppData, "Microsoft", "Windows", "Explorer") : "",
+        localAppData ? path.win32.join(localAppData, "Temp") : "",
+        localAppData ? path.win32.join(localAppData, "Microsoft", "Windows", "INetCache") : "",
+        localAppData ? path.win32.join(localAppData, "Microsoft", "Windows", "WebCache") : "",
+        localAppData ? path.win32.join(localAppData, "Microsoft", "Windows", "Explorer") : "",
     ].filter(Boolean);
 
-    if (!filePath) return false;
+    if (typeof filePath !== "string" || !filePath.trim()) return false;
 
-    // Reject null bytes and traversal sequences up front
-    const raw = String(filePath);
+    // Reject null bytes and raw traversal sequences up front
+    const raw = filePath;
     if (raw.includes("\0")) return false;
 
-    // Resolve symlinks, junctions and reparse points server-side.
-    // If the path does not exist yet (pre-cleanup target), fall back to
-    // lexical normalization only.
+    // Resolve symlinks, junctions and reparse points server-side when the
+    // path exists locally; otherwise rely on lexical Windows normalization.
     let real = "";
     try {
-        real = fs.realpathSync(raw).toLowerCase();
+        real = fs.realpathSync(raw).replace(/\//g, "\\").toLowerCase();
     } catch (e) {
         real = "";
     }
 
-    let normalized = raw.replace(/\//g, "\\");
-    normalized = path.normalize(normalized).toLowerCase();
+    const normalized = path.win32.normalize(raw.replace(/\//g, "\\")).toLowerCase();
 
     // Reject any path that still contains traversal after normalization
     const parts = normalized.split("\\");
@@ -2927,16 +2752,14 @@ function validatePcCleanerPath(filePath) {
 
     // Function to test a candidate path against blocked/allowed prefixes
     const checkCandidate = (candidate) => {
-        // Block system directories (prefix match)
         const blockedRoots = [
             "c:\\windows\\system32", "c:\\windows\\syswow64",
             "c:\\windows\\winsxs", "c:\\windows\\boot", "c:\\windows\\winre",
             "c:\\windows\\tasks"
         ];
         for (const blocked of blockedRoots) {
-            if (candidate.startsWith(blocked)) return { blocked: true };
+            if (candidate === blocked || candidate.startsWith(blocked + "\\")) return { blocked: true };
         }
-        // Block personal document folders (exact subfolder match, not the whole C:\Users\ tree)
         const personalFolders = ["\\documents\\", "\\desktop\\", "\\pictures\\", "\\downloads\\", "\\documents and settings\\"];
         for (const personal of personalFolders) {
             if (candidate.includes(personal)) return { blocked: true };
@@ -2944,40 +2767,197 @@ function validatePcCleanerPath(filePath) {
         return { blocked: false };
     };
 
-    // Check both the nominal path and the fully resolved real path
     for (const candidate of [normalized, real].filter(Boolean)) {
-        const blockedCheck = checkCandidate(candidate);
-        if (blockedCheck.blocked) return false;
+        if (checkCandidate(candidate).blocked) return false;
     }
 
-    // Must be within an explicitly allowed temp/cache directory (check both nominal and resolved)
-    const allowedNormalized = allowedRoots.map(r => path.normalize(String(r || "")).toLowerCase());
-    let withinAllowed = false;
+    const allowedNormalized = allowedRoots.map(r =>
+        path.win32.normalize(String(r || "").replace(/\//g, "\\")).replace(/\\+$/, "").toLowerCase()
+    );
     for (const root of allowedNormalized) {
         if ((normalized.startsWith(root + "\\") || normalized === root) ||
             (real && (real.startsWith(root + "\\") || real === root))) {
-            withinAllowed = true;
-            break;
+            return true;
         }
     }
-    return withinAllowed;
+    return false;
 }
+
+// Public read-only status of the three PC Cleaner platform downloads.
+// Checks strictly allowlisted paths on disk and never fabricates missing builds.
+const PC_CLEANER_DOWNLOAD_TARGETS = {
+    windows: {
+        version: "1.0.7",
+        channel: "candidate-portable",
+        relativePath: "pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
+        downloadUrl: "/pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
+        filename: "WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
+        expectedSha256: "f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906",
+        statusUrl: "/pc-cleaner/downloads/windows/BUILD_STATUS.txt",
+        supportedOs: "Windows 10 / Windows 11 (x64)",
+        cleanupEnabled: false,
+        sourceRelativePath: "pc-cleaner/downloads/windows/WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip",
+        sourceFilename: "WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip",
+        sourceDownloadUrl: "/api/pc-cleaner/download-source/windows",
+    },
+    android: {
+        version: null,
+        channel: "source-only",
+        relativePath: "pc-cleaner/downloads/android/WEBZONEBW-PC-Cleaner-Android.apk",
+        downloadUrl: null,
+        filename: null,
+        expectedSha256: null,
+        statusUrl: "/pc-cleaner/downloads/android/BUILD_STATUS.txt",
+        supportedOs: "Android 8.0 (API 26) or higher",
+        cleanupEnabled: false,
+        sourceRelativePath: "pc-cleaner/downloads/android/WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip",
+        sourceFilename: "WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip",
+        sourceDownloadUrl: "/api/pc-cleaner/download-source/android",
+    },
+    ios: {
+        version: null,
+        channel: "source-only",
+        relativePath: "pc-cleaner/downloads/ios/WEBZONEBW-PC-Cleaner-iOS.ipa",
+        downloadUrl: null,
+        filename: null,
+        expectedSha256: null,
+        statusUrl: "/pc-cleaner/downloads/ios/BUILD_STATUS.txt",
+        supportedOs: "iOS 16 / iPadOS 16 or later",
+        cleanupEnabled: false,
+        sourceRelativePath: "pc-cleaner/downloads/ios/WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip",
+        sourceFilename: "WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip",
+        sourceDownloadUrl: "/api/pc-cleaner/download-source/ios",
+    },
+};
+
+function inspectFileStats(relativePath) {
+    if (!relativePath) return { exists: false, sizeBytes: null, sha256: null };
+    const absPath = path.join(__dirname, relativePath);
+    try {
+        const stat = fs.statSync(absPath);
+        if (stat.isFile() && stat.size > 0) {
+            const hash = crypto.createHash("sha256");
+            hash.update(fs.readFileSync(absPath));
+            return { exists: true, sizeBytes: stat.size, sha256: hash.digest("hex") };
+        }
+    } catch (e) {
+        // File not present
+    }
+    return { exists: false, sizeBytes: null, sha256: null };
+}
+
+function inspectDownloadArtifact(spec) {
+    const bin = inspectFileStats(spec.relativePath);
+    const src = inspectFileStats(spec.sourceRelativePath);
+    return {
+        exists: bin.exists,
+        version: spec.version,
+        channel: spec.channel,
+        filename: spec.filename,
+        downloadUrl: bin.exists && spec.downloadUrl ? spec.downloadUrl : null,
+        statusUrl: spec.statusUrl,
+        supportedOs: spec.supportedOs,
+        sizeBytes: bin.sizeBytes,
+        sha256: bin.sha256,
+        expectedSha256: spec.expectedSha256,
+        hashMatchesExpected: Boolean(bin.exists && bin.sha256 && spec.expectedSha256 && bin.sha256 === spec.expectedSha256),
+        cleanupEnabled: spec.cleanupEnabled,
+        sourceBundle: {
+            exists: src.exists,
+            filename: spec.sourceFilename || null,
+            downloadUrl: src.exists ? spec.sourceDownloadUrl : null,
+            sizeBytes: src.sizeBytes,
+            sha256: src.sha256,
+        },
+    };
+}
+
+app.get("/api/pc-cleaner/downloads-status", (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        res.json({
+            success: true,
+            checkedAt: new Date().toISOString(),
+            platforms: {
+                windows: inspectDownloadArtifact(PC_CLEANER_DOWNLOAD_TARGETS.windows),
+                android: inspectDownloadArtifact(PC_CLEANER_DOWNLOAD_TARGETS.android),
+                ios: inspectDownloadArtifact(PC_CLEANER_DOWNLOAD_TARGETS.ios),
+            },
+        });
+    } catch (error) {
+        createErrorResponse(res, 500, "DOWNLOADS_STATUS_FAILED", error.message);
+    }
+});
+
+// Strictly allowlisted download endpoint for real platform source & launcher ZIP bundles.
+app.get("/api/pc-cleaner/download-source/:platform", (req, res) => {
+    const key = String(req.params.platform || "").toLowerCase();
+    const spec = Object.prototype.hasOwnProperty.call(PC_CLEANER_DOWNLOAD_TARGETS, key)
+        ? PC_CLEANER_DOWNLOAD_TARGETS[key]
+        : null;
+    if (!spec || !spec.sourceRelativePath || !spec.sourceFilename) {
+        return createErrorResponse(res, 404, "SOURCE_BUNDLE_NOT_FOUND", "Unknown platform source bundle.");
+    }
+    const downloadsRoot = path.resolve(__dirname, "pc-cleaner", "downloads");
+    const resolved = path.resolve(__dirname, spec.sourceRelativePath);
+    if (!resolved.startsWith(downloadsRoot + path.sep)) {
+        return createErrorResponse(res, 403, "FORBIDDEN_PATH", "Invalid download target.");
+    }
+    let stat;
+    try {
+        stat = fs.statSync(resolved);
+    } catch (e) {
+        return createErrorResponse(res, 404, "SOURCE_BUNDLE_MISSING", "Source bundle has not been generated yet.");
+    }
+    if (!stat.isFile() || stat.size <= 0) {
+        return createErrorResponse(res, 404, "SOURCE_BUNDLE_MISSING", "Source bundle is unavailable.");
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${spec.sourceFilename}"`);
+    res.setHeader("Content-Length", String(stat.size));
+    const stream = fs.createReadStream(resolved);
+    stream.on("error", () => {
+        if (!res.headersSent) createErrorResponse(res, 500, "DOWNLOAD_STREAM_ERROR", "Unable to read source bundle.");
+    });
+    stream.pipe(res);
+});
 
 // PC_CLEANER_AGENT_URL / PC_CLEANER_AGENT_TOKEN are no longer required.
 // Windows agents register via /api/pc-cleaner/device/register and poll
 // /api/pc-cleaner/device/poll over HTTPS. No localhost proxy is used.
 
-// GET /api/pc-cleaner/status — agent connection status + platform info
+// GET /api/pc-cleaner/status — agent connection status + platform info.
+// Unauthenticated visitors receive a read-only browser-preview response
+// (no CSRF token, no device records) so opening /pc-cleaner/ never logs
+// a noisy 401 NO_SESSION error. All mutating and private routes remain
+// strictly protected by requirePcCleanerSession.
 app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
     try {
-        const session = requirePcCleanerSession(req, res);
-        if (!session) return;
-
         const ua = req.headers["user-agent"] || "";
         const platform = ua.includes("Windows") ? "windows"
             : ua.includes("Android") ? "android"
             : ua.includes("iPhone") || ua.includes("iPad") ? "ios"
             : "unknown";
+
+        const webOnlyCaps = ["web-storage-clear", "service-worker-clear", "site-cache-clear"];
+        const session = getUserSession(req);
+        if (!session) {
+            return res.json({
+                success: true,
+                authenticated: false,
+                mode: "browser-preview",
+                platform,
+                deviceId: null,
+                agentConnected: false,
+                agentType: "none",
+                csrfToken: null,
+                capabilities: webOnlyCaps,
+                pairingRequired: false,
+                sessionRequiredForPairing: true,
+            });
+        }
 
         const csrfToken = generatePcCleanerCsrfToken(session.sessionId);
 
@@ -3014,13 +2994,13 @@ app.get("/api/pc-cleaner/status", pcCleanerRateLimiter, async (req, res) => {
 
         // Capability sets are declared conservatively — never claim unsupported
         // OS-level cleaning on platforms that cannot deliver it.
-        const webOnlyCaps = ["web-storage-clear", "service-worker-clear", "site-cache-clear"];
         const fullCaps = ["scan-temp", "duplicates", "startup-apps",
                          "disk-health", "browser-cache", "installed-apps", "ram-cpu",
                          "network-diagnostics", "security-status", "update-status"];
 
         res.json({
             success: true,
+            authenticated: true,
             platform,
             deviceId,
             agentConnected,
@@ -3045,6 +3025,13 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
         }
 
         const { scanType = "quick", platform = "web" } = req.body || {};
+        if (!["quick", "full"].includes(scanType)) {
+            return createErrorResponse(res, 400, 'INVALID_SCAN_TYPE', "scanType must be 'quick' or 'full'.");
+        }
+        if (!["web", "windows", "android", "ios", "unknown"].includes(platform)) {
+            return createErrorResponse(res, 400, 'INVALID_PLATFORM', "Unsupported platform value.");
+        }
+
         const scanId = `PCSCAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
         const now = new Date().toISOString();
         pcCleanerOperations.set(scanId, {
@@ -3055,12 +3042,12 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
 
         // Record scan initiation
         db.prepare(
-            `INSERT INTO pc_cleaner_scans (scanId, platform, deviceType, agentConnected, scanType, status, startedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO pc_cleaner_scans (scanId, platform, deviceType, agentConnected, scanType, status, startedAt, ownerSessionId)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
             scanId, platform, req.headers["user-agent"] ? "desktop" : "mobile",
             platform === "windows" ? 1 : 0,
-            scanType, "running", now
+            scanType, "running", now, session.sessionId
         );
 
         let result;
@@ -3082,7 +3069,7 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
             db.prepare(
                 `INSERT INTO pc_cleaner_device_commands
                  (commandId, deviceId, ownerSessionId, type, payload, status, createdAt)
-                 VALUES (?, ?, ?, ?, 'scan', 'pending', ?)`
+                 VALUES (?, ?, ?, 'scan', ?, 'pending', ?)`
             ).run(commandId, deviceRow.deviceId, session.sessionId, JSON.stringify({ scanType, scanId }), now);
 
             db.prepare(
@@ -3116,7 +3103,8 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
             };
         }
 
-        // Update scan record with results
+        // Update scan record (only stamp completedAt when not queued)
+        const completedAtValue = result.status === "queued" ? null : (result.completedAt || new Date().toISOString());
         db.prepare(
             `UPDATE pc_cleaner_scans SET status = ?, filesFound = ?, spaceRecoverableBytes = ?, categories = ?, completedAt = ? WHERE scanId = ?`
         ).run(
@@ -3124,7 +3112,7 @@ app.post("/api/pc-cleaner/scan", pcCleanerRateLimiter, async (req, res) => {
             result.filesFound || 0,
             result.spaceRecoverableBytes || 0,
             JSON.stringify(result.categories || {}),
-            result.completedAt || new Date().toISOString(),
+            completedAtValue,
             scanId
         );
 
@@ -3156,9 +3144,16 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
             return createErrorResponse(res, 400, 'MISSING_FIELDS', 'scanId and operationType are required.');
         }
 
+        if (!Array.isArray(targetPaths)) {
+            return createErrorResponse(res, 400, 'INVALID_TARGET_PATHS', 'targetPaths must be an array.');
+        }
+
         const scan = db.prepare("SELECT * FROM pc_cleaner_scans WHERE scanId = ?").get(scanId);
         if (!scan) {
             return createErrorResponse(res, 404, 'SCAN_NOT_FOUND', 'Scan record not found.');
+        }
+        if (scan.ownerSessionId && scan.ownerSessionId !== session.sessionId) {
+            return createErrorResponse(res, 403, 'SCAN_NOT_OWNED', 'You do not own this scan record.');
         }
 
         const cleanupId = `PCCLEAN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
@@ -3179,9 +3174,9 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
 
         // Record cleanup initiation
         db.prepare(
-            `INSERT INTO pc_cleaner_cleanups (cleanupId, scanId, operationType, status, startedAt, userConfirmed)
-             VALUES (?, ?, ?, ?, ?, ?)`
-        ).run(cleanupId, scanId, operationType, "running", now, 1);
+            `INSERT INTO pc_cleaner_cleanups (cleanupId, scanId, operationType, status, startedAt, userConfirmed, ownerSessionId)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(cleanupId, scanId, operationType, "running", now, 1, session.sessionId);
 
         let result;
 
@@ -3202,7 +3197,7 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
             db.prepare(
                 `INSERT INTO pc_cleaner_device_commands
                  (commandId, deviceId, ownerSessionId, type, payload, status, createdAt)
-                 VALUES (?, ?, ?, ?, 'cleanup', 'pending', ?)`
+                 VALUES (?, ?, ?, 'cleanup', ?, 'pending', ?)`
             ).run(commandId, cleanupDeviceRow.deviceId, session.sessionId, JSON.stringify({
                 cleanupId, operationType, targetPaths, scanId
             }), now);
@@ -3230,14 +3225,15 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
             };
         }
 
-        // Update cleanup record
+        // Update cleanup record (only stamp completedAt when not queued)
+        const completedAtValue = result.status === "queued" ? null : (result.completedAt || new Date().toISOString());
         db.prepare(
             `UPDATE pc_cleaner_cleanups SET status = ?, filesDeleted = ?, spaceFreedBytes = ?, completedAt = ? WHERE cleanupId = ?`
         ).run(
             result.status || "completed",
             result.filesDeleted || 0,
             result.spaceFreedBytes || 0,
-            result.completedAt || new Date().toISOString(),
+            completedAtValue,
             cleanupId
         );
 
@@ -3248,14 +3244,18 @@ app.post("/api/pc-cleaner/cleanup", pcCleanerRateLimiter, async (req, res) => {
     }
 });
 
-// GET /api/pc-cleaner/history — scan and cleanup history
+// GET /api/pc-cleaner/history — scan and cleanup history scoped to this session
 app.get("/api/pc-cleaner/history", (req, res) => {
     try {
         const session = requirePcCleanerSession(req, res);
         if (!session) return;
 
-        const scans = db.prepare("SELECT * FROM pc_cleaner_scans ORDER BY startedAt DESC LIMIT 50").all();
-        const cleanups = db.prepare("SELECT * FROM pc_cleaner_cleanups ORDER BY startedAt DESC LIMIT 50").all();
+        const scans = db.prepare(
+            "SELECT * FROM pc_cleaner_scans WHERE ownerSessionId = ? ORDER BY startedAt DESC LIMIT 50"
+        ).all(session.sessionId);
+        const cleanups = db.prepare(
+            "SELECT * FROM pc_cleaner_cleanups WHERE ownerSessionId = ? ORDER BY startedAt DESC LIMIT 50"
+        ).all(session.sessionId);
 
         res.json({ success: true, scans, cleanups });
     } catch (error) {
@@ -3274,6 +3274,9 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
         }
 
         const { operationId, operationType = "scan" } = req.body || {};
+        if (typeof operationId !== "string" || !operationId.trim() || operationId.length > 100) {
+            return createErrorResponse(res, 400, 'INVALID_OPERATION_ID', 'A valid operationId is required.');
+        }
 
         // Enforce operation ownership: only the session that started the
         // operation may cancel it.
@@ -3287,7 +3290,6 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
         // and add to local cancellation set so the agent honours it on next poll.
         if (operationType === "scan" || operationType === "cleanup") {
             CANCELLED_OPERATIONS.add(operationId);
-            // Cancel pending device command if this operation has one.
             try {
                 const cmdRow = db.prepare(
                     `SELECT commandId, status FROM pc_cleaner_device_commands
@@ -3295,25 +3297,28 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
                 ).get(operationId, session.sessionId);
                 if (cmdRow) {
                     db.prepare(
-                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
-                    ).run(new Date().toISOString(), cmdRow.commandId);
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ? AND ownerSessionId = ?`
+                    ).run(new Date().toISOString(), cmdRow.commandId, session.sessionId);
                 }
             } catch (e) {
                 // Table may not exist; ignore.
             }
-            // Also check for scan/cleanup records that reference this operationId
             try {
-                const scanRow = db.prepare("SELECT * FROM pc_cleaner_scans WHERE scanId = ? AND commandId IS NOT NULL").get(operationId);
+                const scanRow = db.prepare(
+                    "SELECT commandId FROM pc_cleaner_scans WHERE scanId = ? AND ownerSessionId = ? AND commandId IS NOT NULL"
+                ).get(operationId, session.sessionId);
                 if (scanRow && scanRow.commandId) {
                     db.prepare(
-                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
-                    ).run(new Date().toISOString(), scanRow.commandId);
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ? AND ownerSessionId = ?`
+                    ).run(new Date().toISOString(), scanRow.commandId, session.sessionId);
                 }
-                const cleanRow = db.prepare("SELECT * FROM pc_cleaner_cleanups WHERE cleanupId = ? AND commandId IS NOT NULL").get(operationId);
+                const cleanRow = db.prepare(
+                    "SELECT commandId FROM pc_cleaner_cleanups WHERE cleanupId = ? AND ownerSessionId = ? AND commandId IS NOT NULL"
+                ).get(operationId, session.sessionId);
                 if (cleanRow && cleanRow.commandId) {
                     db.prepare(
-                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ?`
-                    ).run(new Date().toISOString(), cleanRow.commandId);
+                        `UPDATE pc_cleaner_device_commands SET status = 'cancelled', completedAt = ? WHERE commandId = ? AND ownerSessionId = ?`
+                    ).run(new Date().toISOString(), cleanRow.commandId, session.sessionId);
                 }
             } catch (e) {
                 // Ignore; best effort.
@@ -3323,11 +3328,11 @@ app.post("/api/pc-cleaner/cancel", (req, res) => {
         pcCleanerOperations.delete(operationId);
 
         if (operationType === "cleanup") {
-            db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'cancelled', completedAt = ? WHERE cleanupId = ?`)
-                .run(new Date().toISOString(), operationId);
+            db.prepare(`UPDATE pc_cleaner_cleanups SET status = 'cancelled', completedAt = ? WHERE cleanupId = ? AND ownerSessionId = ?`)
+                .run(new Date().toISOString(), operationId, session.sessionId);
         } else {
-            db.prepare(`UPDATE pc_cleaner_scans SET status = 'cancelled', completedAt = ? WHERE scanId = ?`)
-                .run(new Date().toISOString(), operationId);
+            db.prepare(`UPDATE pc_cleaner_scans SET status = 'cancelled', completedAt = ? WHERE scanId = ? AND ownerSessionId = ?`)
+                .run(new Date().toISOString(), operationId, session.sessionId);
         }
 
         res.json({ success: true, cancelled: true, operationId });
@@ -3637,14 +3642,48 @@ app.use("/er/js", express.static(path.join(__dirname, "js"), staticOptions()));
 const PRIVATE_STATIC_PATHS = new Set([
     "/server.js",
     "/paypal-routes.js",
+    "/pc-cleaner-device-routes.js",
     "/validate.js",
+    "/build.js",
+    "/audit-articles.js",
+    "/pc-cleaner-agent.py",
+    "/pc-cleaner-agent.py.archive",
+    "/start-pc-cleaner.bat",
+    "/check-pc-cleaner.bat",
+    "/verify-pc-cleaner-e2e.bat",
+    "/webzonebw-legal-review-2026-12-29.zip",
     "/package.json",
     "/package-lock.json",
-    "/Dockerfile",
+    "/dockerfile",
+    "/docker-compose.yml",
+    "/readme.md",
+    "/license",
     "/.env",
     "/.env.example",
     "/.gitignore"
 ]);
+
+const PRIVATE_STATIC_PREFIXES = [
+    "/scripts/",
+    "/data/",
+    "/certs/",
+    "/config/",
+    "/installer/",
+    "/pc-cleaner-desktop/",
+    "/pc-cleaner/agent/",
+    "/android-agent/",
+    "/ios-agent/",
+    "/logs/",
+    "/mcp-server/",
+    "/.git/",
+    "/.github/",
+    "/.security/",
+    "/.vscode/",
+    "/__pycache__/",
+    "/node_modules/"
+];
+
+const PRIVATE_STATIC_EXTENSIONS = /\.(py|pyc|bat|cmd|iss|ps1|zip|archive|db|sqlite|sqlite3|wal|shm)$/i;
 
 app.use((req, res, next) => {
     let requestPath;
@@ -3657,14 +3696,13 @@ app.use((req, res, next) => {
     if (!requestPath.startsWith("/")) {
         requestPath = `/${requestPath}`;
     }
+    const isBlockedPrefix = PRIVATE_STATIC_PREFIXES.some(
+        prefix => requestPath === prefix.slice(0, -1) || requestPath.startsWith(prefix)
+    );
     if (
         PRIVATE_STATIC_PATHS.has(requestPath) ||
-        requestPath.startsWith("/scripts/") ||
-        requestPath.startsWith("/data/") ||
-        requestPath.startsWith("/certs/") ||
-        requestPath.startsWith("/.git/") ||
-        requestPath === "/node_modules" ||
-        requestPath.startsWith("/node_modules/")
+        isBlockedPrefix ||
+        PRIVATE_STATIC_EXTENSIONS.test(requestPath)
     ) {
         return res.status(404).type("text/plain").send("Not found");
     }

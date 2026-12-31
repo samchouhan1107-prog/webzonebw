@@ -1,12 +1,16 @@
 WEBZONEBW PC Cleaner for iOS / iPadOS
 
-Supported source target: iOS 16 and newer.
-Installable IPA: NOT BUILT.
+Supported source target: iOS 16 / iPadOS 16 and newer.
+SwiftUI Project Bundle: AVAILABLE NOW
+  File: WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip (13,307 bytes, 9 files)
+  Download: /api/pc-cleaner/download-source/ios
+  SHA-256: fd6829d17023b0afd93330c1ec21f11113cb929754f58318f35f5b0f67140916
+  Includes: Package.swift, Info.plist, SwiftUI CleanerCore source, CleanerCoreTests, build-ios-check.sh.
 
-SwiftUI source is in /ios-agent. It supports own-app cache cleanup after user
-confirmation and analysis of user-picked files. iOS does not allow this app to
-clear other apps' caches or manage their trash.
+Installable IPA: NOT BUILT (requires macOS, Xcode 15+, signing team, and device test).
 
-Build blocker: an Xcode app project, signing configuration, Xcode build and
-device test are still required on macOS. This workspace does not have Xcode or
-Swift. No IPA download is offered until those steps have completed.
+Quick Start (from the downloaded ZIP):
+1. Extract WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip on macOS
+2. Open or create an iOS 16+ App target in Xcode with Sources/CleanerCore/*.swift and Info.plist
+3. Run SafetyRulesTests (or ./build-ios-check.sh) and test on a physical iPhone or iPad.
+4. iOS sandboxing blocks clearing other apps' caches or managing their trash.

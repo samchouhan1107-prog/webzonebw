@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "build": "node build.js",
+    "lint": "node scripts/lint.js",
     "start:mcp": "node mcp-server/index.js",
     "start:enhanced": "node scripts/start-server.js",
     "test:working": "node scripts/test-connectivity.js",
@@ -30,7 +31,7 @@
   },
   "devDependencies": {},
   "engines": {
-    "node": "20.x"
+    "node": ">=20.0.0"
   },
   "keywords": [
     "webzonebw",

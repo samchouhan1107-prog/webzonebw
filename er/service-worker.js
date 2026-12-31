@@ -12,8 +12,8 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v17`;
-const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v17`;
+const CACHE_NAME = `${CACHE_PREFIX}v18`;
+const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
 const APP_SHELL = [
@@ -95,6 +95,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (isNeverCache(url.pathname)) return;
+  if (
+    request.headers.has("range") ||
+    url.pathname.startsWith("/assets/audio/") ||
+    /\.(mp3|m4a|aac|wav|ogg|flac|mp4|webm)$/i.test(url.pathname)
+  ) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -129,7 +134,7 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request, { ignoreSearch: true });
         try {
           const response = await fetch(request);
-          if (response.ok) await cache.put(request, response.clone());
+          if (response.status === 200) await cache.put(request, response.clone());
           return response;
         } catch {
           return cached || Response.error();

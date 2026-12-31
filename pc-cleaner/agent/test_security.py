@@ -66,6 +66,8 @@ for fname in ["local_server.py", "pc_cleaner_agent_core.py", "pc-cleaner-agent.p
 # 2. Agent-core import
 # ---------------------------------------------------------------------------
 print("\n=== 2. Agent-core import ===")
+core = None
+ls = None
 try:
     import pc_cleaner_agent_core as core
     check("Import pc_cleaner_agent_core", True)
@@ -75,7 +77,11 @@ try:
                "get_system_overview", "get_storage_analysis", "get_temp_files_report"]:
         check(f"Export {fn}", hasattr(core, fn))
 except Exception as e:
-    check("Import pc_cleaner_agent_core", False, str(e))
+    if os.name != "nt":
+        results["skipped"] += 1
+        print(f"  [SKIP] Import pc_cleaner_agent_core (Windows-only runtime: {e})")
+    else:
+        check("Import pc_cleaner_agent_core", False, str(e))
 
 # ---------------------------------------------------------------------------
 # 3. Localhost-only binding
@@ -90,7 +96,11 @@ try:
     check("Default bind host is 127.0.0.1", default_host == "127.0.0.1",
           f"got {default_host!r}")
 except Exception as e:
-    check("Check localhost binding", False, str(e))
+    if os.name != "nt":
+        results["skipped"] += 1
+        print(f"  [SKIP] Check localhost binding (Windows-only runtime: {e})")
+    else:
+        check("Check localhost binding", False, str(e))
 
 # ---------------------------------------------------------------------------
 # 4-6. Token auth gate (start real server, make requests)
@@ -118,168 +128,154 @@ def _start_test_server():
         except Exception:
             time.sleep(0.1)
 
-try:
-    _start_test_server()
-    base = f"http://127.0.0.1:{_test_port}"
-
-    # 4. Missing token -> 401
+if ls is None:
+    results["skipped"] += 1
+    print("  [SKIP] Token auth gate tests (local_server unavailable on this OS)")
+else:
     try:
-        c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
-        c.request("GET", "/api/pc-cleaner/status")
-        r = c.getresponse()
-        r.read()
-        check("4 Missing token -> HTTP 401", r.status == 401, f"got {r.status}")
-        c.close()
-    except Exception as e:
-        check("4 Missing token -> HTTP 401", False, str(e))
+        _start_test_server()
+        base = f"http://127.0.0.1:{_test_port}"
 
-    # 5. Invalid token -> 401
-    try:
-        c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
-        c.request("GET", "/api/pc-cleaner/status",
-                  headers={"X-PC-CLEANER-TOKEN": "invalid-token"})
-        r = c.getresponse()
-        r.read()
-        check("5 Invalid token -> HTTP 401", r.status == 401, f"got {r.status}")
-        c.close()
-    except Exception as e:
-        check("5 Invalid token -> HTTP 401", False, str(e))
+        # 4. Missing token -> 401
+        try:
+            c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
+            c.request("GET", "/api/pc-cleaner/status")
+            r = c.getresponse()
+            r.read()
+            check("4 Missing token -> HTTP 401", r.status == 401, f"got {r.status}")
+            c.close()
+        except Exception as e:
+            check("4 Missing token -> HTTP 401", False, str(e))
 
-    # 6. Valid token -> 200
-    try:
-        c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
-        c.request("GET", "/api/pc-cleaner/status",
-                  headers={"X-PC-CLEANER-TOKEN": _test_token})
-        r = c.getresponse()
-        body = r.read().decode()
-        c.close()
-        data = json.loads(body)
-        check("6 Valid token -> HTTP 200", r.status == 200 and data.get("success"),
-              f"got {r.status} {body[:120]}")
-    except Exception as e:
-        check("6 Valid token -> HTTP 200", False, str(e))
+        # 5. Invalid token -> 401
+        try:
+            c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
+            c.request("GET", "/api/pc-cleaner/status",
+                      headers={"X-PC-CLEANER-TOKEN": "invalid-token"})
+            r = c.getresponse()
+            r.read()
+            check("5 Invalid token -> HTTP 401", r.status == 401, f"got {r.status}")
+            c.close()
+        except Exception as e:
+            check("5 Invalid token -> HTTP 401", False, str(e))
 
-except Exception as e:
-    check("Token auth test setup", False, str(e))
+        # 6. Valid token -> 200
+        try:
+            c = HTTPConnection("127.0.0.1", _test_port, timeout=3)
+            c.request("GET", "/api/pc-cleaner/status",
+                      headers={"X-PC-CLEANER-TOKEN": _test_token})
+            r = c.getresponse()
+            body = r.read().decode()
+            c.close()
+            data = json.loads(body)
+            check("6 Valid token -> HTTP 200", r.status == 200 and data.get("success"),
+                  f"got {r.status} {body[:120]}")
+        except Exception as e:
+            check("6 Valid token -> HTTP 200", False, str(e))
+
+    except Exception as e:
+        check("Token auth test setup", False, str(e))
 
 # ---------------------------------------------------------------------------
 # 7-9. Path traversal / symlink / protected directory protection
 # ---------------------------------------------------------------------------
 print("\n=== 7-9. Path allowlist / traversal protection ===")
 
-# Build a temp dir structure for testing
-tmp_base = tempfile.mkdtemp(prefix="pccleaner_test_")
-try:
-    safe_dir = os.path.join(tmp_base, "safe_temp")
-    os.makedirs(safe_dir)
-    nested_safe = os.path.join(safe_dir, "subdir")
-    os.makedirs(nested_safe)
-    test_file = os.path.join(safe_dir, "test.txt")
-    with open(test_file, "w") as f:
-        f.write("test")
-
-    # 7. Path traversal blocked
-    traversal_path = os.path.join(tmp_base, "..", "windows")
-    check(
-        "7 Path traversal blocked (../)",
-        not core.is_path_allowed(traversal_path),
-        f"tested path={traversal_path}"
-    )
-
-    # Path within allowed dir
-    check("7 Safe path allowed", core.is_path_allowed(test_file))
-
-    # 8. Symlink escape blocked
-    link_target = os.path.join(tmp_base, "outside_target.txt")
-    with open(link_target, "w") as f:
-        f.write("outside")
-    symlink_path = os.path.join(safe_dir, "link_to_outside.txt")
+if core is None:
+    results["skipped"] += 1
+    print("  [SKIP] Path allowlist / cleanup / cancel / concurrency tests (core unavailable on this OS)")
+else:
+    tmp_base = tempfile.mkdtemp(prefix="pccleaner_test_")
     try:
-        os.symlink(link_target, symlink_path)
-        check("8 Symlink escape blocked",
-              not core.is_path_allowed(symlink_path),
-              f"symlink realpath={os.path.realpath(symlink_path)}")
-    except (OSError, NotImplementedError):
-        check("8 Symlink escape blocked", True, "symlinks not supported on this FS")
+        safe_dir = os.path.join(tmp_base, "safe_temp")
+        os.makedirs(safe_dir)
+        nested_safe = os.path.join(safe_dir, "subdir")
+        os.makedirs(nested_safe)
+        test_file = os.path.join(safe_dir, "test.txt")
+        with open(test_file, "w") as f:
+            f.write("test")
 
-    # Junction-like escape (directory symlink)
-    junction_target = os.path.join(tmp_base, "outside_dir")
-    os.makedirs(junction_target)
-    junction_path = os.path.join(safe_dir, "junction_out")
-    try:
-        os.symlink(junction_target, junction_path, target_is_directory=True)
-        check("8 Junction escape blocked",
-              not core.is_path_allowed(junction_path),
-              f"realpath={os.path.realpath(junction_path)}")
-    except (OSError, NotImplementedError):
-        check("8 Junction escape blocked", True, "symlinks not supported on this FS")
+        traversal_path = os.path.join(tmp_base, "..", "windows")
+        check(
+            "7 Path traversal blocked (../)",
+            not core.is_path_allowed(traversal_path),
+            f"tested path={traversal_path}"
+        )
 
-    # 9. Protected directories rejected
-    check("9 System32 rejected",
-          not core.is_path_allowed(r"C:\Windows\System32\drivers\etc\hosts"))
-    check("9 SysWOW64 rejected",
-          not core.is_path_allowed(r"C:\Windows\SysWOW64\kernel32.dll"))
-    check("9 Personal Documents rejected",
-          not core.is_path_allowed(r"C:\Users\Public\Documents\file.txt"))
-    check("9 Personal Desktop rejected",
-          not core.is_path_allowed(r"C:\Users\Public\Desktop\file.txt"))
+        check("7 Safe path allowed", core.is_path_allowed(test_file))
 
-finally:
-    shutil.rmtree(tmp_base, ignore_errors=True)
+        link_target = os.path.join(tmp_base, "outside_target.txt")
+        with open(link_target, "w") as f:
+            f.write("outside")
+        symlink_path = os.path.join(safe_dir, "link_to_outside.txt")
+        try:
+            os.symlink(link_target, symlink_path)
+            check("8 Symlink escape blocked",
+                  not core.is_path_allowed(symlink_path),
+                  f"symlink realpath={os.path.realpath(symlink_path)}")
+        except (OSError, NotImplementedError):
+            check("8 Symlink escape blocked", True, "symlinks not supported on this FS")
 
-# ---------------------------------------------------------------------------
-# 10-11. Cleanup safety (maintenance mode, confirmation)
-# ---------------------------------------------------------------------------
-print("\n=== 10-11. Cleanup safety ===")
+        junction_target = os.path.join(tmp_base, "outside_dir")
+        os.makedirs(junction_target)
+        junction_path = os.path.join(safe_dir, "junction_out")
+        try:
+            os.symlink(junction_target, junction_path, target_is_directory=True)
+            check("8 Junction escape blocked",
+                  not core.is_path_allowed(junction_path),
+                  f"realpath={os.path.realpath(junction_path)}")
+        except (OSError, NotImplementedError):
+            check("8 Junction escape blocked", True, "symlinks not supported on this FS")
 
-# 10. Cleanup without confirmation -> rejected
-r = core.run_cleanup("temp-files", confirm=False)
-check("10 Cleanup without confirm rejected",
-      r.get("status") == "error" and "confirmation" in r.get("error", "").lower())
+        check("9 System32 rejected",
+              not core.is_path_allowed(r"C:\Windows\System32\drivers\etc\hosts"))
+        check("9 SysWOW64 rejected",
+              not core.is_path_allowed(r"C:\Windows\SysWOW64\kernel32.dll"))
+        check("9 Personal Documents rejected",
+              not core.is_path_allowed(r"C:\Users\Public\Documents\file.txt"))
+        check("9 Personal Desktop rejected",
+              not core.is_path_allowed(r"C:\Users\Public\Desktop\file.txt"))
 
-# 11. Cleanup in maintenance mode (CLEANUP_ENABLED=False) -> no deletion
-r = core.run_cleanup("temp-files", confirm=True)
-check("11 Maintenance mode performs no deletion",
-      r.get("status") == "maintenance" and r.get("filesDeleted") == 0)
+    finally:
+        shutil.rmtree(tmp_base, ignore_errors=True)
 
-# ---------------------------------------------------------------------------
-# 12. Cancellation support
-# ---------------------------------------------------------------------------
-print("\n=== 12. Cancellation support ===")
-op_id = "test-cancel-123"
-core.CANCELLED_OPERATIONS.add(op_id)
-r = core.run_cleanup("temp-files", confirm=True, operation_id=op_id)
-# Since CLEANUP_ENABLED=False, it returns maintenance before checking cancel.
-# Test cancellation via the lock path instead:
-check("12 Cancellation set honoured", op_id in core.CANCELLED_OPERATIONS)
-core.CANCELLED_OPERATIONS.discard(op_id)
+    print("\n=== 10-11. Cleanup safety ===")
+    r = core.run_cleanup("temp-files", confirm=False)
+    check("10 Cleanup without confirm rejected",
+          r.get("status") == "error" and "confirmation" in r.get("error", "").lower())
 
-# ---------------------------------------------------------------------------
-# 13. Concurrent cleanup prevention
-# ---------------------------------------------------------------------------
-print("\n=== 13. Concurrent cleanup prevention ===")
-# Exercise the same atomic claim helper used by run_cleanup.
-# Cleanup remains disabled throughout this test.
-agent_module = core._core
+    r = core.run_cleanup("temp-files", confirm=True)
+    check("11 Maintenance mode performs no deletion",
+          r.get("status") == "maintenance" and r.get("filesDeleted") == 0)
 
-with agent_module._OPERATION_LOCK:
-    previous_active = agent_module._ACTIVE_OPERATION
-    agent_module._ACTIVE_OPERATION = "test-op-13"
+    print("\n=== 12. Cancellation support ===")
+    op_id = "test-cancel-123"
+    core.CANCELLED_OPERATIONS.add(op_id)
+    r = core.run_cleanup("temp-files", confirm=True, operation_id=op_id)
+    check("12 Cancellation set honoured", op_id in core.CANCELLED_OPERATIONS)
+    core.CANCELLED_OPERATIONS.discard(op_id)
 
-try:
-    claimed = agent_module._try_claim_operation(
-        "op-13-b",
-        "temp-files"
-    )
+    print("\n=== 13. Concurrent cleanup prevention ===")
+    agent_module = core._core
 
-    check(
-        "13 Concurrent cleanup prevented",
-        claimed is False
-        and agent_module._ACTIVE_OPERATION == "test-op-13"
-    )
-finally:
     with agent_module._OPERATION_LOCK:
-        agent_module._ACTIVE_OPERATION = previous_active
+        previous_active = agent_module._ACTIVE_OPERATION
+        agent_module._ACTIVE_OPERATION = "test-op-13"
+
+    try:
+        claimed = agent_module._try_claim_operation(
+            "op-13-b",
+            "temp-files"
+        )
+
+        check(
+            "13 Concurrent cleanup prevented",
+            claimed is False
+            and agent_module._ACTIVE_OPERATION == "test-op-13"
+        )
+    finally:
+        with agent_module._OPERATION_LOCK:
+            agent_module._ACTIVE_OPERATION = previous_active
 
 # ---------------------------------------------------------------------------
 # 14. Invalid JSON handling
@@ -300,7 +296,11 @@ except Exception as e:
 # 15. Oversized request body rejection
 # ---------------------------------------------------------------------------
 print("\n=== 15. Oversized request body rejection ===")
-check("15 MAX_BODY limit defined", hasattr(ls, "MAX_BODY") and ls.MAX_BODY == 1024 * 1024)
+if ls is None:
+    results["skipped"] += 1
+    print("  [SKIP] 15 MAX_BODY limit defined (local_server unavailable on this OS)")
+else:
+    check("15 MAX_BODY limit defined", hasattr(ls, "MAX_BODY") and ls.MAX_BODY == 1024 * 1024)
 
 # ---------------------------------------------------------------------------
 # 16-18. Cloud agent tests (device ownership, CSRF, rate limiting)

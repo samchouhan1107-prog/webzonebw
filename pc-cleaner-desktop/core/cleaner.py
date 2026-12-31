@@ -33,8 +33,8 @@ from .scanner import (
 )
 
 _CLEANUP_LOCK = threading.Lock()
-# User-approved desktop cleanup is enabled. Every operation still passes the
-# path allowlist, revalidation, review UI, and Recycle Bin API.
+# Desktop cleanup remains disabled pending native Windows verification of
+# Recycle Bin moves, lock detection, and path safety rules.
 CLEANUP_ENABLED = False
 
 
@@ -410,6 +410,22 @@ def empty_recycle_bin(progress_cb: Optional[Callable[[dict], None]] = None,
             "errors": ["Permanent deletion is disabled while native Windows safety verification is pending."],
             "completedAt": _now_iso(),
         }
+    if not _CLEANUP_LOCK.acquire(blocking=False):
+        return {
+            "status": "busy", "filesDeleted": 0,
+            "spaceMovedToRecycleBinBytes": 0, "diskSpaceReclaimedBytes": 0,
+            "spaceFreedBytes": 0,
+            "errors": ["Another cleanup operation is already running."],
+            "completedAt": None,
+        }
+    try:
+        return _empty_recycle_bin_impl(progress_cb, cancel_event)
+    finally:
+        _CLEANUP_LOCK.release()
+
+
+def _empty_recycle_bin_impl(progress_cb: Callable[[dict], None],
+                            cancel_event: threading.Event) -> dict:
     start_time = time.time()
 
     result = {
@@ -422,14 +438,16 @@ def empty_recycle_bin(progress_cb: Optional[Callable[[dict], None]] = None,
 
     from datetime import datetime, timezone
 
-    # Recycle Bin shell namespace root
+    # Recycle Bin shell namespace root.
+    # Note: verify on native Windows before enabling CLEANUP_ENABLED
+    # (SHEmptyRecycleBinW is preferred over SHFileOperationW with FOF_ALLOWUNDO).
     recycle_root = "{645FF040-5081-101B-9F08-00AA002F954E}"  # CLSID_Recycler
     op = SHFILEOPSTRUCTW()
     op.hwnd = 0
     op.wFunc = FO_DELETE
     op.pFrom = recycle_root + "\x00\x00"
     op.pTo = None
-    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT
+    op.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT
     op.fAnyOperationsAborted = False
     op.hNameMappings = None
     op.lpszProgressTitle = None

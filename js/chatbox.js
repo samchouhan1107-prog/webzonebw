@@ -711,7 +711,7 @@
     }
 
     // ---------- UI ----------
-    function setOpen(next, options = {}) {
+    function setOpen(next) {
         isOpen = next;
         const toggle = document.getElementById("webzonebw-chatbox-toggle");
         const body = document.getElementById("webzonebw-chatbox-body");
@@ -720,8 +720,7 @@
         if (body) body.hidden = !isOpen;
         if (toggle) {
             toggle.setAttribute("aria-expanded", String(isOpen));
-            toggle.setAttribute("aria-label", isOpen ? "Close WebZoneBW Support chat" : "Open WebZoneBW Support chat");
-            toggle.title = isOpen ? "Close support chat" : "Open support chat";
+            toggle.setAttribute("aria-label", isOpen ? "Close chat" : "Open chat");
         }
         if (container) container.classList.toggle("webzonebw-chatbox--open", isOpen);
         if (body) body.classList.toggle("is-open", isOpen);
@@ -754,12 +753,10 @@
             // keeps the convenient auto-focus.
             if (inputEl && !isMobileViewport()) inputEl.focus({ preventScroll: true });
         } else {
-            // Restore focus when the close action originated in the panel.
+            // Close = minimize: restore focus to the toggle so keyboard
+            // (mobile) closes and screen readers land somewhere sane.
             stopIdleTimer();
-            const focusWasInsidePanel = body && body.contains(document.activeElement);
-            if (toggle && (options.restoreFocus || isMobileViewport() || focusWasInsidePanel)) {
-                toggle.focus({ preventScroll: true });
-            }
+            if (toggle && isMobileViewport()) toggle.focus({ preventScroll: true });
         }
     }
 
@@ -782,13 +779,13 @@
 
         const html =
             '<div id="webzonebw-chatbox" class="webzonebw-chatbox" aria-label="WebZoneBW support chatbox">' +
-            '  <button type="button" class="webzonebw-chatbox-toggle" id="webzonebw-chatbox-toggle" aria-expanded="false" aria-controls="webzonebw-chatbox-body" aria-label="Open WebZoneBW Support chat" title="Open support chat">' +
-            '    <span class="webzonebw-chatbox-icon" aria-hidden="true">💬</span>' +
-            '  </button>' +
-            '  <div class="webzonebw-chatbox-body webzonebw-support-panel" id="webzonebw-chatbox-body" role="region" aria-labelledby="webzonebw-chatbox-title" hidden>' +
+            '  <div class="webzonebw-chatbox-toggle" id="webzonebw-chatbox-toggle" aria-expanded="false" aria-controls="webzonebw-chatbox-body" aria-label="Open chat">' +
+            '    <span class="webzonebw-chatbox-icon">💬</span>' +
+            '  </div>' +
+            '  <div class="webzonebw-chatbox-body webzonebw-support-panel" id="webzonebw-chatbox-body" hidden>' +
             '    <div class="webzonebw-chatbox-header">' +
             '      <button type="button" class="webzonebw-chatbox-close" id="webzonebw-chatbox-close" aria-label="Close chat">✕</button>' +
-            '      <h3 class="webzonebw-chatbox-title" id="webzonebw-chatbox-title">WebZoneBW Support</h3>' +
+            '      <h3 class="webzonebw-chatbox-title">WebZoneBW Support</h3>' +
             '    </div>' +
             '    <div class="webzonebw-chatbox-messages" id="webzonebw-chatbox-messages" role="log" aria-live="polite"></div>' +
             '    <div class="webzonebw-chatbox-input-area">' +
@@ -838,12 +835,12 @@
         // Header ✕ closes and fully restores the toggle state
         close.addEventListener("click", function (e) {
             e.stopPropagation();
-            setOpen(false, { restoreFocus: true });
+            setOpen(false);
         });
 
         // Escape key closes while the panel is open
         document.addEventListener("keydown", function (e) {
-            if (e.key === "Escape" && isOpen) setOpen(false, { restoreFocus: true });
+            if (e.key === "Escape" && isOpen) setOpen(false);
         });
 
         // Clicking / tapping outside the widget closes it — desktop only.
@@ -1001,28 +998,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: inherit;
     gap: 8px;
     padding: 10px 14px;
     background: var(--brand-cyan, #38bdf8);
     color: #000;
     border: 1px solid var(--border-color, #2B3032);
     border-radius: var(--radius-full, 999px);
-    appearance: none;
-    -webkit-appearance: none;
     font-weight: 700;
     font-size: 0.85rem;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0,0,0,0.30);
     pointer-events: auto;
-}
-
-#webzonebw-chatbox-toggle:focus-visible,
-#webzonebw-chatbox-close:focus-visible,
-#webzonebw-chatbox-send:focus-visible,
-#webzonebw-chatbox-input:focus-visible {
-    outline: 3px solid var(--brand-cyan, #38bdf8);
-    outline-offset: 3px;
 }
 
 body.light-mode #webzonebw-chatbox-toggle {
@@ -1381,6 +1367,7 @@ body.light-mode #webzonebw-chatbox-input {
 /* Inline minimized format — placed in top-right header utilities,
    before the Install app button or as the last utility item. */
 #webzonebw-chatbox.webzonebw-chatbox--inline {
+    position: static !important;
     bottom: auto !important;
     left: auto !important;
     flex-direction: row !important;
@@ -1397,10 +1384,9 @@ body.light-mode #webzonebw-chatbox-input {
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
     padding: 0;
     gap: 0;
     background: var(--bg-sidebar);
@@ -1441,7 +1427,7 @@ body.light-mode #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-
 
 
 
-/* Panel positioned bottom-right when open so it never collides with
+/* Panel positioned bottom-left when open so it never collides with
    the header toggle. Stays over page body, not over header itself. */
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-body {
     position: fixed !important;

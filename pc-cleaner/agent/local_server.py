@@ -468,14 +468,41 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
         return secrets.compare_digest(got, expected)
 
     def _serve_static(self, url_path):
-        # Normalize and confine to WEB_ROOT (block traversal).
+        # Normalize and confine to WEB_ROOT (block traversal and prefix bypass).
         clean = urllib.parse.unquote(url_path).split("?")[0].split("#")[0]
         if "\x00" in clean or ".." in clean.replace("\\", "/").split("/"):
             self._send_error_json(403, "Forbidden path")
             return
-        rel = clean.lstrip("/")
-        fs_path = os.path.normpath(os.path.join(WEB_ROOT, rel))
-        if not fs_path.startswith(os.path.normpath(WEB_ROOT)):
+        rel = clean.replace("\\", "/").lstrip("/")
+        rel_lower = "/" + rel.lower()
+        blocked_prefixes = (
+            "/scripts/", "/data/", "/certs/", "/config/", "/installer/",
+            "/pc-cleaner-desktop/", "/pc-cleaner/agent/", "/android-agent/",
+            "/ios-agent/", "/logs/", "/mcp-server/", "/.git/", "/.github/",
+            "/.security/", "/.vscode/", "/__pycache__/", "/node_modules/",
+        )
+        blocked_exts = (
+            ".py", ".pyc", ".bat", ".cmd", ".iss", ".ps1", ".zip",
+            ".archive", ".db", ".sqlite", ".sqlite3", ".wal", ".shm",
+        )
+        blocked_files = (
+            "/server.js", "/paypal-routes.js", "/pc-cleaner-device-routes.js",
+            "/validate.js", "/build.js", "/audit-articles.js", "/package.json",
+            "/package-lock.json", "/dockerfile", "/docker-compose.yml",
+            "/.env", "/.env.example", "/.gitignore",
+        )
+        if (rel_lower in blocked_files
+                or any(rel_lower.startswith(p) for p in blocked_prefixes)
+                or rel_lower.endswith(blocked_exts)):
+            self._send_error_json(404, "Not found")
+            return
+        real_root = os.path.realpath(WEB_ROOT)
+        fs_path = os.path.normpath(os.path.join(real_root, rel))
+        try:
+            if os.path.commonpath([real_root, fs_path]) != real_root:
+                self._send_error_json(403, "Forbidden path")
+                return
+        except ValueError:
             self._send_error_json(403, "Forbidden path")
             return
         if os.path.isdir(fs_path):
@@ -485,7 +512,11 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
             return
         # Never follow symlinks out of WEB_ROOT.
         real = os.path.realpath(fs_path)
-        if not real.startswith(os.path.normpath(WEB_ROOT)):
+        try:
+            if os.path.commonpath([real_root, real]) != real_root:
+                self._send_error_json(403, "Forbidden path")
+                return
+        except ValueError:
             self._send_error_json(403, "Forbidden path")
             return
         ctype = _content_type(fs_path)

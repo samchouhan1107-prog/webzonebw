@@ -1,13 +1,17 @@
 WEBZONEBW PC Cleaner for Android
 
 Supported source target: Android 8.0 (API 26) and newer.
-Installable APK: NOT BUILT.
+Android Studio Project Bundle: AVAILABLE NOW
+  File: WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip (25,675 bytes, 25 files)
+  Download: /api/pc-cleaner/download-source/android
+  SHA-256: 803d3722401c3337fef81b0aa3b5e32e2afca9cd2ca577857ba9bd0404470365
+  Includes: complete Kotlin/Compose source, AndroidManifest.xml, adaptive launcher icons,
+  network_security_config.xml, data_extraction_rules.xml, unit tests, build-android.bat/.sh.
 
-The Android project is in /android-agent. Its source provides a device dashboard,
-confirmed cleanup of this app's own cache, and read-only analysis of files that
-the user selects. It does not clean another app's cache or empty every app's trash.
+Installable APK: NOT BUILT (this Linux workspace has no Gradle/Android SDK or device bridge).
 
-Build blocker: this workspace has no Gradle executable or Gradle wrapper and no
-Android device bridge. Build and install the Android project with Android Studio,
-then test on a device or emulator before publishing an APK. No APK download is
-offered until that build and test have completed.
+Quick Start (from the downloaded ZIP):
+1. Extract WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip
+2. Open the folder in Android Studio (JDK 17) or run build-android.bat / build-android.sh
+3. Test own-app cache cleanup and SAF file analysis on an API 26+ device or emulator.
+4. Android blocks clearing other apps' caches or trash; those stay in Android Settings.

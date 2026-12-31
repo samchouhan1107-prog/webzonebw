@@ -59,7 +59,14 @@ pcwApi.fetch = async function (path, options = {}, timeoutMs = 8000) {
         if (res.status === 404) {
             return { success: false, error: "PC Cleaner API not available on this host" };
         }
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (res.status === 401) {
+            return {
+                success: false,
+                status: 401,
+                error: data.message || data.error || "Sign in or connect the local agent to use this feature.",
+            };
+        }
+        if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
         return data;
     } catch (err) {
         clearTimeout(timer);

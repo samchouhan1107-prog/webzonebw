@@ -121,8 +121,8 @@ pcwRouter.go = function (page, opts = {}) {
 
     // Update page title/subtitle
     const labels = {
-        dashboard: ["Dashboard", "System status and quick actions"],
-        "platform-center": ["Choose Device", "Separate Windows, Android and iOS experiences"],
+        dashboard: ["Overview", "System status, safety details, and platform downloads"],
+        "platform-center": ["Install & Devices", "Windows, Android, and iOS / iPadOS options"],
         "system-overview": ["System Overview", "OS, hardware and protection status"],
         "storage-analyzer": ["Storage Analyzer", "Drive usage and cleanable locations"],
         "temporary-files": ["Temporary Files", "Safe temp directories and cleanup"],
@@ -166,9 +166,10 @@ pcwRouter.loadPage = function (page) {
         })
         .then((html) => {
             this.root.innerHTML = html;
-            // Scroll content to top
+            // Scroll content to top on both desktop and mobile scroll containers
             const main = document.querySelector(".pcw-main") || document.body;
             main.scrollTop = 0;
+            try { window.scrollTo(0, 0); } catch (e) {}
             // Dispatch custom event for page-specific init
             window.dispatchEvent(new CustomEvent("pcw:page-loaded", { detail: { page } }));
         })
@@ -211,4 +212,5 @@ function escapeHtml(text) {
 }
 
 // Expose
+window.pcwEscapeHtml = escapeHtml;
 window.pcwRouter = pcwRouter;

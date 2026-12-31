@@ -199,10 +199,12 @@ window.pcwLoadingAgent = (result) => {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
     }
     function formatDate(iso) { if (!iso) return "\u2014"; return new Date(iso).toLocaleString(); }
-    function escapeHtml(text) {
-        if (!text) return "";
-        const d = document.createElement("div"); d.textContent = text; return d.innerHTML;
-    }
+    const escapeHtml = typeof window.pcwEscapeHtml === "function"
+        ? window.pcwEscapeHtml
+        : function (text) {
+            if (!text) return "";
+            const d = document.createElement("div"); d.textContent = text; return d.innerHTML;
+        };
     function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
     // ---------- Browser Sandbox helpers (honest offline mode — never fakes OS data) ----------
@@ -296,13 +298,576 @@ window.pcwLoadingAgent = (result) => {
         };
     }
 
-    // ---------- Dashboard ----------
+    // ---------- Shared platform, install-guide, matrix, safety & FAQ helpers ----------
+    const PCW_WIN_SHA256 = "f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906";
+
+    function detectClientPlatform() {
+        const ua = (navigator.userAgent || "").toLowerCase();
+        const plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").toLowerCase();
+        const touchMac = /mac/.test(plat) && navigator.maxTouchPoints > 1;
+        if (/android/.test(ua)) {
+            return {
+                id: "android",
+                label: "Android",
+                summary: "Android source project targets API 26+. No installable APK is published yet; use the Browser Storage Preview on this phone today.",
+                guideTab: "android",
+            };
+        }
+        if (/iphone|ipad|ipod/.test(ua) || touchMac) {
+            return {
+                id: "ios",
+                label: "iOS / iPadOS",
+                summary: "SwiftUI source targets iOS 16+. No signed IPA is published yet; use the Browser Storage Preview on this device today.",
+                guideTab: "ios",
+            };
+        }
+        if (/win/.test(plat) || /windows/.test(ua)) {
+            return {
+                id: "windows",
+                label: "Windows",
+                summary: "Desktop Cleaner targets Windows 10 / 11 (x64). Check live availability below before downloading or building from source.",
+                guideTab: "windows",
+            };
+        }
+        if (/mac/.test(plat) || /mac os/.test(ua)) {
+            return {
+                id: "macos",
+                label: "macOS",
+                summary: "No macOS desktop cleaner is published. Use Browser Storage Preview here, or open the iOS / Android source projects if building for mobile.",
+                guideTab: "browser",
+            };
+        }
+        return {
+            id: "other",
+            label: "Web Browser",
+            summary: "Browser Storage Preview works directly in this tab. Pick Windows, Android, or iOS / iPadOS below for device-specific app details.",
+            guideTab: "windows",
+        };
+    }
+
+    function getPlatformIconSvg(id) {
+        if (id === "windows") {
+            return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.6 4.4v7.1H3V5.5Zm8.6-1.2L21 3v8.5h-9.4V4.3ZM3 12.5h7.6v7.1L3 18.5v-6Zm8.6 0H21V21l-9.4-1.3v-7.2Z"/></svg>`;
+        }
+        if (id === "android") {
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 17h4"/></svg>`;
+        }
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5.5h3"/><circle cx="12" cy="18.2" r="0.6" fill="currentColor"/></svg>`;
+    }
+
+    function getPlatformDefs() {
+        return [
+            {
+                id: "windows",
+                selectValue: "Windows",
+                name: "Windows",
+                subtitle: "Windows 10 / 11 (x64)",
+                summary: "Desktop Cleaner with hardware diagnostics, read-only junk and duplicate scans, startup inspection, and local history.",
+                osReq: "Windows 10 / 11 x64",
+                format: "Portable EXE (not setup)",
+                version: "Candidate 1.0.7",
+                statusLabel: "Not in deployment",
+                statusTone: "is-warn",
+                detailId: "windows-file-details",
+                slotId: "pcwWinDownloadSlot",
+                shaId: "windows-sha256",
+                detailHtml: "<strong>Download unavailable:</strong> candidate 1.0.7 portable EXE is not present in this deployment yet. Desktop cleanup remains disabled (<code>CLEANUP_ENABLED = False</code>) pending native Windows safety validation.",
+                sha256: PCW_WIN_SHA256,
+                buttonLabel: "Windows EXE not available yet",
+                buildStatusUrl: "/pc-cleaner/downloads/windows/BUILD_STATUS.txt",
+            },
+            {
+                id: "android",
+                selectValue: "Android",
+                name: "Android",
+                subtitle: "Android 8.0 (API 26+)",
+                summary: "Native Kotlin source supporting confirmed own-app cache cleanup and read-only analysis of user-picked files. Other-app caches stay controlled by Android.",
+                osReq: "Android 8.0 (API 26+)",
+                format: "APK (Android Studio)",
+                version: "Source project",
+                statusLabel: "Not built yet",
+                statusTone: "is-warn",
+                detailId: "android-install-status",
+                slotId: "pcwAndroidDownloadSlot",
+                detailHtml: "<strong>Install unavailable:</strong> no APK has been generated. Build and test <code>/android-agent</code> in Android Studio on an API 26+ device or emulator.",
+                buttonLabel: "Android APK not available yet",
+                buildStatusUrl: "/pc-cleaner/downloads/android/BUILD_STATUS.txt",
+            },
+            {
+                id: "ios",
+                selectValue: "iOS / iPadOS",
+                name: "iOS / iPadOS",
+                subtitle: "iOS 16 or later",
+                summary: "SwiftUI source supporting confirmed own-app cache cleanup and analysis of user-picked files. iOS restricts cross-app cache and trash access.",
+                osReq: "iOS 16 / iPadOS 16+",
+                format: "IPA (Xcode / macOS)",
+                version: "Source project",
+                statusLabel: "Not built yet",
+                statusTone: "is-warn",
+                detailId: "ios-install-status",
+                slotId: "pcwIosDownloadSlot",
+                detailHtml: "<strong>Install unavailable:</strong> no IPA has been generated. Requires an Xcode app target, signing team, and device test on macOS.",
+                buttonLabel: "iOS IPA not available yet",
+                buildStatusUrl: "/pc-cleaner/downloads/ios/BUILD_STATUS.txt",
+            },
+        ];
+    }
+
+    function getSavedPlatform() {
+        try { return localStorage.getItem("pcwSelectedPlatform") || ""; } catch (e) { return ""; }
+    }
+
+    function renderPlatformCardsHtml(prefix, detectedId, selectedLabel) {
+        return getPlatformDefs().map((p) => {
+            const isDetected = detectedId === p.id;
+            const isSelected = selectedLabel === p.selectValue;
+            const classes = ["pcw-platform-card"];
+            if (isDetected) classes.push("is-detected");
+            if (isSelected) classes.push("is-selected");
+            return `
+                <article class="${classes.join(" ")}" data-platform-card="${escapeHtml(p.id)}">
+                    <div class="pcw-platform-top">
+                        <div class="pcw-platform-icon">${getPlatformIconSvg(p.id)}</div>
+                        <div class="pcw-platform-titles">
+                            <h3 class="pcw-platform-name">${escapeHtml(p.name)}</h3>
+                            <p class="pcw-platform-sub">${escapeHtml(p.subtitle)}</p>
+                            ${isDetected ? `<p class="pcw-detected-note">Detected on this device</p>` : ""}
+                        </div>
+                    </div>
+                    <p class="pcw-platform-summary">${escapeHtml(p.summary)}</p>
+                    <dl class="pcw-spec-list">
+                        <dt>Target OS</dt><dd>${escapeHtml(p.osReq)}</dd>
+                        <dt>Package</dt><dd>${escapeHtml(p.format)}</dd>
+                        <dt>Release</dt><dd>${escapeHtml(p.version)}</dd>
+                        <dt>Status</dt><dd class="${p.statusTone}" id="${escapeHtml(prefix)}-${escapeHtml(p.id)}-status">${escapeHtml(p.statusLabel)}</dd>
+                    </dl>
+                    <p class="pcw-platform-detail" id="${escapeHtml(prefix === "pc" ? p.detailId : prefix + "-" + p.id + "-detail")}">${p.detailHtml}</p>
+                    ${p.sha256 ? `
+                    <div class="pcw-checksum-row" title="Recorded candidate SHA-256 checksum">
+                        <code class="pcw-checksum-code" id="${escapeHtml(prefix === "pc" ? p.shaId : prefix + "-windows-sha256")}">${escapeHtml(p.sha256)}</code>
+                        <button type="button" class="pcw-copy-btn" data-copy-target="${escapeHtml(prefix === "pc" ? p.shaId : prefix + "-windows-sha256")}">Copy SHA</button>
+                    </div>` : ""}
+                    <div class="pcw-platform-actions">
+                        <span id="${escapeHtml(prefix)}-${escapeHtml(p.id)}-source-slot">
+                            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>Checking source bundle…</button>
+                        </span>
+                        <span id="${escapeHtml(prefix === "pc" ? p.slotId : prefix + "-" + p.id + "-slot")}">
+                            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>${escapeHtml(p.buttonLabel)}</button>
+                        </span>
+                        <button type="button" class="pcw-btn ${isSelected ? "pcw-btn-primary" : "pcw-btn-outline"} pcw-btn-sm" data-platform-select="${escapeHtml(p.selectValue)}" aria-pressed="${isSelected ? "true" : "false"}">
+                            ${isSelected ? "Selected for this browser" : `Select ${escapeHtml(p.name)}`}
+                        </button>
+                        <div class="pcw-platform-links-row">
+                            <a class="pcw-text-link" href="${escapeHtml(p.buildStatusUrl)}">View build status</a>
+                            <button type="button" class="pcw-copy-btn" data-open-guide="${escapeHtml(p.id)}">Install steps</button>
+                        </div>
+                    </div>
+                </article>`;
+        }).join("");
+    }
+
+    function renderSupportMatrixHtml() {
+        const rows = [
+            ["This site's storage & cache", "Supported", "pcw-cap-yes", "Separate browser", "pcw-cap-no", "Own-app cache", "pcw-cap-yes", "Own-app cache", "pcw-cap-yes"],
+            ["Temp & junk folder scan", "Not allowed by browser", "pcw-cap-no", "Read-only scan", "pcw-cap-yes", "User-picked files", "pcw-cap-yes", "User-picked files", "pcw-cap-yes"],
+            ["Duplicate & large files", "Not allowed by browser", "pcw-cap-no", "Read-only scan", "pcw-cap-yes", "User-picked scope", "pcw-cap-yes", "User-picked scope", "pcw-cap-yes"],
+            ["CPU, RAM & drive diagnostics", "Quota estimate only", "pcw-cap-no", "Live via agent", "pcw-cap-yes", "Basic device info", "pcw-cap-yes", "Basic device info", "pcw-cap-yes"],
+            ["Startup apps inspection", "Not allowed by browser", "pcw-cap-no", "HKCU / Startup", "pcw-cap-yes", "Managed by OS", "pcw-cap-no", "Managed by OS", "pcw-cap-no"],
+            ["Registry backup & repair", "Not applicable", "pcw-cap-no", "HKCU w/ backup", "pcw-cap-yes", "Not applicable", "pcw-cap-no", "Not applicable", "pcw-cap-no"],
+            ["Recycle Bin cleanup", "Not allowed by browser", "pcw-cap-no", "Safety-gated off", "pcw-cap-gated", "Managed by OS", "pcw-cap-no", "Managed by OS", "pcw-cap-no"],
+            ["Other-app cache & trash", "Not allowed by browser", "pcw-cap-no", "Allowlist only", "pcw-cap-gated", "Blocked by Android", "pcw-cap-no", "Blocked by iOS", "pcw-cap-no"],
+            ["Local operation history", "Browser localStorage", "pcw-cap-yes", "Local SQLite", "pcw-cap-yes", "On device only", "pcw-cap-yes", "On device only", "pcw-cap-yes"],
+        ];
+        return `
+            <div class="pcw-matrix-card">
+                <div class="pcw-table-wrap">
+                    <table class="pcw-matrix-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Capability</th>
+                                <th scope="col">Browser Preview</th>
+                                <th scope="col">Windows Desktop</th>
+                                <th scope="col">Android</th>
+                                <th scope="col">iOS / iPadOS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rows.map((r) => `
+                            <tr>
+                                <td>${escapeHtml(r[0])}</td>
+                                <td class="${r[2]}">${escapeHtml(r[1])}</td>
+                                <td class="${r[4]}">${escapeHtml(r[3])}</td>
+                                <td class="${r[6]}">${escapeHtml(r[5])}</td>
+                                <td class="${r[8]}">${escapeHtml(r[7])}</td>
+                            </tr>`).join("")}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="pcw-matrix-hint">Swipe horizontally to compare all four environments.</p>
+            </div>`;
+    }
+
+    function renderSafetyAndStepsHtml() {
+        return `
+            <section class="pcw-section-block">
+                <div class="pcw-section-heading-row">
+                    <div>
+                        <h2 class="pcw-section-heading">How it works</h2>
+                        <p class="pcw-section-desc">Preview first, confirm every change, keep records local.</p>
+                    </div>
+                </div>
+                <div class="pcw-steps-grid">
+                    <div class="pcw-step-item">
+                        <p class="pcw-step-num">01</p>
+                        <h3 class="pcw-step-title">Match your device</h3>
+                        <p class="pcw-step-desc">Use Browser Preview here right away, or check build status for Windows, Android, or iOS.</p>
+                    </div>
+                    <div class="pcw-step-item">
+                        <p class="pcw-step-num">02</p>
+                        <h3 class="pcw-step-title">Run a read-only scan</h3>
+                        <p class="pcw-step-desc">Scanning never deletes or moves files. Review exact paths, key names, and sizes first.</p>
+                    </div>
+                    <div class="pcw-step-item">
+                        <p class="pcw-step-num">03</p>
+                        <h3 class="pcw-step-title">Confirm before changes</h3>
+                        <p class="pcw-step-desc">Every cleanup requires explicit confirmation. Desktop cleanup stays gated until verified on Windows.</p>
+                    </div>
+                    <div class="pcw-step-item">
+                        <p class="pcw-step-num">04</p>
+                        <h3 class="pcw-step-title">Audit local history</h3>
+                        <p class="pcw-step-desc">Inspect past browser or desktop actions in History. Nothing is executed remotely from this site.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="pcw-section-block">
+                <div class="pcw-section-heading-row">
+                    <div>
+                        <h2 class="pcw-section-heading">Safety &amp; privacy architecture</h2>
+                        <p class="pcw-section-desc">Built around explicit permissions, recoverability, and honest limits.</p>
+                    </div>
+                </div>
+                <div class="pcw-safety-grid">
+                    <div class="pcw-safety-item">
+                        <h3 class="pcw-safety-title">No silent permanent deletion</h3>
+                        <p class="pcw-safety-desc">Windows desktop cleanup is currently disabled (<code>CLEANUP_ENABLED = False</code>) until Recycle Bin moves, lock handling, and path checks pass native Windows tests.</p>
+                    </div>
+                    <div class="pcw-safety-item">
+                        <h3 class="pcw-safety-title">Strict allowlist &amp; traversal protection</h3>
+                        <p class="pcw-safety-desc">Paths are normalized and checked against blocked system roots, symlinks, and disallowed extensions before any scan or cleanup command is accepted.</p>
+                    </div>
+                    <div class="pcw-safety-item">
+                        <h3 class="pcw-safety-title">Session-scoped local API</h3>
+                        <p class="pcw-safety-desc">Private and mutating endpoints require an active session and reject unauthorized callers with HTTP <code>401</code>. Browser preview only touches this site&apos;s own storage.</p>
+                    </div>
+                    <div class="pcw-safety-item">
+                        <h3 class="pcw-safety-title">No hidden cross-device access</h3>
+                        <p class="pcw-safety-desc">Selecting a platform stores a preference in this browser only. Windows, Android, and iOS installations keep their data isolated on each device.</p>
+                    </div>
+                </div>
+            </section>`;
+    }
+
+    function renderInstallGuideHtml(prefix, activeTab) {
+        const tabs = [
+            { id: "windows", label: "Windows" },
+            { id: "android", label: "Android" },
+            { id: "ios", label: "iOS / iPadOS" },
+            { id: "browser", label: "Browser Preview" },
+        ];
+        const current = tabs.some((t) => t.id === activeTab) ? activeTab : "windows";
+        const winCmd = [
+            "cd /d C:\\path\\to\\WebZoneBW.in\\pc-cleaner-desktop",
+            "python -m unittest tests\\test_core.py -v",
+            "pip install -r requirements.txt",
+            "python build.py",
+            "certutil -hashfile \"dist\\candidate-1.0.7\\WEBZONEBW PC Cleaner.exe\" SHA256",
+        ].join("\n");
+        const verifyCmd = `certutil -hashfile WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe SHA256`;
+
+        return `
+            <div class="pcw-guide-shell" data-guide-root="${escapeHtml(prefix)}">
+                <div class="pcw-segmented-tabs" role="tablist" aria-label="Platform installation instructions">
+                    ${tabs.map((t) => `
+                        <button type="button" class="pcw-tab-btn" role="tab" id="${escapeHtml(prefix)}-tab-${t.id}" aria-controls="${escapeHtml(prefix)}-panel-${t.id}" aria-selected="${t.id === current ? "true" : "false"}" data-guide-tab="${t.id}">${escapeHtml(t.label)}</button>
+                    `).join("")}
+                </div>
+
+                <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-windows" aria-labelledby="${escapeHtml(prefix)}-tab-windows" ${current !== "windows" ? "hidden" : ""}>
+                    <ol class="pcw-guide-list">
+                        <li><strong>Current status:</strong> Candidate 1.0.7 portable EXE is not bundled in this Linux deployment yet. You can compile it locally on Windows 10/11 (x64) with Python.</li>
+                        <li><strong>Verify before launching:</strong> Compare your file&apos;s SHA-256 checksum against the recorded candidate hash (<code>${PCW_WIN_SHA256.slice(0, 16)}…</code>).</li>
+                        <li><strong>SmartScreen note:</strong> Unsigned candidate builds display a Windows SmartScreen warning. Only run builds you compiled yourself or verified by checksum.</li>
+                        <li><strong>Cleanup safety gate:</strong> <code>CLEANUP_ENABLED</code> remains <code>False</code> until Recycle Bin moves and lock handling are verified natively on Windows.</li>
+                    </ol>
+                    <div class="pcw-code-block">
+                        <div class="pcw-code-head">
+                            <span>Windows CMD — Build &amp; test from source</span>
+                            <button type="button" class="pcw-copy-btn" data-copy-target="${escapeHtml(prefix)}-win-cmd">Copy</button>
+                        </div>
+                        <pre id="${escapeHtml(prefix)}-win-cmd">${escapeHtml(winCmd)}</pre>
+                    </div>
+                    <div class="pcw-code-block">
+                        <div class="pcw-code-head">
+                            <span>Windows CMD — Verify SHA-256 checksum</span>
+                            <button type="button" class="pcw-copy-btn" data-copy-target="${escapeHtml(prefix)}-win-verify">Copy</button>
+                        </div>
+                        <pre id="${escapeHtml(prefix)}-win-verify">${escapeHtml(verifyCmd)}</pre>
+                    </div>
+                </div>
+
+                <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-android" aria-labelledby="${escapeHtml(prefix)}-tab-android" ${current !== "android" ? "hidden" : ""}>
+                    <ol class="pcw-guide-list">
+                        <li><strong>Requirements:</strong> Android Studio with Android SDK targeting API 26 (Android 8.0) or newer, plus a device or emulator.</li>
+                        <li><strong>Open the project:</strong> Import the <code>/android-agent</code> folder in Android Studio and let Gradle sync dependencies.</li>
+                        <li><strong>Build &amp; test:</strong> Run unit tests, build a debug or signed APK, and verify own-app cache cleanup and Storage Access Framework file analysis.</li>
+                        <li><strong>Platform limit:</strong> Android blocks third-party apps from silently clearing other apps&apos; caches or emptying system trash — use Android Settings for other apps.</li>
+                    </ol>
+                </div>
+
+                <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-ios" aria-labelledby="${escapeHtml(prefix)}-tab-ios" ${current !== "ios" ? "hidden" : ""}>
+                    <ol class="pcw-guide-list">
+                        <li><strong>Requirements:</strong> macOS with Xcode supporting iOS 16 / iPadOS 16 or newer and an Apple Developer signing team.</li>
+                        <li><strong>Configure target:</strong> Open <code>/ios-agent</code>, create or attach the Xcode app target, and configure code signing.</li>
+                        <li><strong>Build &amp; verify:</strong> Test confirmed own-app cache cleanup and document-picker file analysis on a physical iPhone or iPad.</li>
+                        <li><strong>Platform limit:</strong> iOS sandboxing prevents any third-party app from clearing other apps&apos; caches or managing their trash.</li>
+                    </ol>
+                </div>
+
+                <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-browser" aria-labelledby="${escapeHtml(prefix)}-tab-browser" ${current !== "browser" ? "hidden" : ""}>
+                    <ol class="pcw-guide-list">
+                        <li><strong>No installation needed:</strong> Works on desktop and mobile browsers directly inside this tab.</li>
+                        <li><strong>What it inspects:</strong> Real same-origin <code>localStorage</code> keys, <code>sessionStorage</code> counts, Cache API buckets, and Storage Manager quota estimates.</li>
+                        <li><strong>What it can clear:</strong> Only WEBZONEBW keys and caches for this origin (<code>wzbw_*</code>, <code>webzonebw_*</code>, <code>pc-cleaner_*</code>) after confirmation.</li>
+                        <li><strong>What stays untouched:</strong> Your computer&apos;s files, downloads, registry, other browser tabs, and other websites are never accessible to browser JavaScript.</li>
+                    </ol>
+                    <div class="pcw-btn-group">
+                        <button type="button" class="pcw-btn pcw-btn-primary pcw-btn-sm" onclick="pcwScanWeb()">Inspect Browser Storage</button>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('browser-cleanup')">Open Browser Cleanup</button>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    function renderFaqHtml() {
+        const items = [
+            [
+                "Why can't this website scan or clean files on my PC or phone?",
+                "Modern browsers strictly isolate web pages from your hard drive, phone storage, startup items, and registry. This site can only inspect and clear its own browser storage and caches. System-level features require a native app or the authenticated local companion agent on <code>127.0.0.1</code>.",
+            ],
+            [
+                "Why are the Windows, Android, and iOS download buttons disabled right now?",
+                "No placeholder binaries are published here. This server checks real files on disk via <code>/api/pc-cleaner/downloads-status</code>. Once a verified Windows EXE is placed at <code>pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe</code>, the Windows download button enables automatically with live size and SHA-256 details.",
+            ],
+            [
+                "Why is Windows desktop cleanup still safety-gated?",
+                "The desktop source sets <code>CLEANUP_ENABLED = False</code> until Recycle Bin moves, concurrency lock handling, and path-traversal protections pass native Windows verification. Read-only scanning and diagnostics remain safe to review.",
+            ],
+            [
+                "What should I do if Windows SmartScreen warns about the EXE?",
+                "Unsigned candidate builds commonly trigger SmartScreen warnings. Always run <code>certutil -hashfile &lt;file&gt; SHA256</code> and confirm the output matches the recorded checksum before running any build you did not compile yourself.",
+            ],
+            [
+                "Can the Android or iOS apps clear caches from other apps?",
+                "No. Both Android (API 26+) and iOS 16+ sandbox apps for security. The native mobile projects only clear their own app cache after confirmation and analyze files you explicitly choose via the system file picker.",
+            ],
+        ];
+        return `
+            <div class="pcw-faq-list">
+                ${items.map(([q, a]) => `
+                    <details class="pcw-faq-item">
+                        <summary>${escapeHtml(q)}</summary>
+                        <div class="pcw-faq-body">${a}</div>
+                    </details>`).join("")}
+            </div>`;
+    }
+
+    function copyTextWithFeedback(text, btn) {
+        const done = () => {
+            if (!btn) return;
+            const prev = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => {
+                fallbackCopyText(text);
+                done();
+            });
+        } else {
+            fallbackCopyText(text);
+            done();
+        }
+    }
+
+    function fallbackCopyText(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+
+    function wirePlatformHubInteractions(root, prefix) {
+        if (!root) return;
+
+        // Platform selection persistence
+        const statusEl = root.querySelector(`#${prefix}-selection-status`) || document.getElementById("pcwPlatformSelectionStatus");
+        const selectBtns = Array.from(root.querySelectorAll("[data-platform-select]"));
+        if (selectBtns.length) {
+            let selected = getSavedPlatform();
+            const updateSelectionUi = () => {
+                selectBtns.forEach((button) => {
+                    const active = button.dataset.platformSelect === selected;
+                    button.setAttribute("aria-pressed", active ? "true" : "false");
+                    button.classList.toggle("pcw-btn-primary", active);
+                    button.classList.toggle("pcw-btn-outline", !active);
+                    button.textContent = active ? "Selected for this browser" : `Select ${button.dataset.platformSelect}`;
+                    const card = button.closest(".pcw-platform-card");
+                    if (card) card.classList.toggle("is-selected", active);
+                });
+                if (statusEl) {
+                    statusEl.textContent = selected
+                        ? `${selected} selected on this browser. Platform choice and local app data stay separate per device.`
+                        : "Choose Windows, Android, or iOS / iPadOS to remember your preference in this browser.";
+                }
+            };
+            selectBtns.forEach((button) => button.addEventListener("click", () => {
+                selected = button.dataset.platformSelect || "";
+                try { localStorage.setItem("pcwSelectedPlatform", selected); } catch (e) {}
+                updateSelectionUi();
+            }));
+            updateSelectionUi();
+        }
+
+        // Segmented install guide tabs
+        const guideRoot = root.querySelector(`[data-guide-root="${prefix}"]`);
+        if (guideRoot) {
+            const tabBtns = Array.from(guideRoot.querySelectorAll("[data-guide-tab]"));
+            const activateTab = (tabId, focusTab = false) => {
+                tabBtns.forEach((btn) => {
+                    const active = btn.dataset.guideTab === tabId;
+                    btn.setAttribute("aria-selected", active ? "true" : "false");
+                    btn.tabIndex = active ? 0 : -1;
+                    const panelId = btn.getAttribute("aria-controls");
+                    const panel = panelId ? document.getElementById(panelId) : null;
+                    if (panel) panel.hidden = !active;
+                    if (active && focusTab) btn.focus();
+                });
+            };
+            tabBtns.forEach((btn, idx) => {
+                btn.addEventListener("click", () => activateTab(btn.dataset.guideTab));
+                btn.addEventListener("keydown", (e) => {
+                    if (e.key === "ArrowRight") {
+                        e.preventDefault();
+                        const next = tabBtns[(idx + 1) % tabBtns.length];
+                        activateTab(next.dataset.guideTab, true);
+                    } else if (e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+                        activateTab(prev.dataset.guideTab, true);
+                    }
+                });
+            });
+            // "Install steps" shortcut buttons on the 3 platform cards
+            root.querySelectorAll("[data-open-guide]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const targetTab = btn.getAttribute("data-open-guide");
+                    if (targetTab) activateTab(targetTab);
+                    guideRoot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                });
+            });
+        }
+
+        // Copy buttons for checksums and CMD snippets
+        root.querySelectorAll("[data-copy-target]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const targetId = btn.getAttribute("data-copy-target");
+                const target = targetId ? document.getElementById(targetId) : null;
+                if (target) copyTextWithFeedback((target.textContent || "").trim(), btn);
+            });
+        });
+    }
+
+    async function hydratePlatformDownloads(prefix) {
+        const winDetails = document.getElementById(prefix === "pc" ? "windows-file-details" : `${prefix}-windows-detail`);
+        const winSlot = document.getElementById(prefix === "pc" ? "pcwWinDownloadSlot" : `${prefix}-windows-slot`);
+        const winSha = document.getElementById(prefix === "pc" ? "windows-sha256" : `${prefix}-windows-sha256`);
+        const winStatus = document.getElementById(`${prefix}-windows-status`);
+        const androidStatus = document.getElementById(`${prefix}-android-status`);
+        const iosStatus = document.getElementById(`${prefix}-ios-status`);
+        if (!winDetails || !winSlot) return;
+
+        try {
+            const res = await fetch("/api/pc-cleaner/downloads-status", { cache: "no-store" });
+            if (!res.ok) return;
+            const data = await res.json();
+            const platforms = data && data.platforms;
+            if (!platforms) return;
+
+            const win = platforms.windows;
+            if (win && win.exists && win.downloadUrl) {
+                const sizeLabel = win.sizeBytes ? formatBytes(win.sizeBytes) : "size unknown";
+                const ver = escapeHtml(win.version || "1.0.7");
+                const integrityNote = win.hashMatchesExpected
+                    ? "Checksum matches recorded candidate hash."
+                    : "Checksum differs from recorded candidate hash — verify source before running.";
+                winDetails.innerHTML = `<strong>Windows file ready:</strong> candidate ${ver} portable EXE (${escapeHtml(sizeLabel)}; not a setup installer). ${escapeHtml(integrityNote)} Desktop cleanup stays disabled pending native Windows safety validation.`;
+                if (winSha && win.sha256) winSha.textContent = win.sha256;
+                if (winStatus) {
+                    winStatus.textContent = `Available (${sizeLabel})`;
+                    winStatus.className = "is-ok";
+                }
+                winSlot.innerHTML = `<a class="pcw-btn pcw-btn-primary pcw-btn-sm" href="${escapeHtml(win.downloadUrl)}" type="application/octet-stream" download="${escapeHtml(win.filename || "WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe")}" aria-describedby="${escapeHtml(winDetails.id)}">Download Windows portable EXE (${ver})</a>`;
+            }
+
+            if (androidStatus && platforms.android && platforms.android.exists) {
+                androidStatus.textContent = "Available";
+                androidStatus.className = "is-ok";
+            }
+            if (iosStatus && platforms.ios && platforms.ios.exists) {
+                iosStatus.textContent = "Available";
+                iosStatus.className = "is-ok";
+            }
+
+            // Activate real downloadable Source & Launcher ZIP bundles for all 3 platforms
+            const sourceLabels = {
+                windows: "Download Windows Source & Launcher (ZIP)",
+                android: "Download Android Studio Project (ZIP)",
+                ios: "Download iOS SwiftUI Project (ZIP)",
+            };
+            ["windows", "android", "ios"].forEach((key) => {
+                const slot = document.getElementById(`${prefix}-${key}-source-slot`);
+                const statusCell = document.getElementById(`${prefix}-${key}-status`);
+                const bundle = platforms[key] && platforms[key].sourceBundle;
+                if (!slot) return;
+                if (bundle && bundle.exists && bundle.downloadUrl) {
+                    const sizeText = bundle.sizeBytes ? ` · ${formatBytes(bundle.sizeBytes)}` : "";
+                    const titleHash = bundle.sha256 ? `SHA-256: ${bundle.sha256}` : "Source & launcher bundle";
+                    slot.innerHTML = `<a class="pcw-btn pcw-btn-primary pcw-btn-sm" href="${escapeHtml(bundle.downloadUrl)}" download="${escapeHtml(bundle.filename || "")}" title="${escapeHtml(titleHash)}">${escapeHtml(sourceLabels[key])}${escapeHtml(sizeText)}</a>`;
+                    if (statusCell && !(platforms[key] && platforms[key].exists)) {
+                        statusCell.textContent = `Source ready (${formatBytes(bundle.sizeBytes || 0)})`;
+                        statusCell.className = "is-ok";
+                    }
+                } else {
+                    slot.innerHTML = `<button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>Source bundle unavailable</button>`;
+                }
+            });
+        } catch (e) {
+            // Keep honest disabled fallback on any fetch error.
+        }
+    }
+
+    // ---------- Dashboard / Overview ----------
     async function renderDashboard() {
         let data = {};
         let diag = null;
         try {
             data = await api.status();
-            // Report actual agent connection state to loading screen
             window.pcwLoadingAgent(data.agentConnected === true);
         } catch (err) {
             window.pcwLoadingAgent(null);
@@ -318,9 +883,9 @@ window.pcwLoadingAgent = (result) => {
         }
 
         try {
-            const platform = connected ? (data.platform || "windows") : "browser";
+            const detected = detectClientPlatform();
+            const savedPlatform = getSavedPlatform();
             const health = connected ? (data.health || null) : null;
-
             const container = document.getElementById("pcwDashboardRoot");
             if (!container) return;
 
@@ -331,7 +896,7 @@ window.pcwLoadingAgent = (result) => {
                 const cpuClass = typeof cpuPct === "number" && cpuPct > 85 ? "err" : "ok";
                 const memClass = typeof memPct === "number" && memPct > 85 ? "err" : "ok";
                 healthCards = `
-                <div class="pcw-metric-grid" style="margin-top:16px;">
+                <div class="pcw-metric-grid">
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">CPU Usage</div>
                         <div class="pcw-metric-value ${cpuClass}">${cpuPct}%</div>
@@ -340,145 +905,202 @@ window.pcwLoadingAgent = (result) => {
                         <div class="pcw-metric-label">RAM Usage</div>
                         <div class="pcw-metric-value ${memClass}">${memPct}%</div>
                     </div>
-                    ${Array.isArray(health?.disks) ? health.disks.map((d) => `
+                    ${Array.isArray(health?.disks) && health.disks.length ? health.disks.map((d) => `
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Drive ${escapeHtml(d.drive)}</div>
-                        <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}% used</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(d.freeBytes ?? 0)} free</div>
+                        <div class="pcw-metric-value ${d.percentUsed > 85 ? "err" : "ok"}">${d.percentUsed ?? "\u2014"}%</div>
+                        <span class="pcw-muted-note">${formatBytes(d.freeBytes ?? 0)} free</span>
                     </div>`).join("") : `
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Drive</div>
-                        <div class="pcw-metric-value ok">\u2014</div>
-                        <div style="font-size:0.8rem;color:#71717A;">No disk data</div>
+                        <div class="pcw-metric-value">\u2014</div>
+                        <span class="pcw-muted-note">No disk reading</span>
                     </div>`}
                 </div>`;
             } else {
                 const store = await inspectBrowserStorage();
                 const quotaPct = store.quotaUsage !== null && store.quotaLimit ? Math.round((store.quotaUsage / store.quotaLimit) * 100) : null;
                 healthCards = `
-                <div class="pcw-metric-grid" style="margin-top:16px;">
+                <div class="pcw-metric-grid">
                     <div class="pcw-metric">
-                        <div class="pcw-metric-label">Origin LocalStorage</div>
+                        <div class="pcw-metric-label">Site LocalStorage</div>
                         <div class="pcw-metric-value accent">${formatBytes(store.localBytes)}</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${store.localCount} key(s) on this site</div>
+                        <span class="pcw-muted-note">${store.localCount} key(s) stored</span>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Cleanable Site Keys</div>
                         <div class="pcw-metric-value ${store.cleanableKeys.length ? "warn" : "ok"}">${store.cleanableKeys.length}</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${formatBytes(store.cleanableBytes)}</div>
+                        <span class="pcw-muted-note">${formatBytes(store.cleanableBytes)}</span>
                     </div>
                     <div class="pcw-metric">
-                        <div class="pcw-metric-label">Browser Storage API</div>
+                        <div class="pcw-metric-label">Browser Quota Used</div>
                         <div class="pcw-metric-value ok">${store.quotaUsage !== null ? formatBytes(store.quotaUsage) : "N/A"}</div>
-                        <div style="font-size:0.8rem;color:#71717A;">${quotaPct !== null ? `${quotaPct}% of ${formatBytes(store.quotaLimit)} origin quota` : "Estimate unavailable"}</div>
+                        <span class="pcw-muted-note">${quotaPct !== null ? `${quotaPct}% of ${formatBytes(store.quotaLimit)}` : "Estimate unavailable"}</span>
                     </div>
                     <div class="pcw-metric">
                         <div class="pcw-metric-label">Cache Buckets</div>
                         <div class="pcw-metric-value">${store.cacheNames.length}</div>
-                        <div style="font-size:0.8rem;color:#71717A;">Same-origin Cache API</div>
+                        <span class="pcw-muted-note">Same-origin Cache API</span>
                     </div>
                 </div>`;
             }
 
             container.innerHTML = `
-                <div class="pcw-section-header">
+                <section class="pcw-overview-hero">
                     <div>
-                        <div class="pcw-section-title">Status Overview</div>
-                        <div class="pcw-section-sub">Live readings from ${connected ? "local desktop agent" : "preview-only (no OS file access)"}</div>
-                    </div>
-                    <div style="display:flex;gap:8px;">
-                        <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh</button>
-                    </div>
-                </div>
-
-                <div class="pcw-metric-grid">
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Environment</div>
-                        <div class="pcw-metric-value accent">${escapeHtml(platform.toUpperCase())}</div>
-                    </div>
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Desktop Agent</div>
-                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Connected" : "Offline"}</div>
-                    </div>
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Access Scope</div>
-                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Native Local" : "Browser Only"}</div>
-                    </div>
-                    <div class="pcw-metric">
-                        <div class="pcw-metric-label">Status</div>
-                        <div class="pcw-metric-value ${connected ? "ok" : "warn"}">${connected ? "Ready" : "Preview Only"}</div>
-                    </div>
-                </div>
-
-                ${healthCards}
-
-                ${diag && diag.api && diag.api.length
-                    ? `<div class="pcw-alert pcw-alert-warn" style="margin-top:12px;"><strong>Agent diagnostics:</strong> ${diag.api.map(escapeHtml).join("; ")}</div>`
-                    : ""
-                }
-
-                <div class="pcw-section-header">
-                    <div>
-                        <div class="pcw-section-title">Quick Actions</div>
-                        <div class="pcw-section-sub">Start a read-only scan before any cleanup</div>
-                    </div>
-                </div>
-
-                ${connected
-                    ? `<div class="pcw-mode-notice ok">Local PC Cleaner agent is connected on <code>127.0.0.1</code>. Run a read-only scan before reviewing any cleanup actions.</div>`
-                    : renderAgentRequiredBanner("Windows System Cleanup", "You can still inspect real same-origin browser storage, run the Web Cleaner for WEBZONEBW site keys, view local cleanup history, and switch themes below.")}
-
-                <div class="pcw-tools-grid" style="margin-top:12px;">
-                    ${connected
-                        ? `
-                        <div class="pcw-tool-card" onclick="pcwScanQuick()">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128269;</span><span class="pcw-tool-tag ok">Read-Only</span></div>
-                            <h3 class="pcw-tool-name">Quick Scan</h3>
-                            <p class="pcw-tool-desc">Fast scan of temp folders and cleanable locations.</p>
+                        <p class="pcw-eyebrow">${connected ? "Local Desktop Agent Connected" : "Browser Preview & Native Device Guide"}</p>
+                        <h2 class="pcw-hero-title">Safe diagnostics and cleanup, scoped clearly to your device</h2>
+                        <p class="pcw-hero-lead">Inspect this site&apos;s real browser storage right now, compare what works on desktop versus mobile, and check honest live build availability for Windows, Android, and iOS / iPadOS.</p>
+                        <div class="pcw-btn-group">
+                            ${connected
+                                ? `<button type="button" class="pcw-btn pcw-btn-primary" onclick="pcwScanQuick()">Run Read-Only Quick Scan</button>`
+                                : `<button type="button" class="pcw-btn pcw-btn-primary" onclick="pcwScanWeb()">Inspect Browser Storage</button>`}
+                            <button type="button" class="pcw-btn pcw-btn-outline" id="pcwJumpDownloadsBtn">View 3 Install Options</button>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('scan-system')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128421;</span><span class="pcw-tool-tag accent">System</span></div>
-                            <h3 class="pcw-tool-name">Full System Scan</h3>
-                            <p class="pcw-tool-desc">Detailed read-only scan across all locations.</p>
+                        <p class="pcw-hero-meta">${connected ? "Native local scope on 127.0.0.1" : "No OS file access in browser"} &middot; 3 device options &middot; Explicit confirmation required</p>
+                    </div>
+                    <aside class="pcw-hero-device-panel" aria-label="Detected device summary">
+                        <div class="pcw-hero-device-label">This device</div>
+                        <div class="pcw-hero-device-name">${escapeHtml(detected.label)}</div>
+                        <p class="pcw-hero-device-note">${escapeHtml(detected.summary)}</p>
+                        <dl class="pcw-hero-device-specs">
+                            <dt>Active mode</dt>
+                            <dd>${connected ? "Native Agent" : "Browser Preview"}</dd>
+                            <dt>Cleanup gate</dt>
+                            <dd>Read-only default</dd>
+                            <dt>Saved choice</dt>
+                            <dd>${escapeHtml(savedPlatform || "None")}</dd>
+                        </dl>
+                    </aside>
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Live readings</h2>
+                            <p class="pcw-section-desc">${connected ? "Readings reported by your local desktop agent." : "Real same-origin browser storage readings from this tab."}</p>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('temporary-files')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128464;</span><span class="pcw-tool-tag accent">Cleanup</span></div>
-                            <h3 class="pcw-tool-name">Temporary Files</h3>
-                            <p class="pcw-tool-desc">Review and clean safe temp directories.</p>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh</button>
+                    </div>
+                    ${healthCards}
+                    ${diag && diag.api && diag.api.length
+                        ? `<div class="pcw-mode-notice warn"><strong>Agent diagnostics:</strong> ${diag.api.map(escapeHtml).join("; ")}</div>`
+                        : ""}
+                </section>
+
+                <section class="pcw-section-block" id="pcwOverviewDownloads">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Download &amp; install options</h2>
+                            <p class="pcw-section-desc">Three separate platform builds checked live against this server. No placeholder installers are offered.</p>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('duplicates')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128197;</span><span class="pcw-tool-tag warn">Storage</span></div>
-                            <h3 class="pcw-tool-name">Duplicate Files</h3>
-                            <p class="pcw-tool-desc">Find identical files and reclaim space.</p>
-                        </div>`
-                        : `
-                        <div class="pcw-tool-card" onclick="pcwScanWeb()">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#127760;</span><span class="pcw-tool-tag accent">Browser</span></div>
-                            <h3 class="pcw-tool-name">Inspect Browser Storage</h3>
-                            <p class="pcw-tool-desc">Review WEBZONEBW site keys and cache buckets.</p>
+                        <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRouter.go('platform-center')">Open Install Hub</button>
+                    </div>
+                    <p class="pcw-muted-note" id="ov-selection-status" role="status" aria-live="polite"></p>
+                    <div class="pcw-platform-grid">
+                        ${renderPlatformCardsHtml("ov", detected.id, savedPlatform)}
+                    </div>
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Platform support matrix</h2>
+                            <p class="pcw-section-desc">Exact boundaries between browser JavaScript, Windows desktop, Android, and iOS.</p>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('browser-cleanup')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#127760;</span><span class="pcw-tool-tag accent">Browser</span></div>
-                            <h3 class="pcw-tool-name">Browser Cleanup</h3>
-                            <p class="pcw-tool-desc">Report on browser cache and storage.</p>
+                    </div>
+                    ${renderSupportMatrixHtml()}
+                </section>
+
+                ${renderSafetyAndStepsHtml()}
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Installation &amp; verification guide</h2>
+                            <p class="pcw-section-desc">Switch tabs for build steps, checksum verification, and OS-specific limits.</p>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('history')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128198;</span><span class="pcw-tool-tag ok">Logs</span></div>
-                            <h3 class="pcw-tool-name">Cleanup History</h3>
-                            <p class="pcw-tool-desc">View previous scan and cleanup operations.</p>
+                    </div>
+                    ${renderInstallGuideHtml("ov", detected.guideTab)}
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Workspace tools</h2>
+                            <p class="pcw-section-desc">${connected ? "Available with your connected desktop agent." : "Ready to use right now in Browser Preview mode."}</p>
                         </div>
-                        <div class="pcw-tool-card" onclick="pcwRouter.go('settings')">
-                            <div class="pcw-tool-top"><span class="pcw-tool-icon">&#9881;</span><span class="pcw-tool-tag ok">Settings</span></div>
-                            <h3 class="pcw-tool-name">Settings</h3>
-                            <p class="pcw-tool-desc">Theme, agent status, mobile pairing.</p>
-                        </div>`
-                    }
-                </div>
+                    </div>
+                    <div class="pcw-tools-grid" style="margin-bottom:0;">
+                        ${connected
+                            ? `
+                            <div class="pcw-tool-card" onclick="pcwScanQuick()">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128269;</span><span class="pcw-tool-tag">Read-only</span></div>
+                                <h3 class="pcw-tool-name">Quick Scan</h3>
+                                <p class="pcw-tool-desc">Fast read-only scan of allowlisted temporary locations.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('scan-system')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128421;</span><span class="pcw-tool-tag">System</span></div>
+                                <h3 class="pcw-tool-name">Full System Scan</h3>
+                                <p class="pcw-tool-desc">Detailed read-only analysis across supported folders.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('temporary-files')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128464;</span><span class="pcw-tool-tag">Preview</span></div>
+                                <h3 class="pcw-tool-name">Temporary Files</h3>
+                                <p class="pcw-tool-desc">Review safe temp directories before any action.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('duplicates')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128197;</span><span class="pcw-tool-tag">Storage</span></div>
+                                <h3 class="pcw-tool-name">Duplicate Files</h3>
+                                <p class="pcw-tool-desc">Locate identical files and review reclaimable space.</p>
+                            </div>`
+                            : `
+                            <div class="pcw-tool-card" onclick="pcwScanWeb()">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#127760;</span><span class="pcw-tool-tag">Browser</span></div>
+                                <h3 class="pcw-tool-name">Inspect Browser Storage</h3>
+                                <p class="pcw-tool-desc">Check WEBZONEBW keys, session counts, and Cache API buckets.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('browser-cleanup')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128465;</span><span class="pcw-tool-tag">Same-origin</span></div>
+                                <h3 class="pcw-tool-name">Browser Cleanup</h3>
+                                <p class="pcw-tool-desc">Review and confirm clearing this site&apos;s own cached keys.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('history')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#128198;</span><span class="pcw-tool-tag">Local log</span></div>
+                                <h3 class="pcw-tool-name">Cleanup History</h3>
+                                <p class="pcw-tool-desc">Review prior scans and actions recorded in this browser.</p>
+                            </div>
+                            <div class="pcw-tool-card" onclick="pcwRouter.go('settings')">
+                                <div class="pcw-tool-top"><span class="pcw-tool-icon">&#9881;</span><span class="pcw-tool-tag">Preferences</span></div>
+                                <h3 class="pcw-tool-name">Settings</h3>
+                                <p class="pcw-tool-desc">Switch dark/light theme, check agent status, and pairing.</p>
+                            </div>`}
+                    </div>
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Frequently asked questions</h2>
+                            <p class="pcw-section-desc">Troubleshooting, security gates, and checksum verification.</p>
+                        </div>
+                    </div>
+                    ${renderFaqHtml()}
+                </section>
             `;
-            // Signal: dashboard rendered + app ready
+
+            const jumpBtn = document.getElementById("pcwJumpDownloadsBtn");
+            if (jumpBtn) {
+                jumpBtn.addEventListener("click", () => {
+                    const target = document.getElementById("pcwOverviewDownloads");
+                    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+            }
+
+            wirePlatformHubInteractions(container, "ov");
+            hydratePlatformDownloads("ov");
             window.pcwLoadingStep("App ready");
         } finally {
-            // Loading screen genuinely complete: app rendered + agent status known
             pcwLoading.complete();
         }
     }
@@ -594,82 +1216,70 @@ window.pcwLoadingAgent = (result) => {
                 <button class="pcw-btn pcw-btn-outline" onclick="pcwScanSystemFull()">Full Scan</button>
                 <button class="pcw-btn pcw-btn-outline" onclick="pcwScanWeb()">Run Web Cleaner</button>
             </div>
-            <div class="pcw-mode-notice pcw-mode-notice-info">
+            <div class="pcw-mode-notice info">
                 Scanning is read-only. No files are deleted during a scan. Review results before cleanup.
             </div>
         `;
     }
-    window.pcwScanSystemQuick = async function () {
+    async function runSystemScan(scanType, titleLabel, initMessage) {
         const box = document.getElementById("pcwScanResultBox");
         if (!box) return;
         const startTime = Date.now();
-        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing scan...</div><div id="pcwScanElapsedText" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div>`;
-        const bar = document.getElementById("pcwScanProgressBar"); const pct = document.getElementById("pcwScanProgressPct"); const status = document.getElementById("pcwScanStatusText"); const elapsed = document.getElementById("pcwScanElapsedText");
-        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
-        const setElapsed = () => { const s = Math.floor((Date.now() - startTime) / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
+        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">${escapeHtml(initMessage)}</div><div id="pcwScanElapsedText" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div>`;
+        const bar = document.getElementById("pcwScanProgressBar");
+        const pct = document.getElementById("pcwScanProgressPct");
+        const status = document.getElementById("pcwScanStatusText");
+        const elapsed = document.getElementById("pcwScanElapsedText");
+        const setProgress = (pctVal, msg) => {
+            if (bar) bar.style.width = pctVal + "%";
+            if (pct) pct.textContent = pctVal + "%";
+            if (status) status.textContent = msg;
+        };
+        const setElapsed = () => {
+            const s = Math.floor((Date.now() - startTime) / 1000);
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const sec = s % 60;
+            if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+        };
         const elapsedInterval = setInterval(setElapsed, 1000);
-        setProgress(0, "Initializing scan...");
+        setProgress(0, initMessage);
         try {
             setProgress(10, "Contacting PC Cleaner service...");
-            bar.classList.add("indeterminate");
-            const data = await api.scan({ scanType: "quick", platform: "windows", operationId: "PCSCAN-" + Date.now() });
+            if (bar) bar.classList.add("indeterminate");
+            const data = await api.scan({ scanType, platform: "windows", operationId: "PCSCAN-" + Date.now() });
             try { if (data && data.scanId) sessionStorage.setItem("pcwLastScanId", data.scanId); } catch (e) {}
-            bar.classList.remove("indeterminate");
+            if (bar) bar.classList.remove("indeterminate");
             if (isAgentError(data)) {
                 setProgress(0, "Local desktop agent not connected.");
-                box.innerHTML = renderAgentRequiredBanner("System Quick Scan", escapeHtml(data.error || ""));
+                box.innerHTML = renderAgentRequiredBanner(titleLabel, escapeHtml(data.error || ""));
                 return;
             }
             const cats = data.categories || {};
-            const totalFiles = (cats.tempFilesSummary?.files || 0);
-            const totalBytes = (cats.tempFilesSummary?.bytes || 0);
-            setProgress(100, totalFiles > 0 ? `System scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "System scan complete — no cleanable files found");
+            const totalFiles = cats.tempFilesSummary?.files || 0;
+            const totalBytes = cats.tempFilesSummary?.bytes || 0;
+            setProgress(
+                100,
+                totalFiles > 0
+                    ? `${titleLabel} complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable`
+                    : `${titleLabel} complete — no cleanable files found`
+            );
             box.innerHTML = renderScanCards(data);
-            notify("System scan complete.", "success");
+            notify(`${titleLabel} complete.`, "success");
         } catch (err) {
-            bar.classList.remove("indeterminate");
-            setProgress(0, "Scan failed.");
+            if (bar) bar.classList.remove("indeterminate");
+            setProgress(0, `${titleLabel} failed.`);
             notify("Scan failed: " + escapeHtml(err.message), "error");
         } finally {
             clearInterval(elapsedInterval);
             setElapsed();
         }
+    }
+    window.pcwScanSystemQuick = function () {
+        return runSystemScan("quick", "System Quick Scan", "Initializing scan...");
     };
-    window.pcwScanSystemFull = async function () {
-        const box = document.getElementById("pcwScanResultBox");
-        if (!box) return;
-        const startTime = Date.now();
-        box.innerHTML = `<div class="pcw-progress-container" style="margin-top:16px;"><div class="pcw-progress-bar" id="pcwScanProgressBar"></div></div><div class="pcw-progress-pct" id="pcwScanProgressPct">0%</div><div id="pcwScanStatusText" style="font-size:0.8rem;color:#71717A;margin-top:8px;">Initializing full scan...</div><div id="pcwScanElapsedText" style="font-size:0.8rem;color:#71717A;margin-top:4px;">Elapsed: 00:00:00</div>`;
-        const bar = document.getElementById("pcwScanProgressBar"); const pct = document.getElementById("pcwScanProgressPct"); const status = document.getElementById("pcwScanStatusText"); const elapsed = document.getElementById("pcwScanElapsedText");
-        const setProgress = (pctVal, msg) => { if (bar) bar.style.width = pctVal + "%"; if (pct) pct.textContent = pctVal + "%"; if (status) status.textContent = msg; };
-        const setElapsed = () => { const s = Math.floor((Date.now() - startTime) / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; if (elapsed) elapsed.textContent = `Elapsed: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; };
-        const elapsedInterval = setInterval(setElapsed, 1000);
-        setProgress(0, "Initializing full scan...");
-        try {
-            setProgress(10, "Contacting PC Cleaner service...");
-            bar.classList.add("indeterminate");
-            const data = await api.scan({ scanType: "full", platform: "windows", operationId: "PCSCAN-" + Date.now() });
-            try { if (data && data.scanId) sessionStorage.setItem("pcwLastScanId", data.scanId); } catch (e) {}
-            bar.classList.remove("indeterminate");
-            if (isAgentError(data)) {
-                setProgress(0, "Local desktop agent not connected.");
-                box.innerHTML = renderAgentRequiredBanner("Full System Scan", escapeHtml(data.error || ""));
-                return;
-            }
-            const cats = data.categories || {};
-            const totalFiles = (cats.tempFilesSummary?.files || 0);
-            const totalBytes = (cats.tempFilesSummary?.bytes || 0);
-            setProgress(100, totalFiles > 0 ? `Full scan complete — ${totalFiles} file(s) found, ${formatBytes(totalBytes)} recoverable` : "Full scan complete — no cleanable files found");
-            box.innerHTML = renderScanCards(data);
-            notify("Full scan complete.", "success");
-        } catch (err) {
-            bar.classList.remove("indeterminate");
-            setProgress(0, "Full scan failed.");
-            notify("Scan failed: " + escapeHtml(err.message), "error");
-        } finally {
-            clearInterval(elapsedInterval);
-            setElapsed();
-        }
+    window.pcwScanSystemFull = function () {
+        return runSystemScan("full", "Full System Scan", "Initializing full scan...");
     };
     function renderScanCards(data) {
         const cats = data.categories || {};
@@ -884,7 +1494,7 @@ window.pcwLoadingAgent = (result) => {
                 <div class="pcw-btn-group" style="margin-top:16px;">
                     <button class="pcw-btn pcw-btn-primary" onclick="pcwCleanupTemp()">Clean Temporary Files</button>
                 </div>
-                <div class="pcw-mode-notice pcw-mode-notice-info" style="margin-top:12px;">
+                <div class="pcw-mode-notice info" style="margin-top:12px;">
                     Deleted files are recoverable and always require confirmation first.
                 </div>`;
         } catch (err) {
@@ -926,7 +1536,7 @@ window.pcwLoadingAgent = (result) => {
                 <tr><td>${escapeHtml(b.browser)}</td><td>${b.files ?? 0}</td><td>${formatBytes(b.bytes ?? 0)}</td></tr>`).join("");
             const totalBytes = browsers.reduce((acc, b) => acc + (b.bytes || 0), 0);
             root.innerHTML = `
-                <div class="pcw-mode-notice pcw-mode-notice-info">
+                <div class="pcw-mode-notice info">
                     This is a read-only report of browser cache and storage locations.
                     Clear browser data from inside the browser itself to keep sign-in state safe.
                 </div>
@@ -944,7 +1554,7 @@ window.pcwLoadingAgent = (result) => {
         const root = document.getElementById("pcwCleanupRoot");
         if (!root) return;
         root.innerHTML = `
-            <div class="pcw-mode-notice pcw-mode-notice-info">
+            <div class="pcw-mode-notice info">
                 Cleanup operations are started from their own pages so you always
                 see exactly what will be removed before confirming:
             </div>
@@ -1118,7 +1728,7 @@ window.pcwLoadingAgent = (result) => {
                 box.innerHTML = `
                     <div class="pcw-mode-notice ok">Found ${files.length} file(s) ≥ ${sel.value} MB — ${formatBytes(data.totalBytes || 0)} total${data.truncated ? " (list truncated)" : ""}. This report is read-only.</div>
                     <div class="pcw-table-wrap" style="margin-top:12px;"><table class="pcw-table"><thead><tr><th>Path</th><th>Size</th><th>Modified</th></tr></thead><tbody>${rows}</tbody></table></div>
-                    <div class="pcw-mode-notice pcw-mode-notice-info" style="margin-top:12px;">Use the Downloads Cleaner for safe Recycle-Bin removal of download files, or delete files yourself in File Explorer after checking them.</div>`;
+                    <div class="pcw-mode-notice info" style="margin-top:12px;">Use the Downloads Cleaner for safe Recycle-Bin removal of download files, or delete files yourself in File Explorer after checking them.</div>`;
             } catch (err) {
                 box.innerHTML = `<div class="pcw-alert pcw-alert-error">Large-file scan failed: ${escapeHtml(err.message)}</div>`;
             } finally {
@@ -1247,7 +1857,7 @@ window.pcwLoadingAgent = (result) => {
             }).join("");
             window.pcwStartupEntries = list;
             root.innerHTML = `
-                <div class="pcw-mode-notice pcw-mode-notice-info">
+                <div class="pcw-mode-notice info">
                     ${list.length} startup entr${list.length === 1 ? "y" : "ies"}. You can disable or re-enable
                     <strong>your own</strong> startup entries (HKCU Run keys and your Startup folder shortcuts).
                     Every disable is backed up and restorable. Essential Windows components are never touched.
@@ -1434,30 +2044,81 @@ window.pcwLoadingAgent = (result) => {
         notify("Theme set to " + theme + ".", "success");
     };
 
-    // ---------- Platform-specific app chooser (stored only in this browser) ----------
-    function initPlatformCenter() {
-        const status = document.getElementById("pcwPlatformSelectionStatus");
-        const buttons = Array.from(document.querySelectorAll("[data-platform-select]"));
-        if (!status || !buttons.length) return;
-        let selected = "";
-        try { selected = localStorage.getItem("pcwSelectedPlatform") || ""; } catch (e) {}
-        const render = () => {
-            buttons.forEach((button) => {
-                const active = button.dataset.platformSelect === selected;
-                button.setAttribute("aria-pressed", active ? "true" : "false");
-                button.classList.toggle("pcw-btn-primary", active);
-                button.classList.toggle("pcw-btn-outline", !active);
-            });
-            status.textContent = selected
-                ? `${selected} selected on this browser. Platform choice and local app data are not shared with your other devices.`
-                : "Choose the platform you want to use on this device.";
-        };
-        buttons.forEach((button) => button.addEventListener("click", () => {
-            selected = button.dataset.platformSelect || "";
-            try { localStorage.setItem("pcwSelectedPlatform", selected); } catch (e) {}
-            render();
-        }));
-        render();
+    // ---------- Platform-specific app chooser & installer hub ----------
+    async function initPlatformCenter() {
+        const root = document.getElementById("pcwPlatformCenterRoot");
+        const detected = detectClientPlatform();
+        const savedPlatform = getSavedPlatform();
+        if (root) {
+            root.innerHTML = `
+                <section class="pcw-overview-hero">
+                    <div>
+                        <p class="pcw-eyebrow">Three Platform Options</p>
+                        <h2 class="pcw-hero-title">Install PC Cleaner for your device</h2>
+                        <p class="pcw-hero-lead">Compare Windows, Android, and iOS / iPadOS builds side by side. File availability is checked live against this server so you never hit a dead download link.</p>
+                        <div class="pcw-btn-group">
+                            <button type="button" class="pcw-btn pcw-btn-primary" onclick="pcwScanWeb()">Inspect Browser Storage</button>
+                            <button type="button" class="pcw-btn pcw-btn-outline" onclick="pcwRouter.go('dashboard')">Back to Overview</button>
+                        </div>
+                    </div>
+                    <aside class="pcw-hero-device-panel" aria-label="Detected platform">
+                        <div class="pcw-hero-device-label">Detected device</div>
+                        <div class="pcw-hero-device-name">${escapeHtml(detected.label)}</div>
+                        <p class="pcw-hero-device-note">${escapeHtml(detected.summary)}</p>
+                    </aside>
+                </section>
+
+                <div class="pcw-mode-notice warn">
+                    <div><strong>Website vs. native app:</strong> This hosted website can only inspect and clear this site&apos;s own browser storage. It cannot scan or clean files on your PC, phone, or tablet.</div>
+                </div>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Choose your platform</h2>
+                            <p class="pcw-section-desc" id="pcwPlatformSelectionStatus" role="status" aria-live="polite"></p>
+                        </div>
+                    </div>
+                    <div class="pcw-platform-grid">
+                        ${renderPlatformCardsHtml("pc", detected.id, savedPlatform)}
+                    </div>
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Installation &amp; verification guide</h2>
+                            <p class="pcw-section-desc">Step-by-step instructions for each platform and checksum verification.</p>
+                        </div>
+                    </div>
+                    ${renderInstallGuideHtml("pc", detected.guideTab)}
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Platform support matrix</h2>
+                            <p class="pcw-section-desc">Capabilities vary by OS security sandbox.</p>
+                        </div>
+                    </div>
+                    ${renderSupportMatrixHtml()}
+                </section>
+
+                <section class="pcw-section-block">
+                    <div class="pcw-section-heading-row">
+                        <div>
+                            <h2 class="pcw-section-heading">Frequently asked questions</h2>
+                            <p class="pcw-section-desc">SmartScreen warnings, checksum verification, and OS restrictions.</p>
+                        </div>
+                    </div>
+                    ${renderFaqHtml()}
+                </section>
+            `;
+            wirePlatformHubInteractions(root, "pc");
+            await hydratePlatformDownloads("pc");
+            return;
+        }
+        await hydratePlatformDownloads("pc");
     }
 
     // ---------- Settings ----------
@@ -1489,19 +2150,19 @@ window.pcwLoadingAgent = (result) => {
                     <p><strong>Agent Connected:</strong> <span style="color:${connected ? "#22C55E" : "#F59E0B"}">${connected ? "Yes" : "No"}</span></p>
                     <p><strong>Agent Type:</strong> ${escapeHtml(data.agentType || "none")}</p>
                     <p><strong>Platform:</strong> ${escapeHtml(data.platform || navigator.platform || "Unknown")}</p>
-                    <p><strong>Last Health Check:</strong> ${data.lastHealthCheck || "\u2014"}</p>
+                    <p><strong>Last Health Check:</strong> ${data.lastHealthCheck ? escapeHtml(String(data.lastHealthCheck)) : "\u2014"}</p>
                 </div>
                 <div style="margin-top:16px;">
                     <button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwRefreshStatus()">Refresh Status</button>
                 </div>
             </div>
             <div class="pcw-card">
-                <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pair Mobile Device</h3><p class="pcw-card-subtitle">Native agent for Android/iOS</p></div></div>
+                <div class="pcw-card-header"><span class="pcw-card-icon">&#128241;</span><div><h3 class="pcw-card-title">Pair Mobile or Desktop Agent</h3><p class="pcw-card-subtitle">Native agent for Windows/Android/iOS</p></div></div>
                 <div style="font-size:0.88rem;line-height:1.6;">
-                    <p>Requires the PC Cleaner backend pairing service. Available when connected to a compatible host/agent.</p>
+                    <p>Requires an active signed-in session and a configured HTTPS server origin.</p>
                     ${data.mode === "local"
                         ? `<div class="pcw-mode-notice warn" style="margin-top:8px;"><strong>Pairing is a cloud feature.</strong> Local-only mode does not support device pairing — this workspace runs fully offline with no account or cloud dependency.</div>`
-                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${connected ? "" : "disabled"}>Create Pairing Code</button>
+                        : `<button class="pcw-btn pcw-btn-outline pcw-btn-sm" onclick="pcwCreatePairing()" ${data.success === true && data.authenticated !== false ? "" : "disabled"}>Create Pairing Code</button>
                     <div id="pcwPairingBox" style="margin-top:12px;"></div>`}
                 </div>
             </div>
@@ -1511,7 +2172,7 @@ window.pcwLoadingAgent = (result) => {
         try {
             await api.status();
             notify("Status refreshed.", "success");
-            router.go("settings");
+            router.go(router.current || "dashboard");
         } catch (err) {
             notify("Refresh failed: " + escapeHtml(err.message), "error");
         }

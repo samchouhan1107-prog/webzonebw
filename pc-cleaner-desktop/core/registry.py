@@ -13,17 +13,24 @@ command execution.
 from __future__ import annotations
 
 import os
-import winreg
+try:
+    import winreg
+except ImportError:  # Non-Windows environment (e.g., Linux CI/tests)
+    winreg = None
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
 
 # Registry roots we may touch (user-configurable, never HKLM system-critical
 # beyond the explicitly supported uninstall/run keys).
-ROOTS = {
-    "HKEY_CURRENT_USER": winreg.HKEY_CURRENT_USER,
-    "HKEY_LOCAL_MACHINE": winreg.HKEY_LOCAL_MACHINE,
-}
+ROOTS = (
+    {
+        "HKEY_CURRENT_USER": winreg.HKEY_CURRENT_USER,
+        "HKEY_LOCAL_MACHINE": winreg.HKEY_LOCAL_MACHINE,
+    }
+    if winreg is not None
+    else {}
+)
 
 # Explicitly supported, verified-safe issue categories.
 # Each check is read-only until the user confirms a fix.
@@ -100,6 +107,7 @@ def _protected(hive_name: str, key_path: str) -> bool:
     protected_prefixes = (
         "hkey_local_machine\\system\\",
         "hkey_local_machine\\software\\microsoft\\windows nt\\currentversion\\",
+        "hkey_local_machine\\software\\wow6432node\\microsoft\\windows nt\\currentversion\\",
         "hkey_local_machine\\software\\classes\\clsid\\",
         "hkey_current_user\\software\\microsoft\\windows nt\\currentversion\\",
     )
@@ -225,8 +233,8 @@ def detect_issues() -> List[RegistryIssue]:
                                             found = False
                                             for root_hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
                                                 try:
-                                                    winreg.OpenKey(root_hive, cls_root, 0)
-                                                    found = True
+                                                    with winreg.OpenKey(root_hive, cls_root, 0):
+                                                        found = True
                                                     break
                                                 except (OSError, FileNotFoundError):
                                                     continue
@@ -290,7 +298,7 @@ def apply_fix(issue: RegistryIssue, backup: BackupRecord) -> dict:
             or issue.category not in ("broken_startup_entries", "invalid_file_associations")
             or issue.hive not in ROOTS or _protected(issue.hive, issue.key_path)
             or backup.hive != issue.hive or backup.key_path != issue.key_path
-            or backup.value_name != (issue.value_name or "")):
+            or (backup.value_name or "") != (issue.value_name or "")):
         return {"success": False, "error": "Unsupported or incomplete backup for this registry change."}
 
     try:
@@ -304,19 +312,7 @@ def apply_fix(issue: RegistryIssue, backup: BackupRecord) -> dict:
             backup.previous_value,
             backup.value_type,
         )
-        if issue.category == "unused_uninstall_entries":
-            # Delete the orphaned uninstall subkey
-            hive = ROOTS[issue.hive]
-            parent_key_path = issue.key_path.rsplit("\\", 1)[0]
-            subname = issue.key_path.rsplit("\\", 1)[-1]
-            with _open_key(issue.hive, parent_key_path, write=True) as parent:
-                winreg.DeleteKey(parent, subname)
-        elif issue.category == "broken_startup_entries":
-            # Delete the broken startup value
-            with _open_key(issue.hive, issue.key_path, write=True) as key:
-                winreg.DeleteValue(key, issue.value_name or "")
-        elif issue.category == "invalid_file_associations":
-            # Delete the invalid UserChoice ProgId value
+        if issue.category in ("broken_startup_entries", "invalid_file_associations"):
             with _open_key(issue.hive, issue.key_path, write=True) as key:
                 winreg.DeleteValue(key, issue.value_name or "")
         else:
@@ -333,36 +329,34 @@ def restore_backup(backup: BackupRecord) -> dict:
     """Restore a previously-backed-up registry value. Returns success/fail."""
     from .db import mark_registry_restored
     result = {"success": False, "error": None}
+    if winreg is None:
+        return {"success": False, "error": "Registry restore is only available on Windows."}
     try:
         hive = ROOTS[backup.hive]
-        # Recreate the value under its key
-        # Ensure parent key exists
+        if backup.value_type == "REG_SZ":
+            reg_type, reg_val = winreg.REG_SZ, backup.previous_value or ""
+        elif backup.value_type == "REG_EXPAND_SZ":
+            reg_type, reg_val = winreg.REG_EXPAND_SZ, backup.previous_value or ""
+        elif backup.value_type == "REG_DWORD":
+            reg_type, reg_val = winreg.REG_DWORD, int(backup.previous_value or 0)
+        elif backup.value_type == "REG_QWORD":
+            reg_type, reg_val = winreg.REG_QWORD, int(backup.previous_value or 0)
+        else:
+            return {"success": False, "error": f"Unsupported backup value type for restore: {backup.value_type}"}
+
         try:
             with _open_key(backup.hive, backup.key_path, write=True) as key:
-                if backup.value_type == "REG_SZ" or backup.value_type == "REG_EXPAND_SZ":
-                    winreg.SetValueEx(key, backup.value_name or "", 0,
-                                      winreg.REG_SZ, backup.previous_value or "")
-                elif backup.value_type == "REG_DWORD":
-                    winreg.SetValueEx(key, backup.value_name or "", 0,
-                                      winreg.REG_DWORD, int(backup.previous_value or 0))
-                elif backup.value_type == "REG_QWORD":
-                    winreg.SetValueEx(key, backup.value_name or "", 0,
-                                      winreg.REG_QWORD, int(backup.previous_value or 0))
-                else:
-                    winreg.SetValueEx(key, backup.value_name or "", 0,
-                                      winreg.REG_SZ, backup.previous_value or "")
+                winreg.SetValueEx(key, backup.value_name or "", 0, reg_type, reg_val)
         except FileNotFoundError:
-            # Parent key missing; create it
             parent_path = backup.key_path.rsplit("\\", 1)[0]
             keyname = backup.key_path.rsplit("\\", 1)[-1]
             with winreg.CreateKeyEx(hive, parent_path, 0,
                                     winreg.KEY_WRITE | winreg.KEY_WOW64_64KEY) as parent:
                 with winreg.CreateKeyEx(parent, keyname, 0,
                                         winreg.KEY_WRITE | winreg.KEY_WOW64_64KEY) as key:
-                    winreg.SetValueEx(key, backup.value_name or "", 0,
-                                      winreg.REG_SZ, backup.previous_value or "")
+                    winreg.SetValueEx(key, backup.value_name or "", 0, reg_type, reg_val)
         mark_registry_restored(backup.backup_id)
         result["success"] = True
-    except (OSError, PermissionError, ValueError) as e:
+    except (OSError, PermissionError, ValueError, KeyError) as e:
         result["error"] = str(e)
     return result
