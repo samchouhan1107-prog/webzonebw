@@ -34,6 +34,8 @@ The native dashboard displays device, battery and storage measurements, lets the
 
 ## Building
 
+The launcher uses the supplied WebZoneBW logo as its adaptive foreground at `app/src/main/res/drawable-nodpi/ic_launcher_foreground.png`, with the launcher definitions in `app/src/main/res/mipmap-anydpi-v26`.
+
 1. Open `android-agent/` in Android Studio (Ladybug or newer).
 2. Let Gradle sync (needs JDK 17).
 3. `Build > Build Bundle(s)/APK(s) > Build APK(s)` for a debug APK.

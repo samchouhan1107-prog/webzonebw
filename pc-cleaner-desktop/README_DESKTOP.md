@@ -21,6 +21,8 @@ Progress is based on known scan phases or enumerated items. When the total is no
 
 Requirements: Windows, Python 3.8+, and PyInstaller from `requirements.txt`.
 
+The app icon is `resources/icon.ico`, generated from the shared WebZoneBW PC Cleaner shield/check mark. New builds include it automatically.
+
 ```bat
 python -m pip install -r requirements.txt
 python build.py

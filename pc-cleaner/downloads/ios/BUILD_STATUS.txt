@@ -2,15 +2,16 @@ WEBZONEBW PC Cleaner for iOS / iPadOS
 
 Supported source target: iOS 16 / iPadOS 16 and newer.
 SwiftUI Project Bundle: AVAILABLE NOW
-  File: WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip (13,307 bytes, 9 files)
+  File: WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip (215,716 bytes, 25 files)
   Download: /api/pc-cleaner/download-source/ios
-  SHA-256: fd6829d17023b0afd93330c1ec21f11113cb929754f58318f35f5b0f67140916
-  Includes: Package.swift, Info.plist, SwiftUI CleanerCore source, CleanerCoreTests, build-ios-check.sh.
+  SHA-256: 08fdefb4163467b59937d36045752682e98edc8db7a378115dffc66fdcacaf86
+  Includes: Package.swift, Info.plist, SwiftUI source, CleanerCoreTests, shared AppIcon asset set, build-ios-check.sh.
 
-Installable IPA: NOT BUILT (requires macOS, Xcode 15+, signing team, and device test).
+Installable IPA: NOT BUILT. The source ZIP contains Swift package/app source and tests, but no Xcode app target or IPA. Building/installing requires macOS, Xcode 15+, an iOS App target, signing, and device testing.
 
 Quick Start (from the downloaded ZIP):
 1. Extract WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip on macOS
-2. Open or create an iOS 16+ App target in Xcode with Sources/CleanerCore/*.swift and Info.plist
-3. Run SafetyRulesTests (or ./build-ios-check.sh) and test on a physical iPhone or iPad.
-4. iOS sandboxing blocks clearing other apps' caches or managing their trash.
+2. Open Package.swift in Xcode to inspect the source, then create an iOS 16+ App target and add Sources/CleanerCore/*.swift plus Info.plist.
+3. Set bundle ID in.webzonebw.pccleaner.agent and a signing team, run ./build-ios-check.sh to check the Swift package, then run the app on an iOS 16+ simulator or device.
+4. Use Product > Archive in Xcode to create an IPA after device validation.
+5. iOS sandboxing blocks clearing other apps' caches or managing their trash.

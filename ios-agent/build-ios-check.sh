@@ -7,9 +7,11 @@ if ! command -v swift >/dev/null 2>&1; then
   exit 1
 fi
 swift --version
-echo "To build an installable IPA on macOS:"
-echo "  1. Create or open an iOS App target in Xcode targeting iOS 16+."
-echo "  2. Add Sources/CleanerCore/*.swift and Info.plist to the target."
-echo "  3. Select your Apple Developer Signing Team and Bundle ID in.webzonebw.pccleaner.agent."
-echo "  4. Run Product > Test on an iOS 16+ simulator or device, then Product > Archive."
-swift test || true
+echo "Checking the Swift package (tests must pass):"
+swift test
+echo
+echo "To build an installable app on macOS:"
+echo "  1. Open Package.swift in Xcode and create an iOS App target."
+echo "  2. Add Sources/CleanerCore/*.swift and Info.plist to the app target."
+echo "  3. Set bundle ID in.webzonebw.pccleaner.agent and select your signing team."
+echo "  4. Run on an iOS 16+ simulator or device, then Product > Archive to create an IPA."

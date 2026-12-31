@@ -2792,7 +2792,7 @@ const PC_CLEANER_DOWNLOAD_TARGETS = {
         relativePath: "pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
         downloadUrl: "/pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
         filename: "WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
-        expectedSha256: "f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906",
+        expectedSha256: "c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6",
         statusUrl: "/pc-cleaner/downloads/windows/BUILD_STATUS.txt",
         supportedOs: "Windows 10 / Windows 11 (x64)",
         cleanupEnabled: false,

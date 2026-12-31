@@ -35,7 +35,11 @@ The SwiftUI dashboard shows iOS/iPadOS model and OS information, current charge 
 
 ## Building
 
-This checkout currently has `Package.swift` but no `CleanerAgent.xcodeproj` or Swift test source directory. The SwiftUI source therefore has not been built as an installable iOS app. An Xcode app target, signing settings and device tests are blockers before an IPA or TestFlight build can be claimed.
+This checkout contains a Swift package with the SwiftUI app source and safety tests, but no `.xcodeproj` app target. The package is downloadable and reviewable as source; an Xcode app target, signing settings, and device tests are still required before an IPA or TestFlight build can be produced.
+
+To create an installable app on macOS, open `Package.swift` in Xcode to inspect and test the package, create an iOS App target, add the included Swift sources and `Info.plist` to that target, set the bundle identifier and signing team, then run it on an iOS 16+ simulator or device. This source ZIP does not contain an installable IPA.
+
+The shared WebZoneBW shield/check app icon is in `Assets.xcassets/AppIcon.appiconset`. Set the app target's App Icon asset to `AppIcon` in Xcode.
 
 ## Privacy disclosures required before release
 

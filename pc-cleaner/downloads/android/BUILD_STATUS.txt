@@ -2,9 +2,9 @@ WEBZONEBW PC Cleaner for Android
 
 Supported source target: Android 8.0 (API 26) and newer.
 Android Studio Project Bundle: AVAILABLE NOW
-  File: WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip (25,675 bytes, 25 files)
+  File: WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip (61,740 bytes, 25 files)
   Download: /api/pc-cleaner/download-source/android
-  SHA-256: 803d3722401c3337fef81b0aa3b5e32e2afca9cd2ca577857ba9bd0404470365
+  SHA-256: 45f89f188113a619d9d9e2769eaef8d37eddfebac3422404c43c805ed2110103
   Includes: complete Kotlin/Compose source, AndroidManifest.xml, adaptive launcher icons,
   network_security_config.xml, data_extraction_rules.xml, unit tests, build-android.bat/.sh.
 

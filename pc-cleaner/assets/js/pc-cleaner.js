@@ -306,7 +306,7 @@ window.pcwLoadingAgent = (result) => {
     }
 
     // ---------- Shared platform, install-guide, matrix, safety & FAQ helpers ----------
-    const PCW_WIN_SHA256 = "f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906";
+    const PCW_WIN_SHA256 = "c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6";
 
     function detectClientPlatform() {
         const ua = (navigator.userAgent || "").toLowerCase();
@@ -373,14 +373,18 @@ window.pcwLoadingAgent = (result) => {
                 osReq: "Windows 10 / 11 x64",
                 format: "Portable EXE (not setup)",
                 version: "Candidate 1.0.7",
-                statusLabel: "Not in deployment",
-                statusTone: "is-warn",
+                statusLabel: "Portable EXE available",
+                statusTone: "is-ok",
                 detailId: "windows-file-details",
                 slotId: "pcwWinDownloadSlot",
                 shaId: "windows-sha256",
-                detailHtml: "<strong>Download unavailable:</strong> candidate 1.0.7 portable EXE is not present in this deployment yet. Desktop cleanup remains disabled (<code>CLEANUP_ENABLED = False</code>) pending native Windows safety validation.",
+                detailHtml: "<strong>Windows portable EXE available:</strong> download candidate 1.0.7 with the button below. Desktop cleanup remains disabled (<code>CLEANUP_ENABLED = False</code>) pending native Windows safety validation.",
                 sha256: PCW_WIN_SHA256,
                 buttonLabel: "Windows EXE not available yet",
+                downloadUrl: "/pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
+                downloadFilename: "WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
+                sourceDownloadUrl: "/api/pc-cleaner/download-source/windows",
+                sourceFilename: "WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip",
                 buildStatusUrl: "/pc-cleaner/downloads/windows/BUILD_STATUS.txt",
             },
             {
@@ -396,8 +400,10 @@ window.pcwLoadingAgent = (result) => {
                 statusTone: "is-warn",
                 detailId: "android-install-status",
                 slotId: "pcwAndroidDownloadSlot",
-                detailHtml: "<strong>Install unavailable:</strong> no APK has been generated. Build and test <code>/android-agent</code> in Android Studio on an API 26+ device or emulator.",
+                detailHtml: "<strong>Source project available:</strong> download the Android Studio project below. No installable APK has been built yet; build and test it with Android Studio on an API 26+ device or emulator.",
                 buttonLabel: "Android APK not available yet",
+                sourceDownloadUrl: "/api/pc-cleaner/download-source/android",
+                sourceFilename: "WEBZONEBW-PC-Cleaner-Android-Source-1.0.0.zip",
                 buildStatusUrl: "/pc-cleaner/downloads/android/BUILD_STATUS.txt",
             },
             {
@@ -413,8 +419,10 @@ window.pcwLoadingAgent = (result) => {
                 statusTone: "is-warn",
                 detailId: "ios-install-status",
                 slotId: "pcwIosDownloadSlot",
-                detailHtml: "<strong>Install unavailable:</strong> no IPA has been generated. Requires an Xcode app target, signing team, and device test on macOS.",
+                detailHtml: "<strong>SwiftUI source available:</strong> download the iOS source project below. No IPA has been built; an Xcode app target, signing team, and device test on macOS are still required.",
                 buttonLabel: "iOS IPA not available yet",
+                sourceDownloadUrl: "/api/pc-cleaner/download-source/ios",
+                sourceFilename: "WEBZONEBW-PC-Cleaner-iOS-Source-1.0.0.zip",
                 buildStatusUrl: "/pc-cleaner/downloads/ios/BUILD_STATUS.txt",
             },
         ];
@@ -456,10 +464,10 @@ window.pcwLoadingAgent = (result) => {
                     </div>` : ""}
                     <div class="pcw-platform-actions">
                         <span id="${escapeHtml(prefix)}-${escapeHtml(p.id)}-source-slot">
-                            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>Checking source bundle…</button>
+                            <a class="pcw-btn pcw-btn-primary pcw-btn-sm" href="${escapeHtml(p.sourceDownloadUrl)}" download="${escapeHtml(p.sourceFilename)}">Download ${escapeHtml(p.name)} source ZIP</a>
                         </span>
                         <span id="${escapeHtml(prefix === "pc" ? p.slotId : prefix + "-" + p.id + "-slot")}">
-                            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>${escapeHtml(p.buttonLabel)}</button>
+                            ${p.downloadUrl ? `<a class="pcw-btn pcw-btn-primary pcw-btn-sm" href="${escapeHtml(p.downloadUrl)}" download="${escapeHtml(p.downloadFilename)}">Download Windows portable EXE (1.0.7)</a>` : `<button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled>${escapeHtml(p.buttonLabel)}</button>`}
                         </span>
                         <button type="button" class="pcw-btn ${isSelected ? "pcw-btn-primary" : "pcw-btn-outline"} pcw-btn-sm" data-platform-select="${escapeHtml(p.selectValue)}" aria-pressed="${isSelected ? "true" : "false"}">
                             ${isSelected ? "Selected for this browser" : `Select ${escapeHtml(p.name)}`}
@@ -602,8 +610,8 @@ window.pcwLoadingAgent = (result) => {
 
                 <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-windows" aria-labelledby="${escapeHtml(prefix)}-tab-windows" ${current !== "windows" ? "hidden" : ""}>
                     <ol class="pcw-guide-list">
-                        <li><strong>Current status:</strong> Candidate 1.0.7 portable EXE is not bundled in this Linux deployment yet. You can compile it locally on Windows 10/11 (x64) with Python.</li>
-                        <li><strong>Verify before launching:</strong> Compare your file&apos;s SHA-256 checksum against the recorded candidate hash (<code>${PCW_WIN_SHA256.slice(0, 16)}…</code>).</li>
+                        <li><strong>One-click download:</strong> use <em>Download Windows portable EXE (1.0.7)</em> on the Windows card above. This is a portable app, not a setup installer.</li>
+                        <li><strong>Verify before launching:</strong> compare the downloaded file&apos;s SHA-256 checksum against <code>${PCW_WIN_SHA256}</code>.</li>
                         <li><strong>SmartScreen note:</strong> Unsigned candidate builds display a Windows SmartScreen warning. Only run builds you compiled yourself or verified by checksum.</li>
                         <li><strong>Cleanup safety gate:</strong> <code>CLEANUP_ENABLED</code> remains <code>False</code> until Recycle Bin moves and lock handling are verified natively on Windows.</li>
                     </ol>
@@ -625,18 +633,18 @@ window.pcwLoadingAgent = (result) => {
 
                 <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-android" aria-labelledby="${escapeHtml(prefix)}-tab-android" ${current !== "android" ? "hidden" : ""}>
                     <ol class="pcw-guide-list">
-                        <li><strong>Requirements:</strong> Android Studio with Android SDK targeting API 26 (Android 8.0) or newer, plus a device or emulator.</li>
-                        <li><strong>Open the project:</strong> Import the <code>/android-agent</code> folder in Android Studio and let Gradle sync dependencies.</li>
-                        <li><strong>Build &amp; test:</strong> Run unit tests, build a debug or signed APK, and verify own-app cache cleanup and Storage Access Framework file analysis.</li>
+                        <li><strong>One-click source download:</strong> use <em>Download Android Studio Project (ZIP)</em> on the Android card above, then extract it.</li>
+                        <li><strong>Requirements:</strong> Android Studio, JDK 17, Android SDK 34, and an API 26+ device or emulator.</li>
+                        <li><strong>Build &amp; install:</strong> open the extracted project folder in Android Studio, wait for Gradle sync, then choose <em>Run</em>. Android Studio installs the debug build on the selected device. No ready-made APK is published yet.</li>
                         <li><strong>Platform limit:</strong> Android blocks third-party apps from silently clearing other apps&apos; caches or emptying system trash — use Android Settings for other apps.</li>
                     </ol>
                 </div>
 
                 <div class="pcw-guide-panel" role="tabpanel" id="${escapeHtml(prefix)}-panel-ios" aria-labelledby="${escapeHtml(prefix)}-tab-ios" ${current !== "ios" ? "hidden" : ""}>
                     <ol class="pcw-guide-list">
-                        <li><strong>Requirements:</strong> macOS with Xcode supporting iOS 16 / iPadOS 16 or newer and an Apple Developer signing team.</li>
-                        <li><strong>Configure target:</strong> Open <code>/ios-agent</code>, create or attach the Xcode app target, and configure code signing.</li>
-                        <li><strong>Build &amp; verify:</strong> Test confirmed own-app cache cleanup and document-picker file analysis on a physical iPhone or iPad.</li>
+                        <li><strong>One-click source download:</strong> use <em>Download iOS SwiftUI Project (ZIP)</em> on the iOS card above, then extract it on a Mac.</li>
+                        <li><strong>Requirements:</strong> macOS with Xcode 15+, iOS 16 / iPadOS 16 SDK, and an Apple signing team for device installation.</li>
+                        <li><strong>Build &amp; install:</strong> open the package in Xcode to review and test the SwiftUI source. The ZIP does not include an Xcode app project, so create an iOS App target, add the included Swift files and <code>Info.plist</code>, set signing, then Run on a device. No ready-made IPA is published yet.</li>
                         <li><strong>Platform limit:</strong> iOS sandboxing prevents any third-party app from clearing other apps&apos; caches or managing their trash.</li>
                     </ol>
                 </div>
@@ -664,7 +672,7 @@ window.pcwLoadingAgent = (result) => {
             ],
             [
                 "Why are the Windows, Android, and iOS download buttons disabled right now?",
-                "No placeholder binaries are published here. This server checks real files on disk via <code>/api/pc-cleaner/downloads-status</code>. Once a verified Windows EXE is placed at <code>pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe</code>, the Windows download button enables automatically with live size and SHA-256 details.",
+                "The Windows 1.0.7 portable EXE and source ZIP are available from the Install &amp; Devices tab. Android and iOS source ZIPs are also available there; installable APK and IPA builds are not published yet.",
             ],
             [
                 "Why is Windows desktop cleanup still safety-gated?",

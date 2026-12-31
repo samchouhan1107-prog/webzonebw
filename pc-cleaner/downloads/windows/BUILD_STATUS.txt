@@ -3,14 +3,16 @@ WEBZONEBW PC Cleaner for Windows
 Target OS / Architecture: Windows 10 / Windows 11 (x64)
 Candidate version: 1.0.7 (portable EXE; not a setup installer)
 Source & Launcher Bundle: AVAILABLE NOW
-  File: WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip (110,211 bytes, 43 files)
+  File: WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip (132,317 bytes, 44 files)
   Download: /api/pc-cleaner/download-source/windows
-  SHA-256: a8195e9ca19632dd185b13f9dc174fc9015b7d89095ecc955109f7c3a9265299
-  Includes: full Python core/ui source, tests, launch-from-source.bat, build-and-verify.bat, Inno Setup script.
+  SHA-256: 2725305d659290334f5aae53a0fcf2a670283a402e2d8069f4acf553b6509bfe
+  Includes: full Python core/ui source, tests, WebZoneBW app icon, launch-from-source.bat, build-and-verify.bat, Inno Setup script.
 
 Compiled EXE status:
-  Expected SHA-256 (prior candidate record): f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906
-  Artifact in this workspace: NOT PRESENT (not downloadable until compiled on Windows).
+  Expected SHA-256: c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6
+  Artifact: AVAILABLE at /pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe
+  Size: 13,860,583 bytes
+  SHA-256: c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6 (verified)
 
 Safety Status:
 - Desktop cleanup is DISABLED (CLEANUP_ENABLED = False) pending native Windows
@@ -24,3 +26,8 @@ Windows Quick Start (from the downloaded ZIP):
 3. To test and build the standalone EXE: double-click build-and-verify.bat
 4. Optional publish path: copy dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe to
    pc-cleaner\downloads\WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe
+
+Windows Quick Start (portable EXE):
+1. Download WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe from the Install & Devices tab.
+2. Verify the SHA-256 above with `certutil -hashfile WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe SHA256`.
+3. Run the EXE. It is portable and does not run a setup wizard.
