@@ -1,0 +1,12 @@
+WEBZONEBW PC Cleaner for iOS / iPadOS
+
+Supported source target: iOS 16 and newer.
+Installable IPA: NOT BUILT.
+
+SwiftUI source is in /ios-agent. It supports own-app cache cleanup after user
+confirmation and analysis of user-picked files. iOS does not allow this app to
+clear other apps' caches or manage their trash.
+
+Build blocker: an Xcode app project, signing configuration, Xcode build and
+device test are still required on macOS. This workspace does not have Xcode or
+Swift. No IPA download is offered until those steps have completed.

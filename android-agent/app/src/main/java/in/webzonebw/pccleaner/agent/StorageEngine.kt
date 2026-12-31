@@ -3,6 +3,10 @@ package in.webzonebw.pccleaner.agent
 // Part 1 — public API surface
 
 import android.content.Context
+import android.provider.OpenableColumns
+import android.net.Uri
+import java.io.File
+import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,6 +22,14 @@ import org.json.JSONObject
  *   confirmation on the web UI or in this app's UI.
  */
 class StorageEngine(private val context: Context) {
+
+    data class PickedItem(
+        val uri: Uri,
+        val name: String,
+        val sizeBytes: Long?,
+        val sha256: String?,
+        val isLarge: Boolean
+    )
 
     companion object {
         // System/personal dirs that must NEVER appear as cleanup targets.
@@ -46,9 +58,9 @@ class StorageEngine(private val context: Context) {
         val externalAppDir = context.getExternalFilesDir(null)
 
         val appUsage = JSONObject().apply {
-            put("cacheBytes", dirSize(cacheDir))
-            put("filesBytes", dirSize(filesDir))
-            put("externalFilesBytes", if (externalAppDir != null) dirSize(externalAppDir) else 0L)
+            put("cacheBytes", dirSize(cacheDir) ?: JSONObject.NULL)
+            put("filesBytes", dirSize(filesDir) ?: JSONObject.NULL)
+            put("externalFilesBytes", externalAppDir?.let { dirSize(it) } ?: JSONObject.NULL)
         }
         result.put("appSandbox", appUsage)
 
@@ -67,8 +79,8 @@ class StorageEngine(private val context: Context) {
                         put("usedBytes", stat.totalBytes - stat.availableBytes)
                     }
                 )
-            } catch (e: Exception) {
-                // StatFs can fail on some volumes; report zero rather than crash.
+            } catch (_: Exception) {
+                // An empty volume list is explicitly unavailable, never a zero-capacity claim.
             }
         }
         result.put("volumes", volumes)
@@ -76,21 +88,26 @@ class StorageEngine(private val context: Context) {
         return result
     }
 
-    /** Recursive size of a directory. Returns 0 on any failure. */
-    private fun dirSize(dir: java.io.File?): Long {
-        if (dir == null || !dir.exists()) return 0L
+    /** Recursive size of a readable directory, or null when it cannot be measured. */
+    private fun dirSize(dir: java.io.File?): Long? {
+        if (dir == null || !dir.exists() || !dir.isDirectory || !dir.canRead()) return null
         var total = 0L
         val stack = ArrayDeque<java.io.File>()
         stack.add(dir)
         while (stack.isNotEmpty()) {
             val current = stack.removeLast()
-            val files = current.listFiles() ?: continue
+            val files = current.listFiles() ?: return null
             for (f in files) {
-                if (f.isDirectory) stack.add(f) else total += f.length()
+                if (java.nio.file.Files.isSymbolicLink(f.toPath())) return null
+                if (f.isDirectory) stack.add(f)
+                else if (f.isFile && f.canRead()) total += f.length()
+                else return null
             }
         }
         return total
     }
+
+    private fun entrySize(file: File): Long? = if (file.isFile) file.length() else dirSize(file)
 
     /**
      * Scan app-sandbox cache directories for cleanable items.
@@ -100,6 +117,7 @@ class StorageEngine(private val context: Context) {
         val items = JSONArray()
         var totalBytes = 0L
         var totalFiles = 0
+        var complete = true
 
         val candidates = listOfNotNull(
             context.cacheDir,
@@ -111,11 +129,17 @@ class StorageEngine(private val context: Context) {
             stack.add(root)
             while (stack.isNotEmpty()) {
                 val current = stack.removeLast()
-                val children = current.listFiles() ?: continue
+                val children = current.listFiles()
+                if (children == null) {
+                    complete = false
+                    continue
+                }
                 for (f in children) {
-                    if (f.isDirectory) {
+                    if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                        complete = false
+                    } else if (f.isDirectory) {
                         stack.add(f)
-                    } else {
+                    } else if (f.isFile && f.canRead()) {
                         totalBytes += f.length()
                         totalFiles++
                         items.put(
@@ -125,6 +149,8 @@ class StorageEngine(private val context: Context) {
                                 put("category", "app-cache")
                             }
                         )
+                    } else {
+                        complete = false
                     }
                 }
             }
@@ -133,8 +159,55 @@ class StorageEngine(private val context: Context) {
         return JSONObject().apply {
             put("category", "app-cache")
             put("filesFound", totalFiles)
-            put("spaceRecoverableBytes", totalBytes)
+            put("spaceRecoverableBytes", if (complete) totalBytes else JSONObject.NULL)
+            put("measurementComplete", complete)
             put("items", items)
+        }
+    }
+
+    /** Read-only size and duplicate analysis of files the user picked in Android's file picker. */
+    fun analyzePickedFiles(uris: List<Uri>, largeThresholdBytes: Long = 100L * 1024 * 1024): List<PickedItem> =
+        uris.distinct().map { uri ->
+            val metadata = queryMetadata(uri)
+            val size = metadata.second ?: querySize(uri)
+            PickedItem(uri, metadata.first, size, sha256(uri), size != null && size >= largeThresholdBytes)
+        }
+
+    /** Clear only this app's cache after an explicit in-app confirmation. */
+    fun clearOwnCache(confirm: Boolean): JSONObject {
+        if (!confirm) return JSONObject().put("status", "rejected").put("reason", "confirmation-required")
+        val roots = listOfNotNull(context.cacheDir, context.externalCacheDir).distinctBy { it.canonicalPath }
+        var beforeBytes = 0L
+        var removedBytes = 0L
+        var sizesMeasured = true
+        var failed = false
+        for (root in roots) {
+            val children = root.listFiles()
+            if (children == null) {
+                failed = true
+                continue
+            }
+            for (child in children) {
+                if (java.nio.file.Files.isSymbolicLink(child.toPath())) {
+                    failed = true
+                    sizesMeasured = false
+                    continue
+                }
+                val size = entrySize(child)
+                if (size == null) sizesMeasured = false else beforeBytes += size
+                if (child.deleteRecursively()) {
+                    if (size != null) removedBytes += size
+                } else failed = true
+            }
+        }
+        val remainingSizes = roots.map { dirSize(it) }
+        return JSONObject().apply {
+            put("status", if (failed || !sizesMeasured) "partial" else "completed")
+            put("cacheBytesBefore", if (sizesMeasured) beforeBytes else JSONObject.NULL)
+            put("cacheBytesRemoved", if (sizesMeasured) removedBytes else JSONObject.NULL)
+            put("cacheBytesRemaining", if (remainingSizes.all { it != null }) remainingSizes.filterNotNull().sum() else JSONObject.NULL)
+            put("diskSpaceReclaimed", JSONObject.NULL) // Global free-space deltas are not attributable to this cache operation.
+            put("measuredAt", System.currentTimeMillis())
         }
     }
 
@@ -169,7 +242,7 @@ class StorageEngine(private val context: Context) {
         for (uri in uris) {
             try {
                 val size = querySize(uri)
-                if (size > 0) {
+                if (size != null && size > 0) {
                     bySize.getOrPut(size) { mutableListOf() }.add(uri)
                 }
             } catch (e: Exception) {
@@ -238,9 +311,9 @@ class StorageEngine(private val context: Context) {
                     continue
                 }
                 // Only allow deletion inside the app's own cache dirs.
-                val inCache = file.absolutePath.startsWith(context.cacheDir.absolutePath) ||
-                    (context.externalCacheDir != null &&
-                        file.absolutePath.startsWith(context.externalCacheDir!!.absolutePath))
+                val candidate = file.canonicalFile
+                val roots = listOfNotNull(context.cacheDir, context.externalCacheDir).map { it.canonicalFile }
+                val inCache = roots.any { root -> candidate.toPath().startsWith(root.toPath()) && candidate != root }
                 if (!inCache) {
                     errors.put(JSONObject().put("path", raw).put("error", "outside-sandbox"))
                     continue
@@ -259,7 +332,11 @@ class StorageEngine(private val context: Context) {
 
         val after = storageAnalysis()
         return JSONObject().apply {
-            put("status", "completed")
+            put("status", when {
+                errors.length() == 0 -> "completed"
+                deleted > 0 -> "partial"
+                else -> "failed"
+            })
             put("filesDeleted", deleted)
             put("spaceFreedBytes", freed)
             put("before", before)
@@ -268,24 +345,46 @@ class StorageEngine(private val context: Context) {
         }
     }
 
-    private fun querySize(uri: android.net.Uri): Long {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            var total = 0L
-            val buffer = ByteArray(8192)
-            while (true) {
-                val read = stream.read(buffer)
-                if (read <= 0) break
-                total += read
-            }
-            return total
+    private fun queryMetadata(uri: Uri): Pair<String, Long?> {
+        val fallbackName = uri.lastPathSegment?.substringAfterLast('/') ?: "Picked file"
+        return try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    val name = if (nameIndex >= 0) cursor.getString(nameIndex) ?: fallbackName else fallbackName
+                    val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null
+                    name to size
+                } else fallbackName to null
+            } ?: (fallbackName to null)
+        } catch (_: Exception) {
+            fallbackName to null
         }
-        return 0L
     }
 
-    private fun sha256(uri: android.net.Uri): String? {
+    private fun querySize(uri: Uri): Long? {
+        return try {
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { stream ->
+                var total = 0L
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                }
+                total
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun sha256(uri: Uri): String? {
         return try {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { stream ->
                 val buffer = ByteArray(8192)
                 while (true) {
                     val read = stream.read(buffer)

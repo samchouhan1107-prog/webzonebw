@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import os
 import sys
 import tempfile
@@ -12,6 +13,46 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from core import cleaner, scanner, system, db, diagnostics, registry  # noqa: E402
+from core import diagnostic_engine, repair_execution  # noqa: E402
+
+
+class UiImportScopeTests(unittest.TestCase):
+    def test_threading_imports_are_module_scoped_for_worker_pages(self):
+        ui_dir = ROOT / "ui"
+        modules = (
+            "junk_cleaner.py", "deep_clean.py", "large_files.py", "downloads.py",
+            "installed_apps.py", "smart_scan.py", "shortcuts.py", "startup.py",
+        )
+        for name in modules:
+            with self.subTest(module=name):
+                tree = ast.parse((ui_dir / name).read_text(encoding="utf-8"))
+                module_imports = [node for node in tree.body if isinstance(node, ast.Import)]
+                self.assertTrue(any(alias.name == "threading" for node in module_imports for alias in node.names))
+                local_imports = [
+                    node for node in ast.walk(tree)
+                    if isinstance(node, ast.Import)
+                    and any(alias.name == "threading" for alias in node.names)
+                    and node not in module_imports
+                ]
+                self.assertEqual(local_imports, [])
+
+    def test_junk_scan_start_constructs_cancel_event_and_worker(self):
+        from ui import junk_cleaner
+
+        view = object.__new__(junk_cleaner.JunkCleanerView)
+        view.scan_btn = mock.Mock()
+        view.clean_btn = mock.Mock()
+        view.frame = mock.Mock()
+        view.palette = {}
+        dialog = mock.Mock()
+        with mock.patch.object(view, "_clear_results"), \
+             mock.patch.object(junk_cleaner, "ProgressDialog", return_value=dialog), \
+             mock.patch.object(junk_cleaner.threading, "Thread") as thread_factory:
+            view._start_scan()
+
+        dialog.set_cancel_handler.assert_called_once()
+        thread_factory.assert_called_once()
+        thread_factory.return_value.start.assert_called_once()
 
 
 class PathSafetyTests(unittest.TestCase):
@@ -111,9 +152,12 @@ class ScanProgressTests(unittest.TestCase):
 
 
 class CleanupSafetyTests(unittest.TestCase):
-    def test_destructive_cleanup_is_disabled_by_default(self):
+    def test_desktop_cleanup_is_disabled_until_safety_validation(self):
         self.assertFalse(cleaner.CLEANUP_ENABLED)
-        with mock.patch.object(cleaner, "_delete_to_recycle_bin") as shell_delete:
+
+    def test_cleanup_gate_when_explicitly_disabled_prevents_shell_call(self):
+        with mock.patch.object(cleaner, "CLEANUP_ENABLED", False), \
+             mock.patch.object(cleaner, "_delete_to_recycle_bin") as shell_delete:
             result = cleaner.delete_to_recycle_bin([r"C:\fixture\item.tmp"])
         shell_delete.assert_not_called()
         self.assertEqual(result["status"], "disabled")
@@ -169,14 +213,13 @@ class CleanupSafetyTests(unittest.TestCase):
 
 
 class SystemAndHistoryTests(unittest.TestCase):
-    def test_health_score_is_unavailable_when_metrics_are_missing(self):
-        score = system.get_health_score(
-            system.CpuInfo(None, False),
-            system.RamInfo(0, 0, 0, 0),
-            [],
-        )
-        self.assertIsNone(score.score)
-        self.assertEqual(score.level, "unknown")
+    def test_system_snapshot_has_raw_metrics_without_composite_score(self):
+        with mock.patch.object(system, "get_cpu_info", return_value=system.CpuInfo(12, True)), \
+             mock.patch.object(system, "get_ram_info", return_value=system.RamInfo(100, 40, 60, 40)), \
+             mock.patch.object(system, "get_disk_info", return_value=[]):
+            snapshot = system.get_system_snapshot()
+        self.assertEqual(snapshot["cpu"]["usage_percent"], 12)
+        self.assertNotIn("health", snapshot)
 
     def test_cleanup_history_keeps_moved_bytes_separate(self):
         with tempfile.TemporaryDirectory() as base:
@@ -256,6 +299,121 @@ class SystemAndHistoryTests(unittest.TestCase):
             result = registry.apply_fix(issue, backup)
         self.assertFalse(result["success"])
         save.assert_not_called()
+
+
+class EvidenceDiagnosisTests(unittest.TestCase):
+    def evidence(self, name, value, status="VERIFIED", measured_at=None):
+        measured_at = measured_at or diagnostic_engine._now()
+        return diagnostic_engine.Evidence("evidence-1", name, value, None, measured_at,
+                                          "synthetic test fixture", status,
+                                          "SyntheticError" if status == "FAILED" else None,
+                                          "synthetic failure" if status == "FAILED" else None, [])
+
+    def test_real_value_and_trace_fields_are_preserved(self):
+        evidence = self.evidence("CPU utilization", 97)
+        result = diagnostic_engine.diagnose("slow_computer", [evidence])[0]
+        self.assertEqual(result.actual_value, 97)
+        self.assertEqual(result.evidence_source, "synthetic test fixture")
+        self.assertEqual(result.measurement_timestamp, evidence.measured_at)
+        self.assertEqual(result.result_status, "SUSPECTED")
+        self.assertEqual(result.issue_status, "DETECTED")
+        self.assertTrue(result.diagnostic_id)
+        self.assertGreater(result.confidence, 0)
+
+    def test_missing_measurement_is_not_replaced_with_zero(self):
+        result = diagnostic_engine.diagnose(
+            "slow_computer", [self.evidence("CPU utilization", None, "INCONCLUSIVE")]
+        )[0]
+        self.assertIsNone(result.actual_value)
+        self.assertEqual(result.result_status, "INCONCLUSIVE")
+        self.assertEqual(result.confidence, None)
+
+    def test_old_measurement_is_stale(self):
+        from datetime import datetime, timedelta, timezone
+        timestamp = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+        result = diagnostic_engine.diagnose(
+            "slow_computer", [self.evidence("CPU utilization", 20, measured_at=timestamp)]
+        )[0]
+        self.assertEqual(result.result_status, "STALE")
+        self.assertEqual(result.issue_status, "INCONCLUSIVE")
+
+    def test_dns_failure_generates_allowlisted_approved_recommendation(self):
+        evidence = self.evidence("DNS resolution", None, "FAILED")
+        result = diagnostic_engine.diagnose("network_problems", [evidence])[0]
+        self.assertEqual(result.result_status, "FAILED")
+        self.assertEqual(result.recommendations[0].action_id, "dns_flush")
+        self.assertTrue(result.recommendations[0].requires_approval)
+
+    def test_cancelled_collection_does_not_run_following_collector(self):
+        cancel = threading.Event()
+        cancel.set()
+        evidence = diagnostic_engine.collect_evidence(
+            "low_storage", collectors={}, cancel_event=cancel
+        )
+        self.assertTrue(evidence)
+        self.assertTrue(all(item.status == "SKIPPED" for item in evidence))
+
+    def test_unapproved_action_never_calls_runner(self):
+        finding = diagnostic_engine.diagnose(
+            "network_problems", [self.evidence("DNS resolution", None, "FAILED")]
+        )[0]
+        rec = finding.recommendations[0]
+        approval = repair_execution.approve(finding, rec, False)
+        runner = mock.Mock()
+        record = repair_execution.execute_approved_action(finding, rec, approval, runner=runner)
+        runner.assert_not_called()
+        self.assertEqual(record["status"], "SKIPPED")
+
+    def test_approved_action_requires_fresh_verification_and_never_auto_resolves(self):
+        before = self.evidence("DNS resolution", None, "FAILED")
+        finding = diagnostic_engine.diagnose("network_problems", [before])[0]
+        rec = finding.recommendations[0]
+        approval = repair_execution.approve(finding, rec, True)
+        after = self.evidence("DNS resolution", {"addresses": ["203.0.113.5"]})
+        runner = mock.Mock(return_value={"status": "completed", "returnCode": 0,
+                                       "command": "fixed allowlisted command", "stdout": "", "stderr": ""})
+        record = repair_execution.execute_approved_action(finding, rec, approval, runner=runner,
+                                                          verifier=lambda: after)
+        runner.assert_called_once()
+        self.assertEqual(record["verification_status"], "VERIFIED")
+        self.assertEqual(record["resolution_candidate"], "RESOLVED")
+        self.assertEqual(record["issue_status"], "VERIFICATION REQUIRED")
+
+    def test_failed_operation_is_not_reported_as_repaired(self):
+        finding = diagnostic_engine.diagnose(
+            "network_problems", [self.evidence("DNS resolution", None, "FAILED")]
+        )[0]
+        rec = finding.recommendations[0]
+        approval = repair_execution.approve(finding, rec, True)
+        runner = mock.Mock(return_value={"status": "failed", "returnCode": 1,
+                                       "stderr": "synthetic failure"})
+        record = repair_execution.execute_approved_action(finding, rec, approval, runner=runner)
+        self.assertEqual(record["status"], "FAILED")
+        self.assertEqual(record["issue_status"], "FAILED")
+        self.assertNotIn("resolution_candidate", record)
+
+    def test_numeric_change_without_issue_specific_rule_is_inconclusive(self):
+        before = self.evidence("CPU utilization", 98)
+        after = self.evidence("CPU utilization", 17)
+        comparison = diagnostic_engine.compare_measurements(before, after)
+        self.assertEqual(comparison["delta"], -81)
+        self.assertEqual(comparison["outcome"], "INCONCLUSIVE")
+
+    def test_resolution_history_persists_full_evidence_record(self):
+        with tempfile.TemporaryDirectory() as base:
+            original = db.DB_PATH
+            db.DB_PATH = Path(base) / "resolution.db"
+            try:
+                db.init_db()
+                result = diagnostic_engine.diagnose(
+                    "slow_computer", [self.evidence("CPU utilization", 25)]
+                )[0]
+                db.record_resolution(result.to_dict())
+                history = db.get_resolution_history()
+                self.assertEqual(history[0]["diagnostic_id"], result.diagnostic_id)
+                self.assertEqual(history[0]["record"]["evidence"][0]["value"], 25)
+            finally:
+                db.DB_PATH = original
 
 
 if __name__ == "__main__":

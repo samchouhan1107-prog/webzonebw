@@ -39,7 +39,9 @@ class ShortcutsView:
         self.scan_btn = themed_button(ctrl, "Scan for Broken Shortcuts", self._start_scan,
                                       style="accent", palette=self.palette)
         self.scan_btn.pack(side="left")
-        self.del_btn = themed_button(ctrl, "Remove Selected Shortcuts", self._delete_selected,
+        delete_label = ("Remove Selected Shortcuts" if cleanmod.CLEANUP_ENABLED else
+                        "Removal disabled pending Windows safety verification")
+        self.del_btn = themed_button(ctrl, delete_label, self._delete_selected,
                                      style="outline", palette=self.palette)
         self.del_btn.pack(side="left", padx=(10, 0))
         self.del_btn.configure(state="disabled")
@@ -84,7 +86,6 @@ class ShortcutsView:
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done(self, items, dlg):
@@ -125,9 +126,14 @@ class ShortcutsView:
                 self.selected.add(item)
             self.tree.item(item, values=self.tree.item(item, "values"),
                            tags=("selected",) if item in self.selected else ())
-            self.del_btn.configure(state="normal" if self.selected else "disabled")
+            self.del_btn.configure(state="normal" if self.selected and cleanmod.CLEANUP_ENABLED else "disabled")
 
     def _delete_selected(self):
+        if not cleanmod.CLEANUP_ENABLED:
+            ResultDialog(self.frame.winfo_toplevel(), "Removal Disabled",
+                         "Destructive cleanup is disabled until native Windows safety behavior is verified.",
+                         palette=self.palette)
+            return
         if not self.selected:
             return
         items = [it for it in self.shortcuts if it["path"] in self.selected]

@@ -74,14 +74,14 @@ class RamCleanerView:
                 return
             snap = sysmod.get_system_snapshot()
             ram = snap.get("ram", {})
-            total = ram.get("total_bytes", 0)
-            used = ram.get("used_bytes", 0)
-            free = ram.get("free_bytes", 0)
-            pct = ram.get("percent_used", 0)
+            total = ram.get("total_bytes")
+            used = ram.get("used_bytes")
+            free = ram.get("free_bytes")
+            pct = ram.get("percent_used")
         except Exception:
-            total = used = free = pct = 0
+            total = used = free = pct = None
 
-        self.ram_lbl.configure(text=f"{pct:.0f}%")
+        self.ram_lbl.configure(text=f"{pct:.0f}%" if isinstance(pct, (int, float)) else "N/A")
         self.ram_detail.configure(text=f"{self._fmt(used)} used · {self._fmt(free)} free · {self._fmt(total)} total")
 
         # Cancel any pending callback before scheduling a new one
@@ -94,9 +94,11 @@ class RamCleanerView:
 
     def _fmt(self, b):
         try:
+            if b is None:
+                return "Unavailable"
             b = int(b)
-        except (TypeError, ValueError):
-            return "0 B"
+        except (TypeError, ValueError, OverflowError):
+            return "Unavailable"
         for unit in ["B", "KB", "MB", "GB", "TB"]:
             if b < 1024:
                 return f"{b:.0f} {unit}" if unit == "B" else f"{b:.2f} {unit}"

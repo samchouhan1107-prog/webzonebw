@@ -40,7 +40,9 @@ class JunkCleanerView:
         self.scan_btn = themed_button(btn_row, "Scan Categories", self._start_scan,
                                       style="accent", palette=self.palette)
         self.scan_btn.pack(anchor="w")
-        self.clean_btn = themed_button(btn_row, "Clean Selected", self._start_cleanup,
+        clean_label = ("Clean Selected" if cleanmod.CLEANUP_ENABLED else
+                       "Cleanup disabled pending Windows safety verification")
+        self.clean_btn = themed_button(btn_row, clean_label, self._start_cleanup,
                                        style="outline", palette=self.palette)
         self.clean_btn.pack(anchor="w", pady=(8, 0))
         self.clean_btn.configure(state="disabled")
@@ -68,14 +70,13 @@ class JunkCleanerView:
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done(self, result, dlg):
         dlg.close()
         self.scan_btn.configure(state="normal")
         self.scan_result = result
-        self.clean_btn.configure(state="normal")
+        self.clean_btn.configure(state="normal" if cleanmod.CLEANUP_ENABLED else "disabled")
         self._render(result)
 
     def _error(self, msg, dlg):
@@ -144,6 +145,11 @@ class JunkCleanerView:
         return f"{b:.2f} PB"
 
     def _start_cleanup(self):
+        if not cleanmod.CLEANUP_ENABLED:
+            ResultDialog(self.frame.winfo_toplevel(), "Cleanup Disabled",
+                         "Destructive cleanup is disabled until native Windows safety behavior is verified.",
+                         palette=self.palette)
+            return
         if not self.scan_result:
             return
         items = []

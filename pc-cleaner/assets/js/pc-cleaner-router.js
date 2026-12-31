@@ -7,7 +7,7 @@
 "use strict";
 
 const PCW_BASE = "/pc-cleaner";
-const PCW_PAGES = ["dashboard", "system-overview", "storage-analyzer", "temporary-files", "browser-cleanup", "scan-system", "cleanup", "duplicates", "startup-apps", "large-files", "downloads-cleaner", "deep-clean", "registry-fixer", "history", "settings"];
+const PCW_PAGES = ["dashboard", "platform-center", "system-overview", "storage-analyzer", "temporary-files", "browser-cleanup", "scan-system", "cleanup", "duplicates", "startup-apps", "large-files", "downloads-cleaner", "deep-clean", "registry-fixer", "history", "settings"];
 
 const pcwRouter = {
     current: "dashboard",
@@ -122,6 +122,7 @@ pcwRouter.go = function (page, opts = {}) {
     // Update page title/subtitle
     const labels = {
         dashboard: ["Dashboard", "System status and quick actions"],
+        "platform-center": ["Choose Device", "Separate Windows, Android and iOS experiences"],
         "system-overview": ["System Overview", "OS, hardware and protection status"],
         "storage-analyzer": ["Storage Analyzer", "Drive usage and cleanable locations"],
         "temporary-files": ["Temporary Files", "Safe temp directories and cleanup"],

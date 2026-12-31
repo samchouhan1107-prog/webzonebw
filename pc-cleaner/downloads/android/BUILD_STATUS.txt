@@ -1,0 +1,13 @@
+WEBZONEBW PC Cleaner for Android
+
+Supported source target: Android 8.0 (API 26) and newer.
+Installable APK: NOT BUILT.
+
+The Android project is in /android-agent. Its source provides a device dashboard,
+confirmed cleanup of this app's own cache, and read-only analysis of files that
+the user selects. It does not clean another app's cache or empty every app's trash.
+
+Build blocker: this workspace has no Gradle executable or Gradle wrapper and no
+Android device bridge. Build and install the Android project with Android Studio,
+then test on a device or emulator before publishing an APK. No APK download is
+offered until that build and test have completed.

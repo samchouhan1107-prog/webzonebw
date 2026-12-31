@@ -30,9 +30,9 @@ def main():
         print("  pip install -r requirements.txt")
         sys.exit(1)
 
-    output_dir = os.path.join(BASE, "dist", "candidate-1.0.1")
-    work_dir = os.path.join(BASE, "build", "candidate-1.0.1")
-    spec_dir = os.path.join(BASE, "build", "candidate-1.0.1-spec")
+    output_dir = os.path.join(BASE, "dist", "candidate-1.0.7")
+    work_dir = os.path.join(BASE, "build", "candidate-1.0.7")
+    spec_dir = os.path.join(BASE, "build", "candidate-1.0.7-spec")
     args = [
         sys.executable, "-m", "PyInstaller",
         "--onefile",

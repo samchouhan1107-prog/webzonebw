@@ -75,9 +75,13 @@ class RepairToolkitView:
         if not action:
             messagebox.showerror("Repair Toolkit", "Choose a supported action and drive.", parent=self.frame)
             return
-        if action.changes_system and not messagebox.askyesno(
-                "Confirm system change", f"{action.warning}\n\nRun this command?\n{diagnostics.command_preview(action)}",
-                parent=self.frame):
+        if action.changes_system:
+            messagebox.showinfo(
+                "Use Live Resolution Centre",
+                "System-changing actions must be tied to a measured finding, approved there, and followed by a fresh verification. "
+                "Run the evidence check first; this toolkit will not launch an unlinked repair.",
+                parent=self.frame,
+            )
             return
         if not action.executable:
             result = diagnostics.run_action(action.action_id, self.drive_var.get())

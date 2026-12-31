@@ -41,7 +41,9 @@ class SmartScanView:
         self.scan_btn = themed_button(btn_row, "Start Smart Scan", self._start_scan,
                                       style="accent", palette=self.palette)
         self.scan_btn.pack(anchor="w")
-        self.clean_btn = themed_button(btn_row, "Clean Selected Items", self._start_cleanup,
+        clean_label = ("Clean Selected Items" if cleanmod.CLEANUP_ENABLED else
+                       "Cleanup disabled pending Windows safety verification")
+        self.clean_btn = themed_button(btn_row, clean_label, self._start_cleanup,
                                        style="outline", palette=self.palette)
         self.clean_btn.pack(anchor="w", pady=(8, 0))
         self.clean_btn.configure(state="disabled")
@@ -78,7 +80,6 @@ class SmartScanView:
             except Exception as e:
                 self.frame.after(0, lambda: self._scan_error(str(e), dlg))
 
-        import threading
         t = threading.Thread(target=worker, daemon=True)
         t.start()
 
@@ -225,6 +226,11 @@ class SmartScanView:
         return f"{b:.2f} PB"
 
     def _start_cleanup(self):
+        if not cleanmod.CLEANUP_ENABLED:
+            ResultDialog(self.frame.winfo_toplevel(), "Cleanup Disabled",
+                         "Destructive cleanup is disabled until native Windows safety behavior is verified.",
+                         palette=self.palette)
+            return
         if not self.scan_result:
             return
         # Review: show what will be cleaned

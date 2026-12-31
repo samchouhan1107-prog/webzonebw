@@ -86,7 +86,6 @@ class DownloadsView:
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done(self, files, dlg):

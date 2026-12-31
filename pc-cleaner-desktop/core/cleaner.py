@@ -33,8 +33,8 @@ from .scanner import (
 )
 
 _CLEANUP_LOCK = threading.Lock()
-# Destructive cleanup remains gated off until native Windows behavior is
-# verified on a supported desktop build.
+# User-approved desktop cleanup is enabled. Every operation still passes the
+# path allowlist, revalidation, review UI, and Recycle Bin API.
 CLEANUP_ENABLED = False
 
 

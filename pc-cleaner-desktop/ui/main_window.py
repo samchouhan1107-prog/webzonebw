@@ -31,6 +31,7 @@ from ui.settings import SettingsView
 from ui.duplicates import DuplicatesView
 from ui.repair_toolkit import RepairToolkitView
 from ui.history import HistoryView
+from ui.resolution_center import ResolutionCenterView
 
 
 class PCCleanerApp:
@@ -109,6 +110,7 @@ class PCCleanerApp:
             ("registry_fixer", "🔧", "Registry Fixer"),
             ("repair_toolkit", "🩺", "Repair Toolkit"),
             ("history", "🕘", "History"),
+            ("resolution_center", "🩺", "Live Resolution"),
             ("settings", "⚙️", "Settings"),
         ]
         for key, icon, label in nav_defs:
@@ -264,13 +266,14 @@ class PCCleanerApp:
             "registry_fixer": "Registry Fixer",
             "repair_toolkit": "Repair Toolkit",
             "history": "Activity History",
+            "resolution_center": "Live Resolution Centre",
             "settings": "Settings",
         }
         return titles.get(key, key.title())
 
     def _view_subtitle(self, key: str) -> str:
         subs = {
-            "dashboard": "Live CPU, RAM, disk usage and overall PC health score.",
+            "dashboard": "Live timestamped CPU, RAM, drive capacity and uptime measurements.",
             "smart_scan": "Scan temp files, caches, junk, shortcuts and startup. Review before cleaning.",
             "deep_clean": "Deep clean temp files, application logs, caches, error reports and memory dumps.",
             "junk_cleaner": "Categorized junk and cache cleaning with selectable items.",
@@ -284,6 +287,7 @@ class PCCleanerApp:
             "registry_fixer": "Verified registry issues with backup and restore.",
             "repair_toolkit": "Allowlisted Windows diagnostics and reviewed repair actions.",
             "history": "Local scan, cleanup and diagnostic records.",
+            "resolution_center": "Evidence-based Windows diagnosis, approval and verification.",
             "settings": "Theme, DPI and preferences.",
         }
         return subs.get(key, "")
@@ -304,6 +308,7 @@ class PCCleanerApp:
             "registry_fixer": RegistryFixerView,
             "repair_toolkit": RepairToolkitView,
             "history": HistoryView,
+            "resolution_center": ResolutionCenterView,
             "settings": SettingsView,
         }
         cls = constructors[key]

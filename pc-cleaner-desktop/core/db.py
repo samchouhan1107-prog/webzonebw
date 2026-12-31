@@ -118,6 +118,14 @@ def init_db() -> None:
                 completed_at TEXT NOT NULL,
                 result_json TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS resolution_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                diagnostic_id TEXT NOT NULL,
+                issue_status TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                record_json TEXT NOT NULL
+            );
             """
         )
         # Upgrade databases created by earlier app builds without discarding
@@ -308,6 +316,42 @@ def get_diagnostic_history(limit: int = 50) -> List[Dict[str, Any]]:
                 item["result"] = json.loads(item.pop("result_json"))
             except (TypeError, json.JSONDecodeError):
                 item["result"] = {}
+            result.append(item)
+        return result
+    finally:
+        conn.close()
+
+
+def record_resolution(record: Dict[str, Any]) -> None:
+    """Persist a diagnosis or repair event with its evidence as local JSON."""
+    diagnostic_id = str(record.get("diagnostic_id") or record.get("diagnosticId") or "")
+    if not diagnostic_id:
+        raise ValueError("Resolution history requires a diagnostic ID")
+    status = str(record.get("issue_status") or record.get("issueStatus") or "INCONCLUSIVE")
+    conn = _connect()
+    try:
+        conn.execute(
+            "INSERT INTO resolution_history (diagnostic_id, issue_status, occurred_at, record_json) VALUES (?, ?, ?, ?)",
+            (diagnostic_id, status, _now_iso(), json.dumps(record, ensure_ascii=False)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_resolution_history(limit: int = 100) -> List[Dict[str, Any]]:
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM resolution_history ORDER BY occurred_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["record"] = json.loads(item.pop("record_json"))
+            except (TypeError, json.JSONDecodeError):
+                item["record"] = {}
             result.append(item)
         return result
     finally:

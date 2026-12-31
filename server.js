@@ -1890,8 +1890,6 @@ async function callConversationalAI(message, history) {
  * Real-time visitor-to-admin messaging with AI + human support
  * ============================================================ */
 
-const crypto = require("crypto");
-
 // In-memory SSE connection stores (visitorId => response, adminId => response)
 const visitorSseConnections = new Map(); // visitorId => res
 const adminSseConnections = new Map(); // adminId => res
@@ -3543,7 +3541,7 @@ app.use((req, res, next) => {
 
     const requestPath = ((req.path || "/").replace(/\/+$/, "") || "/").toLowerCase();
     const destination = canonicalRedirects[requestPath];
-    if (destination) {
+    if (destination && destination !== req.path) {
         return res.redirect(301, destination);
     }
 

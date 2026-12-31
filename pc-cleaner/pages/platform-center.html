@@ -1,0 +1,49 @@
+<section class="pcw-card">
+    <div class="pcw-card-header">
+        <span class="pcw-card-icon" aria-hidden="true">&#128241;</span>
+        <div>
+            <h2 class="pcw-card-title">Choose PC Cleaner for this device</h2>
+            <p class="pcw-card-subtitle">Pick one platform. This page saves the selection in this browser only; device app data stays local to each installation.</p>
+        </div>
+    </div>
+    <p id="pcwPlatformSelectionStatus" role="status" aria-live="polite">Choose the platform you want to use on this device.</p>
+</section>
+
+<div class="pcw-platform-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;align-items:stretch;">
+    <article class="pcw-card pcw-platform-option">
+        <div class="pcw-card-header"><span class="pcw-card-icon" aria-hidden="true">&#128187;</span><div><h2 class="pcw-card-title">Windows</h2><p class="pcw-card-subtitle">Windows 10 or Windows 11</p></div></div>
+        <p>Desktop Cleaner with the Windows-specific tools and local history.</p>
+        <p id="windows-file-details"><strong>Windows file:</strong> candidate 1.0.7 portable EXE; it is not a setup installer. Desktop cleanup is disabled pending safety validation.</p>
+        <p><strong>SHA-256:</strong> <code>f58132d8aa886327ad2066486179c330172b1b5d6b14f4587cd09e0b8b331906</code></p>
+        <div class="pcw-platform-actions">
+            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" data-platform-select="Windows">Select Windows experience</button>
+            <a class="pcw-btn pcw-btn-primary pcw-btn-sm" href="/pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe" type="application/octet-stream" download="WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe" aria-describedby="windows-file-details">Download Windows portable EXE (1.0.7)</a>
+        </div>
+    </article>
+
+    <article class="pcw-card pcw-platform-option">
+        <div class="pcw-card-header"><span class="pcw-card-icon" aria-hidden="true">&#128241;</span><div><h2 class="pcw-card-title">Android</h2><p class="pcw-card-subtitle">Android 8.0 (API 26) or higher</p></div></div>
+        <p>Android app source supports own-app cache cleanup after confirmation and user-picked file analysis. Other-app trash and app removal stay in Android Settings.</p>
+        <p id="android-install-status"><strong>Install unavailable:</strong> no APK has been generated. The Android source project needs a native build and device test.</p>
+        <div class="pcw-platform-actions">
+            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" data-platform-select="Android">Select Android experience</button>
+            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled aria-describedby="android-install-status">Android install not available yet</button>
+            <a class="pcw-btn pcw-btn-outline pcw-btn-sm" href="/pc-cleaner/downloads/android/BUILD_STATUS.txt">Android build status</a>
+        </div>
+    </article>
+
+    <article class="pcw-card pcw-platform-option">
+        <div class="pcw-card-header"><span class="pcw-card-icon" aria-hidden="true">&#63743;</span><div><h2 class="pcw-card-title">iOS / iPadOS</h2><p class="pcw-card-subtitle">iOS 16 or later</p></div></div>
+        <p>iOS app source supports own-app cache cleanup after confirmation and analysis of user-picked files. iOS controls trash and other-app management.</p>
+        <p id="ios-install-status"><strong>Install unavailable:</strong> no IPA has been generated. An Xcode app project, signing and device build are still required.</p>
+        <div class="pcw-platform-actions">
+            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" data-platform-select="iOS / iPadOS">Select iOS / iPadOS experience</button>
+            <button type="button" class="pcw-btn pcw-btn-outline pcw-btn-sm" disabled aria-describedby="ios-install-status">iOS install not available yet</button>
+            <a class="pcw-btn pcw-btn-outline pcw-btn-sm" href="/pc-cleaner/downloads/ios/BUILD_STATUS.txt">iOS build status</a>
+        </div>
+    </article>
+</div>
+
+<section class="pcw-card" style="margin-top:16px;">
+    <div class="pcw-card-header"><span class="pcw-card-icon" aria-hidden="true">&#128274;</span><div><h2 class="pcw-card-title">Separate device experiences</h2><p class="pcw-card-subtitle">The selected platform is local to this browser. Native Android and iOS installations keep their own device data; this chooser does not connect or inspect your other devices.</p></div></div>
+</section>

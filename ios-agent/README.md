@@ -9,13 +9,16 @@ Do not claim iOS support publicly until a real build is tested on device.
 
 ## Capabilities (implemented in code, sandbox-respecting)
 
+The SwiftUI dashboard shows iOS/iPadOS model and OS information, current charge and power state when available, app-cache and OS-reported storage measurements, and their measurement time. Users can refresh and explicitly export a local text report. Missing measurements are shown as unavailable. Windows repair actions are not present on mobile.
+
 | Capability               | API                                          | Notes                     |
 | ------------------------ | -------------------------------------------- | ------------------------- |
 | App cache analysis       | `FileManager` + `URLResourceValues`          | Sandbox only              |
 | Free/total disk report   | `volumeAvailableCapacityForImportantUsage`   | Read-only                 |
+| Large-file analysis      | Size from security-scoped picked URLs        | On user-picked files only |
 | Duplicate detection      | Size filter + streaming SHA-256              | On user-picked files only |
-| User-picked file listing | Security-scoped URLs from `UIDocumentPicker` | Requires user pick        |
-| User-approved deletion   | In-app confirmation UI                       | Never silent              |
+| Own cache cleanup        | FileManager app-sandbox cache                | In-app confirmation       |
+| Trash / unused apps      | User guidance to iOS system screens          | iOS controls the action   |
 | Device pairing           | HTTPS + Keychain-stored token                | 8-char code from website  |
 
 ## Deliberately NOT implemented
@@ -23,15 +26,16 @@ Do not claim iOS support publicly until a real build is tested on device.
 - **Device-wide cache clearing** — iOS sandboxing makes this impossible
   for third-party apps. We never promise it.
 - **Clearing other apps' caches** — forbidden by App Store guidelines.
+- **Emptying Photos / Files Recently Deleted or uninstalling other apps** —
+  those actions remain in iOS and require the user to manage them there.
+- **Deleting picked documents** — picked files are analyzed but not removed by
+  this app, because iOS does not provide a general third-party Recycle Bin API.
 - **Silent background scanning** — iOS does not allow it and it would be
   a privacy violation.
 
 ## Building
 
-1. Open `ios-agent/CleanerAgent.xcodeproj` in Xcode 15+.
-2. Set your development team and bundle ID in Signing & Capabilities.
-3. Product > Build, or Product > Archive for TestFlight.
-4. Tests: `swift test` for the CleanerCore package unit tests.
+This checkout currently has `Package.swift` but no `CleanerAgent.xcodeproj` or Swift test source directory. The SwiftUI source therefore has not been built as an installable iOS app. An Xcode app target, signing settings and device tests are blockers before an IPA or TestFlight build can be claimed.
 
 ## Privacy disclosures required before release
 

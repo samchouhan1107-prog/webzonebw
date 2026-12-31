@@ -218,7 +218,7 @@ class ProgressDialog:
         self.cancel_event: Optional[threading.Event] = None
         self._queue: "queue.Queue[dict]" = queue.Queue()
         self._closed = False
-        self._bar_indeterminate = False
+        self._bar_indeterminate = True
 
         self.top = tk.Toplevel(parent)
         self.top.title(title)
@@ -246,9 +246,10 @@ class ProgressDialog:
         self.msg_lbl.pack(anchor="w", pady=(8, 4))
 
         # Progress bar
-        self.pct_var = tk.StringVar(value="0%")
-        self.bar = ttk.Progressbar(frame, length=400, mode="determinate", maximum=100)
+        self.pct_var = tk.StringVar(value="Measuring work…")
+        self.bar = ttk.Progressbar(frame, length=400, mode="indeterminate")
         self.bar.pack(anchor="w", pady=(10, 2))
+        self.bar.start(12)
         self.pct_lbl = tk.Label(frame, textvariable=self.pct_var, bg=self.palette["surface"],
                                 fg=self.palette["text"], font=("Segoe UI", 18, "bold"))
         self.pct_lbl.pack(anchor="w")
@@ -257,7 +258,7 @@ class ProgressDialog:
         metrics = tk.Frame(frame, bg=self.palette["surface"])
         metrics.pack(fill="x", pady=(10, 0))
 
-        self.files_lbl = tk.Label(metrics, text="Work completed: 0 / 0", bg=self.palette["surface"],
+        self.files_lbl = tk.Label(metrics, text="Work completed: waiting for measured total", bg=self.palette["surface"],
                                   fg=self.palette["text_secondary"], font=("Segoe UI", 9))
         self.files_lbl.pack(anchor="w")
         self.deleted_lbl = tk.Label(metrics, text="Moved to Recycle Bin: 0", bg=self.palette["surface"],

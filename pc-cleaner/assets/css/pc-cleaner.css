@@ -478,6 +478,8 @@ body.pcw-body[data-theme="light"] .pcw-sidebar-nav::-webkit-scrollbar-thumb { ba
 .pcw-btn-sm { padding: 6px 14px; font-size: 0.82rem; min-height: 36px; }
 .pcw-btn-full { width: 100%; }
 .pcw-btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+.pcw-platform-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 12px; }
+.pcw-platform-actions > .pcw-btn { width: 100%; white-space: normal; text-align: center; line-height: 1.25; }
 .pcw-btn-danger {
     background: transparent; border: 1px solid var(--pcw-error); color: var(--pcw-error);
 }

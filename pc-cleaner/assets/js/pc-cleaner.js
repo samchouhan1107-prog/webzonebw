@@ -139,6 +139,7 @@ window.pcwLoadingAgent = (result) => {
                     pcwLoading.complete();
                 });
                 break;
+            case "platform-center": initPlatformCenter(); break;
             case "system-overview": initSystemOverview(); break;
             case "storage-analyzer": initStorageAnalyzer(); break;
             case "temporary-files": initTempFiles(); break;
@@ -1432,6 +1433,32 @@ window.pcwLoadingAgent = (result) => {
         try { localStorage.setItem(PCW_THEME_KEY, theme); } catch (e) {}
         notify("Theme set to " + theme + ".", "success");
     };
+
+    // ---------- Platform-specific app chooser (stored only in this browser) ----------
+    function initPlatformCenter() {
+        const status = document.getElementById("pcwPlatformSelectionStatus");
+        const buttons = Array.from(document.querySelectorAll("[data-platform-select]"));
+        if (!status || !buttons.length) return;
+        let selected = "";
+        try { selected = localStorage.getItem("pcwSelectedPlatform") || ""; } catch (e) {}
+        const render = () => {
+            buttons.forEach((button) => {
+                const active = button.dataset.platformSelect === selected;
+                button.setAttribute("aria-pressed", active ? "true" : "false");
+                button.classList.toggle("pcw-btn-primary", active);
+                button.classList.toggle("pcw-btn-outline", !active);
+            });
+            status.textContent = selected
+                ? `${selected} selected on this browser. Platform choice and local app data are not shared with your other devices.`
+                : "Choose the platform you want to use on this device.";
+        };
+        buttons.forEach((button) => button.addEventListener("click", () => {
+            selected = button.dataset.platformSelect || "";
+            try { localStorage.setItem("pcwSelectedPlatform", selected); } catch (e) {}
+            render();
+        }));
+        render();
+    }
 
     // ---------- Settings ----------
     async function initSettings() {

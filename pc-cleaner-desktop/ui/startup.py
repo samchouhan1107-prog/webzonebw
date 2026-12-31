@@ -9,6 +9,7 @@ Never disable essential Windows components automatically.
 from __future__ import annotations
 
 import tkinter as tk
+import threading
 from tkinter import ttk
 
 from core import scanner as scanmod
@@ -85,7 +86,6 @@ class StartupView:
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done(self, items, dlg):
@@ -210,7 +210,6 @@ class StartupView:
             except Exception as e:
                 self.frame.after(0, lambda: self._err_disable(str(e), dlg2))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done_disable(self, removed, errors, dlg):

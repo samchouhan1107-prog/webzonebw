@@ -1,7 +1,7 @@
 """
 WEBZONEBW PC Cleaner — Desktop UI: PC Health Dashboard
 ======================================================
-Live CPU, RAM, disk usage and overall PC health score.
+Live timestamped CPU, RAM, disk usage and uptime measurements.
 Read-only only.
 
 System metrics are collected on a background thread so PowerShell/WMI calls
@@ -53,7 +53,6 @@ class DashboardView:
             ("ram", "RAM Usage", "text"),
             ("disk", "Disk Usage", "text"),
             ("uptime", "System Uptime", "text"),
-            ("health", "Health Score", "accent"),
         ]:
             card = tk.Frame(self.metric_row, bg=self.palette["surface"],
                             bd=1, relief="solid", highlightbackground=self.palette["border"],
@@ -68,26 +67,6 @@ class DashboardView:
                            fg=self.palette["text_muted"], font=("Segoe UI", 9))
             sub.pack(anchor="w", padx=14, pady=(0, 14))
             self.cards[key] = (val, sub)
-
-        # Health score card (bigger)
-        self.health_card = tk.Frame(self.frame, bg=self.palette["surface"],
-                                    bd=1, relief="solid", highlightbackground=self.palette["border"],
-                                    highlightthickness=0)
-        self.health_card.pack(fill="x", padx=24, pady=(20, 0))
-        hc_inner = tk.Frame(self.health_card, bg=self.palette["surface"], padx=20, pady=16)
-        hc_inner.pack(fill="x")
-        tk.Label(hc_inner, text="Overall PC Health Score", bg=self.palette["surface"],
-                 fg=self.palette["text_secondary"], font=("Segoe UI", 10)).pack(anchor="w")
-        self.health_score_lbl = tk.Label(hc_inner, text="-- / 100", bg=self.palette["surface"],
-                                         fg=self.palette["accent"], font=("Segoe UI", 40, "bold"))
-        self.health_score_lbl.pack(anchor="w", pady=(4, 2))
-        self.health_level_lbl = tk.Label(hc_inner, text="--", bg=self.palette["surface"],
-                                         fg=self.palette["text_secondary"], font=("Segoe UI", 11, "bold"))
-        self.health_level_lbl.pack(anchor="w", pady=(0, 10))
-        self.health_factors_lbl = tk.Label(hc_inner, text="--", bg=self.palette["surface"],
-                                           fg=self.palette["text_muted"], font=("Segoe UI", 9),
-                                           wraplength=900, justify="left")
-        self.health_factors_lbl.pack(anchor="w", pady=(0, 10))
 
         # Disks table with scrolling to prevent bottom clipping
         disk_frame = tk.Frame(self.frame, bg=self.palette["bg"])
@@ -154,9 +133,10 @@ class DashboardView:
             try:
                 snap = sysmod.get_system_snapshot()
             except Exception as e:
-                snap = {"cpu": {"usage_percent": None, "available": False}, "ram": {"percent_used": 0},
-                        "disks": [], "health": {"score": None, "level": "unknown",
-                                                "factors": [f"System metrics unavailable: {e}"]}}
+                snap = {"generated_at": None, "cpu": {"usage_percent": None, "available": False},
+                        "ram": {"percent_used": None, "total_bytes": None},
+                        "disks": [], "uptime_seconds": None,
+                        "collection_error": f"{type(e).__name__}: {e}"}
             # Marshal UI update onto the main thread
             self.frame.after(0, lambda: self._apply_snapshot(snap))
 
@@ -174,14 +154,16 @@ class DashboardView:
         cpu_data = snap.get("cpu", {})
         cpu = cpu_data.get("usage_percent")
         ram_data = snap.get("ram", {})
-        ram_pct = ram_data.get("percent_used", 0)
-        ram_total = ram_data.get("total_bytes", 0)
-        ram_used = ram_data.get("used_bytes", 0)
-        disks = snap.get("disks", [])
-        health = snap.get("health", {})
+        ram_pct = ram_data.get("percent_used")
+        ram_total = ram_data.get("total_bytes")
+        ram_used = ram_data.get("used_bytes")
+        disks = [drive for drive in snap.get("disks", [])
+                 if isinstance(drive.get("total_bytes"), (int, float)) and drive["total_bytes"] > 0
+                 and isinstance(drive.get("free_bytes"), (int, float))]
 
         # Determine if data is available (not all zeros from a failed read)
-        ram_available = ram_total > 0
+        ram_available = (isinstance(ram_total, (int, float)) and ram_total > 0
+                         and isinstance(ram_used, (int, float)) and isinstance(ram_pct, (int, float)))
         cpu_available = bool(cpu_data.get("available", cpu is not None)) and cpu is not None
 
         # CPU card
@@ -200,29 +182,13 @@ class DashboardView:
 
         # Disk card (worst)
         if disks:
-            worst = max(disks, key=lambda d: d.get("percent_used", 0))
-            self._set_card("disk", f"{worst.get('percent_used', 0)}%",
+            worst = max(disks, key=lambda d: d.get("percent_used") if d.get("percent_used") is not None else -1)
+            pct_value = worst.get("percent_used")
+            disk_value = f"{pct_value}%" if pct_value is not None else "N/A"
+            self._set_card("disk", disk_value,
                            f"{worst.get('drive', '')} — {self._fmt_bytes(worst.get('free_bytes', 0))} free")
         else:
             self._set_card("disk", "N/A", "No drive info")
-
-        # Health score — BOTH the metric card AND the large card use the same value
-        score = health.get("score")
-        level = health.get("level", "unknown")
-        factors = health.get("factors", [])
-
-        # Large health score card
-        self.health_score_lbl.configure(text=f"{score} / 100" if score is not None else "N/A")
-        self.health_level_lbl.configure(text=level.title())
-        color = self._health_color(score) if score is not None else self.palette["text_muted"]
-        self.health_score_lbl.configure(fg=color)
-        self.health_factors_lbl.configure(text=" • ".join(factors) if factors else "No factors")
-
-        # Metric card for health — was NEVER updated before, causing "--" while
-        # the large card showed a real score. Now both stay in sync.
-        health_text = f"{score}%" if score is not None else "N/A"
-        health_sub = f"{level.title()}" + (f" — {factors[0]}" if factors else "")
-        self._set_card("health", health_text, health_sub)
 
         uptime = snap.get("uptime_seconds")
         if isinstance(uptime, (int, float)) and uptime >= 0:
@@ -243,10 +209,15 @@ class DashboardView:
             row.pack(fill="x", pady=2)
             tk.Label(row, text=d.get("drive", ""), bg=self.palette["surface"],
                      fg=self.palette["text"], font=("Segoe UI", 9, "bold")).pack(side="left", padx=10, pady=6)
-            pct = d.get("percent_used", 0)
-            tk.Label(row, text=f"{pct}% used", bg=self.palette["surface"],
+            valid = isinstance(d.get("total_bytes"), (int, float)) and d["total_bytes"] > 0 \
+                and isinstance(d.get("free_bytes"), (int, float))
+            pct = d.get("percent_used") if valid else None
+            usage = f"{pct}% used" if pct is not None else "Usage unavailable"
+            tk.Label(row, text=usage, bg=self.palette["surface"],
                      fg=self.palette["text_secondary"], font=("Segoe UI", 9)).pack(side="left", padx=10, pady=6)
-            tk.Label(row, text=f"{self._fmt_bytes(d.get('free_bytes', 0))} free of {self._fmt_bytes(d.get('total_bytes', 0))}",
+            capacity = (f"{self._fmt_bytes(d.get('free_bytes', 0))} free of {self._fmt_bytes(d.get('total_bytes', 0))}"
+                        if valid else "Capacity unavailable")
+            tk.Label(row, text=capacity,
                      bg=self.palette["surface"], fg=self.palette["text_muted"], font=("Segoe UI", 9)).pack(side="right", padx=10, pady=6)
 
         # Update scroll region
@@ -254,8 +225,16 @@ class DashboardView:
         self.disk_canvas.configure(scrollregion=self.disk_canvas.bbox("all"))
 
         # Status
+        collection_error = snap.get("collection_error")
+        if collection_error:
+            self._set_status(f"System metric collection failed: {collection_error}")
+            self._set_refresh_btn_state(True)
+            with self._refresh_lock:
+                self._refreshing = False
+            self._schedule_refresh()
+            return
         generated = snap.get("generated_at")
-        stamp = generated[11:19] if isinstance(generated, str) and len(generated) >= 19 else "just now"
+        stamp = generated[11:19] if isinstance(generated, str) and len(generated) >= 19 else "timestamp unavailable"
         self._set_status(f"Last updated {stamp} UTC — {len(disks)} drive(s) monitored")
         self._set_refresh_btn_state(True)
 
@@ -288,23 +267,16 @@ class DashboardView:
 
     def _fmt_bytes(self, b):
         try:
+            if b is None:
+                return "Unavailable"
             b = int(b)
-        except (TypeError, ValueError):
-            return "0 B"
+        except (TypeError, ValueError, OverflowError):
+            return "Unavailable"
         for unit in ["B", "KB", "MB", "GB", "TB"]:
             if b < 1024:
                 return f"{b:.0f} {unit}" if unit == "B" else f"{b:.2f} {unit}"
             b /= 1024
         return f"{b:.2f} PB"
-
-    def _health_color(self, score):
-        if score >= 85:
-            return self.palette["success"]
-        if score >= 70:
-            return "#7DD3FC"
-        if score >= 50:
-            return self.palette["warning"]
-        return self.palette["error"]
 
     def _schedule_refresh(self):
         # Guard against destroyed widgets
@@ -351,6 +323,5 @@ class DashboardView:
         self.palette = palette
         self.frame.configure(bg=palette["bg"])
         self.metric_row.configure(bg=palette["bg"])
-        self.health_card.configure(bg=palette["surface"])
-        # Re-apply to children is complex; call refresh which recolors labels
+        # Re-apply the measured metrics in the selected palette.
         self.refresh()

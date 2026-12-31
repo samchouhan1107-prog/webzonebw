@@ -674,7 +674,7 @@ class ScanEngine:
                 "totalBytes": total,
                 "usedBytes": used,
                 "freeBytes": free,
-                "percentUsed": round((used / total * 100), 2) if total > 0 else 0,
+                "percentUsed": round((used / total * 100), 2) if total else None,
             })
 
         # RAM / CPU (lightweight via ctypes/powershell)

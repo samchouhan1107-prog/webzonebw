@@ -13,9 +13,9 @@ Windows desktop utility with local per-user settings and history. Scans report m
 
 ## Safety and measurements
 
-Browser cookies, credentials, browsing databases and profile storage are excluded from cache cleanup. Personal folders and Downloads are not cleanup targets. Locked or unapproved paths are skipped. Cleanup is serialized within the app process. A successful Recycle Bin move is reported as “moved”; disk space reclaimed remains zero/unmeasured until the Recycle Bin is emptied. The app does not empty it automatically.
+Browser cookies, credentials, browsing databases and profile storage are excluded from cleanup targets. Personal folders and Downloads are not cleanup targets. Locked or unapproved paths are skipped. Cleanup is serialized within the app process and currently disabled by `CLEANUP_ENABLED = False`. When enabled in a future validated candidate, a successful Recycle Bin move is reported as “moved”; disk space reclaimed is measured separately and the app does not empty the Recycle Bin automatically. Native Recycle Bin behavior still needs live Windows verification.
 
-Progress is based on known scan phases or enumerated items. When the total is not known, the dialog uses indeterminate progress instead of inventing a percentage. A cancelled or failed scan does not report 100% completion.
+Progress is based on known scan phases or enumerated items. When the total is not known, the dialog uses indeterminate progress instead of inventing a percentage. A cancelled or failed scan does not report 100% completion. No composite PC health score is displayed.
 
 ## Build
 
@@ -26,6 +26,9 @@ python -m pip install -r requirements.txt
 python build.py
 ```
 
-The build script writes a versioned candidate executable to `dist\candidate-1.0.1\WEBZONEBW PC Cleaner.exe`; it does not replace the existing release executable or an earlier candidate. Installer compilation requires Inno Setup Compiler (ISCC) and is not part of the PyInstaller step. The installer script targets the versioned candidate executable and installs per user.
+`build.py` is the canonical build configuration. It writes a versioned candidate executable to `dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe`; it does not replace the existing release executable or an earlier candidate. PyInstaller generates a spec under `build\candidate-1.0.7-spec`; that output is not a separate hand-maintained configuration. Installer compilation requires Inno Setup Compiler (ISCC) and is not part of the PyInstaller step. The installer script targets the versioned candidate executable and installs per user.
+
+To launch that exact build from this checkout, run `run-candidate.bat`. It checks the full executable path first and reports the process exit code, avoiding `start` command title/quoting ambiguity.
+For the earlier build implicated in the Terminal dialog, `run-candidate-1.0.1.bat` checks and runs that exact executable the same way.
 
 Run the test suite with `python -B -m unittest discover -s tests -v` from this directory. Tests use temporary fixtures and mocks; they do not exercise destructive operations against a real user profile.

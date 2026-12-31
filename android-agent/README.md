@@ -4,28 +4,31 @@ Native Kotlin companion app for the WebZoneBW PC Cleaner platform.
 
 ## Status: IMPLEMENTED (source), UNTESTED on device
 
-All source code compiles in principle but has **not** been built with
-Android Studio or installed on a physical device. Do not claim Android
-support publicly until a real APK is installed and tested.
+The source has **not** been compiled with Android Studio/Gradle or installed
+on a physical device. Do not claim Android support publicly until a real APK
+is built, installed and tested.
 
 ## Capabilities (implemented in code)
 
+The native dashboard displays device, battery and storage measurements, lets the user measure and clear this app's cache, and analyzes files explicitly selected with Android's document picker. It labels large files at 100 MiB or more and groups byte-identical files using SHA-256. It also opens Android Settings for storage and app management. It does not expose Windows repair commands or claim unrestricted device cleaning.
+
 | Capability                           | API used                     | Requires user approval  |
 | ------------------------------------ | ---------------------------- | ----------------------- |
-| App sandbox storage analysis         | `context.cacheDir`, `StatFs` | No                      |
-| App cache scan (preview only)        | `java.io.File` walk          | No                      |
-| App cache cleanup (confirm required) | `File.delete()` on own cache | Web + in-app confirm    |
-| MediaStore inventory (read-only)     | `MediaStore` query           | Read-only               |
-| Duplicate detection (SAF locations)  | `Storage Access Framework`   | User picks folders      |
-| Duplicate deletion                   | SAF delete (user-approved)   | OS dialog + web confirm |
-| Device pairing (QR)                  | ML Kit barcode + HTTPS       | Camera permission       |
+| App sandbox storage analysis          | `context.cacheDir`, `StatFs`       | No                   |
+| Own app-cache preview and clear       | `java.io.File` within app cache    | In-app confirmation  |
+| Large and exact-duplicate analysis    | Android document picker + SHA-256  | User selects files   |
+| Other-app cache and trash             | Android Settings                   | User manages there   |
+| Unused app review / uninstall         | Android Apps Settings              | User manages there   |
+| Device pairing (QR)                   | ML Kit barcode + HTTPS             | Camera permission    |
 
 ## Not implemented / deliberately excluded
 
 - **OS-level whole-device scan or cleanup** — requires MANAGE_EXTERNAL_STORAGE,
   which Google Play rejects for non-file-manager apps. Not requested.
-- **Silent deletion of user files** — every destructive action goes through
-  `confirm: true` plus (for SAF files) the OS confirmation dialog.
+- **Other-app cache cleanup, trash emptying, or silent app uninstall** —
+  Android owns those flows. The cleaner links to the system settings screen.
+- **Deletion of picked documents** — this build analyzes selected files but
+  does not delete them or claim a Recycle Bin path.
 - **Background persistent service** — poll loop only runs while the app is
   in the foreground or a user-visible notification is active.
 

@@ -1,7 +1,7 @@
 """
 WEBZONEBW PC Cleaner — Desktop System Info
 ==========================================
-Read-only system metrics: CPU usage, RAM usage, disk usage, health score.
+Read-only system metrics: CPU usage, RAM usage, disk usage and uptime.
 Uses PowerShell (Win32 classes) and ctypes — standard library only.
 No third-party dependencies, no network, no WMI module required.
 """
@@ -28,26 +28,19 @@ class CpuInfo:
 
 @dataclass
 class RamInfo:
-    total_bytes: int
-    used_bytes: int
-    free_bytes: int
-    percent_used: float
+    total_bytes: Optional[int]
+    used_bytes: Optional[int]
+    free_bytes: Optional[int]
+    percent_used: Optional[float]
 
 
 @dataclass
 class DiskInfo:
     drive: str
-    total_bytes: int
-    used_bytes: int
-    free_bytes: int
-    percent_used: float
-
-
-@dataclass
-class HealthScore:
-    score: Optional[int]  # 0-100 only when all required metrics are available
-    level: str  # excellent | good | fair | poor | critical
-    factors: List[str]
+    total_bytes: Optional[int]
+    used_bytes: Optional[int]
+    free_bytes: Optional[int]
+    percent_used: Optional[float]
 
 
 def _run_ps(command: str, timeout: int = 20) -> Optional[dict]:
@@ -111,21 +104,23 @@ def get_ram_info() -> RamInfo:
             ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
         ]
 
-    total = free = 0
+    total = free = None
     try:
         status = MEMORYSTATUSEX()
         status.dwLength = ctypes.sizeof(status)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            total = int(status.ullTotalPhys)
-            free = int(status.ullAvailPhys)
+            measured_total = int(status.ullTotalPhys)
+            measured_free = int(status.ullAvailPhys)
+            if measured_total > 0 and measured_free <= measured_total:
+                total, free = measured_total, measured_free
     except (OSError, AttributeError):
         pass
-    used = max(0, total - free)
-    percent = round((used / total * 100), 2) if total > 0 else 0.0
+    used = max(0, total - free) if total is not None and free is not None else None
+    percent = round((used / total * 100), 2) if total and used is not None else None
     return RamInfo(total_bytes=total, used_bytes=used, free_bytes=free, percent_used=percent)
 
 
-def _disk_usage(path: str) -> Tuple[int, int, int]:
+def _disk_usage(path: str) -> Tuple[Optional[int], Optional[int], Optional[int]]:
     """Return (total, used, free) bytes for a drive root using ctypes."""
     try:
         free_bytes = ctypes.c_ulonglong(0)
@@ -144,7 +139,7 @@ def _disk_usage(path: str) -> Tuple[int, int, int]:
             return total, used, free
     except (OSError, AttributeError):
         pass
-    return 0, 0, 0
+    return None, None, None
 
 
 def get_disk_info() -> List[DiskInfo]:
@@ -156,7 +151,7 @@ def get_disk_info() -> List[DiskInfo]:
             if bitmask & (1 << letter):
                 root = f"{chr(65 + letter)}:\\"
                 total, used, free = _disk_usage(root)
-                percent = round((used / total * 100), 2) if total > 0 else 0.0
+                percent = round((used / total * 100), 2) if total else None
                 drives.append(
                     DiskInfo(
                         drive=root,
@@ -171,102 +166,11 @@ def get_disk_info() -> List[DiskInfo]:
     return drives
 
 
-def get_health_score(cpu: CpuInfo, ram: RamInfo, disks: List[DiskInfo]) -> HealthScore:
-    """Compute an overall PC health score (0-100) from live metrics.
-
-    Factors considered:
-      - CPU usage (sustained high = worse)
-      - RAM usage (high = worse)
-      - Lowest free disk percentage across drives (low free = worse)
-
-    Returns score + level + human-readable factors.
-    """
-    valid_disks = [d for d in disks if d.total_bytes > 0]
-    if not cpu.available or cpu.usage_percent is None or ram.total_bytes <= 0 or not valid_disks:
-        missing = []
-        if not cpu.available or cpu.usage_percent is None:
-            missing.append("CPU reading unavailable")
-        if ram.total_bytes <= 0:
-            missing.append("memory reading unavailable")
-        if not valid_disks:
-            missing.append("disk reading unavailable")
-        return HealthScore(score=None, level="unknown", factors=missing)
-
-    factors: List[str] = []
-    score = 100
-
-    # CPU factor (0-30 points)
-    if cpu.usage_percent >= 90:
-        score -= 30
-        factors.append("CPU usage critically high")
-    elif cpu.usage_percent >= 75:
-        score -= 18
-        factors.append("CPU usage high")
-    elif cpu.usage_percent >= 50:
-        score -= 8
-        factors.append("CPU usage moderate")
-    else:
-        factors.append("CPU usage normal")
-
-    # RAM factor (0-30 points)
-    if ram.percent_used >= 90:
-        score -= 30
-        factors.append("RAM usage critically high")
-    elif ram.percent_used >= 75:
-        score -= 18
-        factors.append("RAM usage high")
-    elif ram.percent_used >= 50:
-        score -= 8
-        factors.append("RAM usage moderate")
-    else:
-        factors.append("RAM usage normal")
-
-    # Disk factor (0-40 points) — worst drive
-    min_free_pct = 100.0
-    worst_drive = ""
-    for d in valid_disks:
-        free_pct = 100.0 - d.percent_used
-        if free_pct < min_free_pct:
-            min_free_pct = free_pct
-            worst_drive = d.drive
-
-    if valid_disks:
-        if min_free_pct <= 5:
-            score -= 40
-            factors.append(f"Drive {worst_drive} critically low on free space")
-        elif min_free_pct <= 15:
-            score -= 24
-            factors.append(f"Drive {worst_drive} low on free space")
-        elif min_free_pct <= 30:
-            score -= 12
-            factors.append(f"Drive {worst_drive} moderate free space")
-        else:
-            factors.append("Disk space healthy")
-    else:
-        factors.append("No drive information available")
-
-    score = max(0, min(100, score))
-
-    if score >= 85:
-        level = "excellent"
-    elif score >= 70:
-        level = "good"
-    elif score >= 50:
-        level = "fair"
-    elif score >= 30:
-        level = "poor"
-    else:
-        level = "critical"
-
-    return HealthScore(score=score, level=level, factors=factors)
-
-
 def get_system_snapshot() -> Dict[str, object]:
-    """Convenience: collect all system metrics + health score in one dict."""
+    """Collect timestamped raw system metrics without a composite score."""
     cpu = get_cpu_info()
     ram = get_ram_info()
     disks = get_disk_info()
-    health = get_health_score(cpu, ram, disks)
     try:
         uptime_seconds = int(ctypes.windll.kernel32.GetTickCount64() // 1000)
     except (OSError, AttributeError):
@@ -291,9 +195,4 @@ def get_system_snapshot() -> Dict[str, object]:
             }
             for d in disks
         ],
-        "health": {
-            "score": health.score,
-            "level": health.level,
-            "factors": health.factors,
-        },
     }

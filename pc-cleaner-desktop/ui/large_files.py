@@ -76,7 +76,9 @@ class LargeFilesView:
         # Action buttons
         act = tk.Frame(self.frame, bg=self.palette["bg"])
         act.pack(fill="x", padx=24, pady=(12, 20))
-        self.del_btn = themed_button(act, "Move Selected to Recycle Bin", self._delete_selected,
+        delete_label = ("Move Selected to Recycle Bin" if cleanmod.CLEANUP_ENABLED else
+                        "Removal disabled pending Windows safety verification")
+        self.del_btn = themed_button(act, delete_label, self._delete_selected,
                                      style="outline", palette=self.palette)
         self.del_btn.pack(side="left")
         self.del_btn.configure(state="disabled")
@@ -108,7 +110,6 @@ class LargeFilesView:
             except Exception as e:
                 self.frame.after(0, lambda: self._error(str(e), dlg))
 
-        import threading
         threading.Thread(target=worker, daemon=True).start()
 
     def _done(self, files, dlg):
@@ -133,7 +134,7 @@ class LargeFilesView:
 
     def _on_select(self, _event):
         sel = self.tree.selection()
-        self.del_btn.configure(state="normal" if sel else "disabled")
+        self.del_btn.configure(state="normal" if sel and cleanmod.CLEANUP_ENABLED else "disabled")
 
     def _sort(self, col):
         # Toggle sort direction if same column clicked again
@@ -170,6 +171,11 @@ class LargeFilesView:
         return f"{b:.2f} PB"
 
     def _delete_selected(self):
+        if not cleanmod.CLEANUP_ENABLED:
+            ResultDialog(self.frame.winfo_toplevel(), "Removal Disabled",
+                         "Destructive cleanup is disabled until native Windows safety behavior is verified.",
+                         palette=self.palette)
+            return
         sel = self.tree.selection()
         if not sel:
             return
