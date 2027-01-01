@@ -6071,6 +6071,16 @@ function initWebZoneERStudio() {
   let isRecording = false;
   let recordingStream = null;
 
+  function setRecordVideoButtonState(recording) {
+    if (!recordVideoBtn) return;
+    recordVideoBtn.classList.toggle("recording", recording);
+    recordVideoBtn.setAttribute("aria-pressed", String(recording));
+    recordVideoBtn.setAttribute("aria-label", recording ? "Stop Recording" : "Record Video");
+    recordVideoBtn.title = recording ? "Stop Recording" : "Record Video with Live Effects";
+    if (recordVideoIcon) recordVideoIcon.textContent = recording ? "⏹" : "⏺";
+    if (recordVideoText) recordVideoText.textContent = recording ? "Stop Recording" : "Record Video";
+  }
+
   function stopVideoRecording() {
     if (mediaRecorder && mediaRecorder.state !== "inactive") {
       mediaRecorder.stop();
@@ -6100,7 +6110,12 @@ function initWebZoneERStudio() {
       return;
     }
 
-    if (!canvas || typeof canvas.captureStream !== "function") {
+    const MediaRecorderCtor = window.MediaRecorder;
+    if (
+      !canvas ||
+      typeof canvas.captureStream !== "function" ||
+      typeof MediaRecorderCtor !== "function"
+    ) {
       showSwipeToast("⚠️", "Video recording not supported here");
       return;
     }
@@ -6115,14 +6130,18 @@ function initWebZoneERStudio() {
 
       recordingStream = canvas.captureStream(30);
 
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-        ? "video/webm;codecs=vp9"
-        : "video/webm";
+      const supportedMimeTypes = [
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+      ];
+      const mimeType = typeof MediaRecorderCtor.isTypeSupported === "function"
+        ? supportedMimeTypes.find((type) => MediaRecorderCtor.isTypeSupported(type))
+        : "";
+      const recorderOptions = { videoBitsPerSecond: 4200000 };
+      if (mimeType) recorderOptions.mimeType = mimeType;
 
-      mediaRecorder = new MediaRecorder(recordingStream, {
-        mimeType: mimeType,
-        videoBitsPerSecond: 4200000,
-      });
+      mediaRecorder = new MediaRecorderCtor(recordingStream, recorderOptions);
 
       mediaRecorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
@@ -6133,9 +6152,7 @@ function initWebZoneERStudio() {
       mediaRecorder.onerror = (event) => {
         console.warn("[WEBZONE ER] MediaRecorder error:", event && event.error ? event.error : event);
         isRecording = false;
-        if (recordVideoBtn) recordVideoBtn.classList.remove("recording");
-        if (recordVideoIcon) recordVideoIcon.textContent = "⏺";
-        if (recordVideoText) recordVideoText.textContent = "Record Video";
+        setRecordVideoButtonState(false);
         if (recordingStream) {
           recordingStream.getTracks().forEach((t) => t.stop());
           recordingStream = null;
@@ -6146,13 +6163,7 @@ function initWebZoneERStudio() {
       mediaRecorder.onstop = () => {
         isRecording = false;
 
-        if (recordVideoBtn) {
-          recordVideoBtn.classList.remove("recording");
-        }
-
-        if (recordVideoIcon) recordVideoIcon.textContent = "⏺";
-
-        if (recordVideoText) recordVideoText.textContent = "Record Video";
+        setRecordVideoButtonState(false);
 
         if (recordingStream) {
           recordingStream.getTracks().forEach((t) => t.stop());
@@ -6160,7 +6171,11 @@ function initWebZoneERStudio() {
           recordingStream = null;
         }
 
-        const blob = new Blob(recordedChunks, { type: "video/webm" });
+        if (!recordedChunks.length) return;
+
+        const blob = new Blob(recordedChunks, {
+          type: mediaRecorder.mimeType || recordedChunks[0].type || "video/webm",
+        });
 
         const url = URL.createObjectURL(blob);
 
@@ -6185,15 +6200,18 @@ function initWebZoneERStudio() {
 
       isRecording = true;
 
-      if (recordVideoBtn) recordVideoBtn.classList.add("recording");
-
-      if (recordVideoIcon) recordVideoIcon.textContent = "⏹";
-
-      if (recordVideoText) recordVideoText.textContent = "Stop Recording";
+      setRecordVideoButtonState(true);
 
       showSwipeToast("⏺", "Recording video with effects...");
     } catch (err) {
       console.warn("[WEBZONE ER] Video recording failed:", err);
+      isRecording = false;
+      setRecordVideoButtonState(false);
+      if (recordingStream) {
+        recordingStream.getTracks().forEach((track) => track.stop());
+        recordingStream = null;
+      }
+      mediaRecorder = null;
 
       showSwipeToast("⚠️", "Could not start recording");
     }

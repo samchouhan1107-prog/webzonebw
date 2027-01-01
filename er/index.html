@@ -28,19 +28,19 @@
     <!-- PERFORMANCE HINTS — early connection setup for third-party origins -->
     <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
     <link rel="dns-prefetch" href="https://www.googletagmanager.com">
-    <link rel="preload" href="../css/er-studio.css?v=3.5.0" as="style">
-    <link rel="icon" href="../assets/favicon/favicon.png" type="image/png">
-    <link rel="apple-touch-icon" href="../assets/logo.png">
+    <link rel="preload" href="../css/er-studio.css?v=3.5.2" as="style">
+    <link rel="icon" href="../assets/er-studio/icon-32.png" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/er-studio/apple-touch-icon-180.png">
     
     <!-- Elite Premium CSS -->
     <script src="../js/consent-bootstrap.js"></script>
-    <link rel="stylesheet" href="../css/style.css?v=2.4.0">
-    <link rel="stylesheet" href="../css/responsive.css?v=2.4.0">
-    <link rel="stylesheet" href="../css/er-studio.css?v=3.5.0">
+    <link rel="stylesheet" href="../css/style.css?v=2.4.1">
+    <link rel="stylesheet" href="../css/responsive.css?v=2.4.1">
+    <link rel="stylesheet" href="../css/er-studio.css?v=3.5.2">
     <link rel="stylesheet" href="../css/er-studio-effects.css?v=3.2.0">
     <link rel="stylesheet" href="../css/er-premium-checkout.css?v=1.1.0">
     <link rel="stylesheet" href="../css/er-studio-enhancements.css?v=1.1.0">
-    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.9.2">
+    <link rel="stylesheet" href="../css/er-studio-responsive.css?v=3.9.3">
     <!-- UI v2 design refresh — must stay LAST so it overrides the legacy skin -->
     <link rel="stylesheet" href="../css/er-studio-v2.css?v=1.0.0">
     
@@ -357,7 +357,7 @@
                             <span>Upload Photo</span>
                         </button>
                         
-                        <button type="button" class="er-call-btn er-call-btn--stop" id="recordVideoBtn" title="Record Video with Live Effects" aria-label="Record Video">
+                        <button type="button" class="er-call-btn er-call-btn--record" id="recordVideoBtn" title="Record Video with Live Effects" aria-label="Record Video" aria-pressed="false">
                             <span aria-hidden="true" id="recordVideoIcon">⏺</span>
                             <span id="recordVideoText">Record Video</span>
                         </button>
@@ -863,7 +863,7 @@
     <div id="erStudioOverlayContainer" class="er-overlay-container" style="display:none;"></div>
 
     <!-- Shared site shell and consent services -->
-    <script defer src="../js/script.js?v=2.4.0"></script>
+    <script defer src="../js/script.js?v=2.4.1"></script>
     <script defer src="../js/chatbox.js?v=1.2.0"></script>
     <script defer src="../js/cookie-utils.js?v=2.4.0"></script>
     <script defer src="../js/cookie-consent.js?v=2.4.0"></script>
@@ -872,7 +872,7 @@
     <script defer src="../js/er-license-premium.js?v=3.2.0"></script>
     <script defer src="../js/er-gallery.js?v=1.2.0"></script>
     <!-- STANDARD LENS RUNTIME — halloween.js owns camera/renderer + allFilterConfigs (must load before lens catalog) -->
-    <script defer src="../js/halloween.js?v=3.0.1"></script>
+    <script defer src="../js/halloween.js?v=3.0.2"></script>
     <!-- Note: er-studio-engine.js is intentionally not loaded alongside halloween.js
          to prevent top-level const redeclaration (SyntaxError) and duplicate listeners. -->
     
@@ -886,7 +886,7 @@
     <script defer src="../js/er-studio-pipeline.js?v=3.2.0"></script>
     
     <!-- Studio interaction enhancements -->
-    <script defer src="../js/er-pwa.js?v=1.5.0"></script>
+    <script defer src="../js/er-pwa.js?v=1.5.1"></script>
 <script defer src="../js/beatles-playlists.js?v=2.0.0"></script>
 
     

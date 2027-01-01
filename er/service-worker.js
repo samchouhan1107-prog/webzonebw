@@ -12,36 +12,41 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v18`;
+const CACHE_NAME = `${CACHE_PREFIX}v20`;
 const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
 const APP_SHELL = [
   "/er/",
   "/er/manifest.webmanifest",
-  "/css/style.css?v=2.4.0",
-  "/css/responsive.css?v=2.4.0",
-  "/css/er-studio.css?v=3.5.0",
-  "/css/er-studio-responsive.css?v=3.9.2",
+  "/css/style.css?v=2.4.1",
+  "/css/responsive.css?v=2.4.1",
+  "/css/er-studio.css?v=3.5.2",
+  "/css/er-studio-responsive.css?v=3.9.3",
   "/css/er-studio-effects.css?v=3.2.0",
   "/css/er-premium-checkout.css?v=1.1.0",
   "/css/er-studio-enhancements.css?v=1.1.0",
   "/css/er-studio-v2.css?v=1.0.0",
-  "/js/script.js?v=2.4.0",
+  "/js/script.js?v=2.4.1",
   "/js/consent-bootstrap.js",
   "/js/cookie-utils.js?v=2.4.0",
   "/js/cookie-consent.js?v=2.4.0",
   "/js/er-license-premium.js?v=3.2.0",
   "/js/er-gallery.js?v=1.2.0",
-  "/js/halloween.js?v=3.0.1",
+  "/js/halloween.js?v=3.0.2",
   "/js/er-studio-accessibility.js?v=3.1.0",
   "/js/er-studio.js?v=3.0.0",
   "/lens-standard/lens-catalog.js?v=1.0.0",
   "/js/er-studio-pipeline.js?v=3.2.0",
-  "/js/er-pwa.js?v=1.5.0",
+  "/js/er-pwa.js?v=1.5.1",
   "/js/beatles-playlists.js?v=2.0.0",
   "/assets/favicon/favicon.png",
-  "/assets/logo.png"
+  "/assets/logo.png",
+  "/assets/er-studio/icon-32.png",
+  "/assets/er-studio/icon-192.png",
+  "/assets/er-studio/icon-512.png",
+  "/assets/er-studio/icon-maskable-512.png",
+  "/assets/er-studio/apple-touch-icon-180.png"
 ];
 
 const NEVER_CACHE_PATTERNS = [
@@ -70,7 +75,6 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       await cache.addAll(APP_SHELL);
-      await self.skipWaiting();
     })()
   );
 });

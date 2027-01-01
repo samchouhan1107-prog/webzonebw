@@ -4069,8 +4069,8 @@ function renderArticleHtml(slug, markdownContent) {
     <link rel="manifest" href="../../manifest.webmanifest">
     <link rel="apple-touch-icon" href="../../assets/logo.png">
     <link rel="icon" type="image/png" href="../../assets/favicon/favicon.png">
-    <link rel="stylesheet" href="../../css/style.css?v=2.4.0">
-    <link rel="stylesheet" href="../../css/responsive.css?v=2.3.0">
+    <link rel="stylesheet" href="../../css/style.css?v=2.4.1">
+    <link rel="stylesheet" href="../../css/responsive.css?v=2.4.1">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZFZ54Z2997"></script>
     <script>
         window.dataLayer = window.dataLayer || [];

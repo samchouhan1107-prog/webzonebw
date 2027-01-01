@@ -711,7 +711,7 @@
 
     .er-studio-body .mobile-browse-packs-btn {
         display: flex;
-        min-height: 42px;
+        min-height: 44px;
         align-items: center;
         justify-content: space-between;
         gap: 8px;

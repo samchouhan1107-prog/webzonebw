@@ -1,20 +1,65 @@
 (function () {
   "use strict";
 
-  const installButtons = Array.from(document.querySelectorAll(".er-install-app-btn"));
+  const installButtons = Array.from(document.querySelectorAll(
+    ".er-install-app-btn, .er-pwa-install-btn",
+  ));
+  const installBanner = document.getElementById("erPwaInstallBanner");
   const message = document.getElementById("erInstallMessage");
   const offlineStatus = document.getElementById("erOfflineStatus");
   let installPrompt = null;
   let connectionMessageTimer = 0;
   let swRegistration = null;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let reloadAfterServiceWorkerUpdate = false;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = !!(
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    navigator.standalone === true
+  );
 
-  function setInstallVisible(visible) {
+  function setInstallVisible(visible, showBanner = false, allowStandalone = false) {
+    const shouldShow = visible && (!isStandalone || allowStandalone);
     installButtons.forEach((button) => {
-      button.hidden = !visible;
+      button.hidden = !shouldShow;
     });
+    if (installBanner) {
+      installBanner.classList.toggle(
+        "er-pwa-install--show",
+        shouldShow && showBanner,
+      );
+    }
   }
+
+  function setInstallCopy(mode) {
+    if (!installBanner) return;
+    const description = installBanner.querySelector(".er-pwa-text span");
+    const button = installBanner.querySelector(".er-pwa-install-btn");
+    if (mode === "update") {
+      if (description) description.textContent = "A new version of ER Studio is ready.";
+      if (button) {
+        button.textContent = "Update App";
+        button.setAttribute("aria-label", "Update ER Studio");
+      }
+      return;
+    }
+    if (isIOS) {
+      if (description) description.textContent = "In Safari, tap Share, then choose Add to Home Screen.";
+      if (button) {
+        button.textContent = "How to Install";
+        button.setAttribute("aria-label", "Show ER Studio installation instructions");
+      }
+    } else {
+      if (description) description.textContent = "Add ER Studio to your home screen for quick access.";
+      if (button) {
+        button.textContent = "Install App";
+        button.setAttribute("aria-label", "Install ER Studio app");
+      }
+    }
+  }
+
+  setInstallCopy("install");
+  setInstallVisible(!isStandalone, isIOS);
 
   function showMessage(text) {
     if (!message) return;
@@ -48,6 +93,8 @@
 
   function showUpdateAvailable() {
     const btn = document.getElementById("erPwaInstallBtn") || document.getElementById("installAppBtn");
+    setInstallCopy("update");
+    setInstallVisible(true, true, true);
     if (btn) {
       btn.textContent = "Update App";
       btn.title = "ER Studio update available";
@@ -56,6 +103,12 @@
   }
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!reloadAfterServiceWorkerUpdate) return;
+      reloadAfterServiceWorkerUpdate = false;
+      window.location.reload();
+    });
+
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
         .then((registration) => {
@@ -85,7 +138,8 @@
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     installPrompt = event;
-    setInstallVisible(true);
+    setInstallCopy("install");
+    setInstallVisible(true, true);
   });
 
   window.addEventListener("appinstalled", () => {
@@ -99,8 +153,9 @@
     button.addEventListener("click", async () => {
       /* If an update is already waiting, activate it directly. */
       if (swRegistration && swRegistration.waiting) {
+        reloadAfterServiceWorkerUpdate = true;
         swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
-        showMessage("ER Studio is updating. Reload the app to apply.");
+        showMessage("ER Studio is updating. Reloading now…");
         return;
       }
       if (installPrompt) {

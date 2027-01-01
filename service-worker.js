@@ -14,7 +14,7 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v18`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v19`;
 const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 50;
 const MAX_SHELL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -24,10 +24,10 @@ const APP_SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
-  "/css/style.css?v=2.4.0",
-  "/css/responsive.css?v=2.4.0",
+  "/css/style.css?v=2.4.1",
+  "/css/responsive.css?v=2.4.1",
   "/css/snow.css",
-  "/js/script.js?v=2.4.0",
+  "/js/script.js?v=2.4.1",
   "/js/snow.js",
   "/js/consent-bootstrap.js",
   "/js/cookie-utils.js?v=2.4.0",
