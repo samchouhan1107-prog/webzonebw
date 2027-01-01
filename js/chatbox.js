@@ -702,9 +702,9 @@
             };
         }
 
-        // Fallback if AI unavailable — stays alive 24x7 with helpful offline responses
+        // Fallback if the conversational API is unavailable.
         return {
-            text: "I'm still here for you 24/7! While my smart responses are temporarily unavailable, I can still help you with:\n\n• Paid services — request-based technical assistance\n• Pricing — a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nAsk about a specific service or visit the Paid Services page. How can I help?",
+            text: "Automated answers are temporarily unavailable, but I can still help you find the right page:\n\n• Paid services — request-based technical assistance\n• Pricing — request a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — see the current offer in ER Studio\n\nAsk about a service or open the Paid Services page.",
             suggestions: ["Paid services", "Pricing", "Request a quote", "Contact us"],
             link: { url: PAID_SERVICE_URL, label: "Paid Services page" }
         };
@@ -745,7 +745,7 @@
             // Welcome message with recommendations on first open
             const messages = document.getElementById("webzonebw-chatbox-messages");
             if (messages && !messages.querySelector(".webzonebw-chatbox-bubble")) {
-                const welcome = "Hi there! Thanks for opening WebZoneBW support.\n\nQuick help:\n• Paid services — request-based technical assistance\n• Pricing — a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — $5.99 one-time via PayPal\n\nType a topic or pick a suggestion below. How can I help you?";
+                const welcome = "Hi there! I can help you find information across WebZoneBW.\n\nQuick links:\n• Paid services — request-based technical assistance\n• Pricing — request a quote before any paid work\n• Contact — submit a service request\n• ER Studio Premium — see the current offer in ER Studio\n\nType a topic or choose a suggestion below.";
                 addIncomingMessage(welcome, "bot", new Date().toISOString());
             }
             // Don't auto-focus on mobile — popping the keyboard over a
@@ -779,9 +779,9 @@
 
         const html =
             '<div id="webzonebw-chatbox" class="webzonebw-chatbox" aria-label="WebZoneBW support chatbox">' +
-            '  <div class="webzonebw-chatbox-toggle" id="webzonebw-chatbox-toggle" aria-expanded="false" aria-controls="webzonebw-chatbox-body" aria-label="Open chat">' +
-            '    <span class="webzonebw-chatbox-icon">💬</span>' +
-            '  </div>' +
+            '  <button type="button" class="webzonebw-chatbox-toggle" id="webzonebw-chatbox-toggle" aria-expanded="false" aria-controls="webzonebw-chatbox-body" aria-label="Open chat">' +
+            '    <span class="webzonebw-chatbox-icon" aria-hidden="true">💬</span>' +
+            '  </button>' +
             '  <div class="webzonebw-chatbox-body webzonebw-support-panel" id="webzonebw-chatbox-body" hidden>' +
             '    <div class="webzonebw-chatbox-header">' +
             '      <button type="button" class="webzonebw-chatbox-close" id="webzonebw-chatbox-close" aria-label="Close chat">✕</button>' +
@@ -1006,9 +1006,16 @@
     border-radius: var(--radius-full, 999px);
     font-weight: 700;
     font-size: 0.85rem;
+    font-family: inherit;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0,0,0,0.30);
     pointer-events: auto;
+    touch-action: manipulation;
+}
+
+#webzonebw-chatbox-toggle:focus-visible {
+    outline: 2px solid var(--brand-cyan, #38bdf8);
+    outline-offset: 3px;
 }
 
 body.light-mode #webzonebw-chatbox-toggle {
@@ -1384,9 +1391,9 @@ body.light-mode #webzonebw-chatbox-input {
 }
 
 #webzonebw-chatbox.webzonebw-chatbox--inline .webzonebw-chatbox-toggle {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
     padding: 0;
     gap: 0;
     background: var(--bg-sidebar);

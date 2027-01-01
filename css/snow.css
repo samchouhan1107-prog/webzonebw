@@ -47,24 +47,24 @@
 }
 
 /* ============================================================
-   FOREGROUND OVERLAY — viewport-wide, above all content
+   FOREGROUND OVERLAY — viewport-wide, visible across page panels
    ============================================================ */
 .webzone-snow-overlay {
     position: fixed;
     inset: 0;
-    /* Stacking order: above page content, but BELOW interface elements.
-       - Sidebar (desktop 1200 / mobile 1300) appears above snow
-       - Mobile nav bar (1100) appears above snow
-       - Sidebar backdrop (1250) appears above snow
-       - Modals and confirmation dialogs appear above snow
-       - Loading overlays (10000) appear above snow
-       - Notifications (9999) appear above snow
-    */
-    z-index: 100;
+    /* Snow should cross opaque nav panels. Pointer input stays untouched;
+       dialogs, consent UI, and loading overlays remain above it. */
+    z-index: 1400;
     pointer-events: none;
     /* Intentionally no overflow: hidden — flakes enter from above the
        viewport and fall in. Absolutely positioned flakes are out of flow,
        so this does not create document scrollbars. */
+}
+
+/* ER Studio gives every direct body child a stacking level. Keep snow above
+   that layer so flakes remain visible over its left sidebar. */
+body.er-studio-body > .webzone-snow-overlay {
+    z-index: 1400;
 }
 
 /* Base flake: positioning + smooth continuous fall (CSS-only, no per-frame JS) */

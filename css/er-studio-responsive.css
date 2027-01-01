@@ -1491,3 +1491,15 @@
         padding: 8px;
     }
 }
+
+/* Mobile tap targets: keep compact lens and navigation actions at 44px. */
+@media (max-width: 860px) {
+    .er-studio-body .panel-back-btn,
+    .er-studio-body .quick-action-btn,
+    .er-studio-body .er-license-chip-btn,
+    .er-studio-body .er-hub-tab,
+    .er-studio-body .er-try-lens-btn,
+    .er-studio-body .view-pack-btn {
+        min-height: 44px;
+    }
+}

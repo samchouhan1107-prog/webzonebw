@@ -12,7 +12,7 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v20`;
+const CACHE_NAME = `${CACHE_PREFIX}v21`;
 const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
@@ -22,7 +22,7 @@ const APP_SHELL = [
   "/css/style.css?v=2.4.1",
   "/css/responsive.css?v=2.4.1",
   "/css/er-studio.css?v=3.5.2",
-  "/css/er-studio-responsive.css?v=3.9.3",
+  "/css/er-studio-responsive.css?v=3.9.4",
   "/css/er-studio-effects.css?v=3.2.0",
   "/css/er-premium-checkout.css?v=1.1.0",
   "/css/er-studio-enhancements.css?v=1.1.0",
