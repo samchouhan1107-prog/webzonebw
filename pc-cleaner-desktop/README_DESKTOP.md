@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 python build.py
 ```
 
-`build.py` is the canonical build configuration. It writes a versioned candidate executable to `dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe`; it does not replace the existing release executable or an earlier candidate. PyInstaller generates a spec under `build\candidate-1.0.7-spec`; that output is not a separate hand-maintained configuration. Installer compilation requires Inno Setup Compiler (ISCC) and is not part of the PyInstaller step. The installer script targets the versioned candidate executable and installs per user.
+`build.py` is the canonical build configuration. It writes a versioned candidate executable to `dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe`; it does not replace the existing release executable or an earlier candidate. PyInstaller generates a spec under `build\candidate-1.0.7-spec`; that output is not a separate hand-maintained configuration. Installer compilation requires Inno Setup Compiler (ISCC) and is not part of the PyInstaller step. The installer script targets the versioned candidate executable and installs per user. See [SETUP.md](SETUP.md) for the installer build steps.
 
 To launch that exact build from this checkout, run `run-candidate.bat`. It checks the full executable path first and reports the process exit code, avoiding `start` command title/quoting ambiguity.
 For the earlier build implicated in the Terminal dialog, `run-candidate-1.0.1.bat` checks and runs that exact executable the same way.

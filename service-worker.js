@@ -1,5 +1,5 @@
 /* ============================================================
- * WEBZONEBW — ROOT SERVICE WORKER (v17)
+ * WEBZONEBW — ROOT SERVICE WORKER (v22)
  * ------------------------------------------------------------
  * Versioned, size-bounded application shell cache with
  * NavigationPreload for faster repeat visits.
@@ -14,7 +14,7 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-v21`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v22`;
 const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 50;
 const MAX_SHELL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -33,7 +33,10 @@ const APP_SHELL = [
   "/js/cookie-utils.js?v=2.4.0",
   "/js/cookie-consent.js?v=2.4.0",
   "/assets/favicon/favicon.png",
-  "/assets/logo.png"
+  "/assets/logo.png",
+  "/assets/pwa/icon-192.png",
+  "/assets/pwa/icon-512.png",
+  "/assets/pwa/icon-maskable-512.png"
 ];
 
 /* URL patterns that must never be cached (private / auth / dynamic). */
@@ -64,13 +67,12 @@ async function evictOverBudget(cacheName, maxEntries) {
   }
 }
 
-/* Install: warm the shell cache, then activate immediately. */
+/* Install: warm the shell cache. Updated workers wait for the user's Update action. */
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       await cache.addAll(APP_SHELL);
-      await self.skipWaiting();
     })()
   );
 });
@@ -86,6 +88,9 @@ self.addEventListener("activate", (event) => {
           .map((key) => caches.delete(key))
       );
       await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable().catch(() => {});
+      }
       await self.clients.claim();
     })()
   );
@@ -221,7 +226,7 @@ self.addEventListener("fetch", (event) => {
 /* Message handler: allow the page to request cache cleanup or skip waiting. */
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
   if (event.data && event.data.type === "CLEAR_IMAGE_CACHE") {
     event.waitUntil(

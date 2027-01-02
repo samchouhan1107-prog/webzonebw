@@ -1,5 +1,5 @@
 /* ============================================================
- * WEBZONEBW ER STUDIO — SERVICE WORKER (v15)
+ * WEBZONEBW ER STUDIO — SERVICE WORKER (v22)
  * ------------------------------------------------------------
  * Versioned, size-bounded cache for the ER Studio shell.
  *
@@ -12,7 +12,7 @@
 "use strict";
 
 const CACHE_PREFIX = "webzonebw-er-";
-const CACHE_NAME = `${CACHE_PREFIX}v21`;
+const CACHE_NAME = `${CACHE_PREFIX}v22`;
 const IMAGE_CACHE_NAME = `${CACHE_PREFIX}images-v18`;
 const MAX_IMAGE_CACHE_ENTRIES = 40;
 
@@ -33,7 +33,7 @@ const APP_SHELL = [
   "/js/cookie-consent.js?v=2.4.0",
   "/js/er-license-premium.js?v=3.2.0",
   "/js/er-gallery.js?v=1.2.0",
-  "/js/halloween.js?v=3.0.2",
+  "/js/halloween.js?v=3.0.3",
   "/js/er-studio-accessibility.js?v=3.1.0",
   "/js/er-studio.js?v=3.0.0",
   "/lens-standard/lens-catalog.js?v=1.0.0",
@@ -89,6 +89,9 @@ self.addEventListener("activate", (event) => {
           .map((key) => caches.delete(key))
       );
       await evictOverBudget(IMAGE_CACHE_NAME, MAX_IMAGE_CACHE_ENTRIES);
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable().catch(() => {});
+      }
       await self.clients.claim();
     })()
   );
@@ -188,7 +191,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
   if (event.data && event.data.type === "CLEAR_IMAGE_CACHE") {
     event.waitUntil(

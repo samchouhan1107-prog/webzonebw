@@ -6379,39 +6379,6 @@ function initWebZoneERStudio() {
   verifyCameraSupport();
 
   // ==========================================================
-  // PWA INSTALL PROMPT
-  // ==========================================================
-
-  let deferredInstallPrompt = null;
-  const pwaBanner = document.getElementById("erPwaInstallBanner");
-  const pwaInstallBtn = document.getElementById("erPwaInstallBtn");
-
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if (pwaBanner && pwaInstallBtn) {
-      pwaBanner.classList.add("er-pwa-install--show");
-    }
-  });
-
-  if (pwaInstallBtn) {
-    pwaInstallBtn.addEventListener("click", async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        if (pwaBanner) pwaBanner.style.display = "none";
-      }
-      deferredInstallPrompt = null;
-    });
-  }
-
-  // Hide install banner if already running as standalone PWA
-  if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
-    if (pwaBanner) pwaBanner.style.display = "none";
-  }
-
-  // ==========================================================
   // SHUTTER BUTTON — CAPTURE PHOTO
   // ==========================================================
 

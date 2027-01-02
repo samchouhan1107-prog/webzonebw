@@ -11,7 +11,9 @@
   let installPrompt = null;
   let onlineMessageTimer = 0;
   let swRegistration = null;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let reloadAfterServiceWorkerUpdate = false;
 
   // Only show install button on home page
   const isHomePage = window.location.pathname === "/" || window.location.pathname.endsWith("/index.html") || window.location.pathname === "/index.html";
@@ -33,7 +35,14 @@
       installButton.title = "WEBZONEBW update available";
       installButton.hidden = false;
     }
-    showStatus("WEBZONEBW update available — tap Install to refresh to the latest version.");
+    const bannerTitle = document.querySelector("#webzonebw-install-banner .webzonebw-banner-text strong");
+    const bannerButton = document.getElementById("webzonebw-banner-install-btn");
+    if (bannerTitle) bannerTitle.textContent = "Update WEBZONEBW";
+    if (bannerButton) {
+      bannerButton.textContent = "Update App";
+      bannerButton.setAttribute("aria-label", "Update WEBZONEBW app");
+    }
+    showStatus("WEBZONEBW update available — tap Update App to apply the latest version.");
   }
 
   // Create install banner if it doesn't exist
@@ -83,11 +92,12 @@
     return banner;
   }
 
-  function handleInstallClick() {
+  async function handleInstallClick() {
     /* If an update is already waiting, activate it directly. */
     if (swRegistration && swRegistration.waiting) {
+      reloadAfterServiceWorkerUpdate = true;
       swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
-      showStatus("WEBZONEBW is updating. Reload the app to apply.");
+      showStatus("WEBZONEBW is updating. Reloading to apply the update…");
       return;
     }
     if (!installPrompt) {
@@ -95,15 +105,18 @@
       return;
     }
 
-    installPrompt.prompt().then((choice) => {
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
       if (choice.outcome === 'dismissed') {
         showStatus('Install was dismissed. You can install WEBZONEBW later from your browser menu.');
       }
-      installPrompt = null;
-    }).catch((error) => {
+    } catch (error) {
       console.warn('[WEBZONEBW] Install prompt failed:', error);
       showStatus('Install is unavailable right now. Try your browser\'s Install app menu.');
-    });
+    } finally {
+      installPrompt = null;
+    }
   }
 
   function showInstructions() {
@@ -141,6 +154,9 @@
     if (localStorage.getItem('webzonebw-install-dismissed') === 'true') return;
 
     const banner = createInstallBanner();
+    if (swRegistration && swRegistration.waiting) {
+      showUpdateAvailable();
+    }
     if (banner && !bannerShown) {
       banner.style.display = 'flex';
       bannerShown = true;
@@ -169,6 +185,12 @@
   window.addEventListener("online", () => updateConnectionStatus(true));
 
   if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!reloadAfterServiceWorkerUpdate) return;
+      reloadAfterServiceWorkerUpdate = false;
+      window.location.reload();
+    });
+
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
         .then((registration) => {

@@ -3,16 +3,21 @@ WEBZONEBW PC Cleaner for Windows
 Target OS / Architecture: Windows 10 / Windows 11 (x64)
 Candidate version: 1.0.7 (portable EXE; not a setup installer)
 Source & Launcher Bundle: AVAILABLE NOW
-  File: WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip (132,317 bytes, 44 files)
+  File: WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip (134,887 bytes, 47 files)
   Download: /api/pc-cleaner/download-source/windows
-  SHA-256: 2725305d659290334f5aae53a0fcf2a670283a402e2d8069f4acf553b6509bfe
-  Includes: full Python core/ui source, tests, WebZoneBW app icon, launch-from-source.bat, build-and-verify.bat, Inno Setup script.
+  SHA-256: ae5e36730786003ac2a85c5a607f4f0f6ddda1745d8f28910cb0fb1be2337a83
+  Includes: full Python core/ui source, tests, WebZoneBW app icon and license, launch-from-source.bat, build-and-verify.bat, build-installer.bat, SETUP.md, and Inno Setup script.
 
 Compiled EXE status:
   Expected SHA-256: c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6
   Artifact: AVAILABLE at /pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe
   Size: 13,860,583 bytes
   SHA-256: c62a19cfb5e6d1d5437db79f0bd093c8902a66fc102746dab1f121f56296e4d6 (verified)
+
+Setup installer status:
+- Inno Setup project and build instructions are included in the Windows source bundle.
+- Compiled setup wizard: NOT BUILT in this workspace because Inno Setup Compiler is unavailable.
+- After installing Inno Setup 6 or 7, run build-installer.bat from the extracted source folder.
 
 Safety Status:
 - Desktop cleanup is DISABLED (CLEANUP_ENABLED = False) pending native Windows
@@ -24,7 +29,9 @@ Windows Quick Start (from the downloaded ZIP):
 1. Extract WEBZONEBW-PC-Cleaner-Windows-Source-1.0.7.zip
 2. To run directly from source: double-click launch-from-source.bat (Python 3.11+)
 3. To test and build the standalone EXE: double-click build-and-verify.bat
-4. Optional publish path: copy dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe to
+4. To create the per-user setup wizard, install Inno Setup 6 or 7 and run build-installer.bat.
+   The setup is written to dist\setup-1.0.7\WEBZONEBW-PC-Cleaner-Setup-1.0.7-x64.exe.
+5. Optional publish path for the portable build: copy dist\candidate-1.0.7\WEBZONEBW PC Cleaner.exe to
    pc-cleaner\downloads\WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe
 
 Windows Quick Start (portable EXE):
