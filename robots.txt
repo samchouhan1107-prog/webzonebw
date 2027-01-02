@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /pc-cleaner/downloads/
 
 Sitemap: https://webzonebw.in/sitemap.xml

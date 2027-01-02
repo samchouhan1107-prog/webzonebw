@@ -378,7 +378,7 @@ window.pcwLoadingAgent = (result) => {
                 detailId: "windows-file-details",
                 slotId: "pcwWinDownloadSlot",
                 shaId: "windows-sha256",
-                detailHtml: "<strong>Windows portable EXE available:</strong> download candidate 1.0.7 with the button below. Desktop cleanup remains disabled (<code>CLEANUP_ENABLED = False</code>) pending native Windows safety validation.",
+                detailHtml: "<strong>Windows portable EXE available:</strong> download candidate 1.0.7 with the button below. The source ZIP includes the setup project and build instructions; a compiled setup wizard is not available yet. Desktop cleanup remains disabled (<code>CLEANUP_ENABLED = False</code>) pending native Windows safety validation.",
                 sha256: PCW_WIN_SHA256,
                 buttonLabel: "Windows EXE not available yet",
                 downloadUrl: "/pc-cleaner/downloads/WEBZONEBW-PC-Cleaner-Windows-1.0.7.exe",
@@ -851,7 +851,7 @@ window.pcwLoadingAgent = (result) => {
 
             // Activate real downloadable Source & Launcher ZIP bundles for all 3 platforms
             const sourceLabels = {
-                windows: "Download Windows Source & Launcher (ZIP)",
+                windows: "Download Windows source + setup files (ZIP)",
                 android: "Download Android Studio Project (ZIP)",
                 ios: "Download iOS SwiftUI Project (ZIP)",
             };
